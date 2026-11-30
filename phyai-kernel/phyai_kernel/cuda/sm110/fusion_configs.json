@@ -1,0 +1,34 @@
+{
+  "vision": {
+    "source": "vision_gelu.cu",
+    "hidden": 1152,
+    "intermediate": 4304,
+    "swizzle": 0,
+    "defines": {
+      "TM": 256, "TN": 256, "TK": 64, "TWO": 1, "CM": 2, "CN": 2,
+      "ORIENT": 1, "PACKED": 0, "STAGES": 0, "BIAS": 1,
+      "NO_C": 0, "KEEP_A": 1, "CUTLASS_ENABLE_GDC_FOR_SM100": 1
+    },
+    "buckets": {
+      "512": {}
+    }
+  },
+  "prefix": {
+    "source": "prefix_gated.cu",
+    "hidden": 2048,
+    "intermediate": 16384,
+    "swizzle": 3,
+    "defines": {
+      "TM": 256, "TN": 192, "TK": 64, "TWO": 1, "CM": 2, "CN": 1,
+      "ORIENT": 1, "PACKED": 0, "STAGES": 4, "BIAS": 0,
+      "NO_C": 1, "ACC_STAGES": 1, "CUTLASS_ENABLE_GDC_FOR_SM100": 1,
+      "THOR_TMEM_COLUMNS": 512, "GATED_CHUNK": 32
+    },
+    "buckets": {
+      "528": {},
+      "560": {"PHYAI_GATED_EPI16": 1, "GATED_CHUNK": 48},
+      "624": {"PHYAI_GATED_WIDE_TILE": 1, "TN": 224},
+      "712": {"PHYAI_GATED_WIDE_TILE": 1, "TN": 256, "GATED_CHUNK": 128}
+    }
+  }
+}

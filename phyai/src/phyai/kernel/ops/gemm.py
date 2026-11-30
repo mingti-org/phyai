@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from phyai.kernel.facts import lib, dtype, quant, shape, device
+from functools import cache
+
+from phyai.kernel.facts import lib, attrs, dtype, model, quant, shape, device
 from phyai.kernel.opspec import Impl, OpSpec, Priority
 from phyai.kernel.registry import Catalog
-from phyai.kernel.predicate import all_of, any_of
+from phyai.kernel.predicate import all_of, any_of, implies
+from phyai.kernel.sm110 import SM110_GEMM
 
 
 def _bench_args(facts, device):
@@ -30,15 +33,21 @@ def _bench_args(facts, device):
     dt = torch_dtype(str(facts.lookup("dtype.input")))
     x = torch.randn(int(m), int(k), device=device, dtype=dt)
     weight = torch.randn(int(n), int(k), device=device, dtype=dt)
-    return (SimpleNamespace(weight=weight), x, None)
+    bias = (
+        torch.randn(int(n), dtype=dt, device=device)
+        if facts.lookup("attrs.bias") is True
+        else None
+    )
+    return (SimpleNamespace(weight=weight), x, bias)
 
 
 GEMM = OpSpec(
     name="gemm",
     dims=("M", "N", "K"),
     dtypes=("input", "output"),
-    optional_dtypes=("weight",),
+    optional_dtypes=("weight", "bias"),
     attributes=(),
+    optional_attributes=("bias", "sm110_geometry"),
     signature="(layer, x, bias) -> Tensor",
     bench_args=_bench_args,
     doc="Linear projection, possibly with quantized weights.",
@@ -162,6 +171,21 @@ def _humming(facts, params):
     return prepare(facts, params)
 
 
+@cache
+def sm110_configurations() -> dict[tuple[int, int, int, bool], dict]:
+    from phyai_kernel.cuda.sm110 import configurations
+
+    return {
+        (row["m"], row["n"], row["k"], row["bias"]): row for row in configurations()
+    }
+
+
+def _sm110(facts, params):
+    from phyai.layers.linear.backends.sm110 import prepare
+
+    return prepare(facts, params)
+
+
 def _register_humming(catalog: Catalog) -> None:
     floating_io = any_of(
         all_of(dtype.input == "fp16", device.arch.at_least("sm75")),
@@ -252,6 +276,29 @@ def register(catalog: Catalog) -> None:
             ),
             prepare=_flashinfer_bf16,
             metadata={"package": "flashinfer", "note": "mm_bf16"},
+        ),
+        Impl(
+            kernel_id=SM110_GEMM,
+            op="gemm",
+            priority=Priority.GENERAL,
+            when=all_of(
+                NVIDIA_FLASHINFER,
+                lib.has("phyai_kernel"),
+                model.family == "pi05",
+                device.arch == "sm110",
+                quant.format == "bf16",
+                quant.layout.is_none(),
+                dtype.input == "bf16",
+                dtype.weight.is_set(),
+                dtype.weight == "bf16",
+                dtype.output == "bf16",
+                attrs.sm110_geometry.is_set(),
+                attrs.sm110_geometry.in_(sm110_configurations()),
+                attrs.bias.is_set(),
+                implies(attrs.bias, all_of(dtype.bias.is_set(), dtype.bias == "bf16")),
+            ),
+            prepare=_sm110,
+            metadata={"package": "phyai-kernel", "note": "Pi0.5 Thor BF16 GEMM"},
         ),
         Impl(
             kernel_id="flashinfer.gemm.fp8_block",

@@ -33,6 +33,7 @@ from phyai.models.pi05.configuration_pi05 import (
     PI05Config,
     SiglipVisionConfig,
 )
+from phyai.models.pi05.projection_pi05 import projection_mlp_type
 from phyai.weights.shards import replicated
 
 
@@ -146,7 +147,9 @@ class SiglipVisionEmbeddings(nn.Module):
         h_patch = self.patch_embedding(pixel_values)  # (B, hidden, H/p, W/p)
         embeds = h_patch.flatten(2).transpose(1, 2)  # (B, num_patches, hidden)
         embeds = embeds + self.position_embedding().to(h_patch.dtype)
-        return embeds.to(self.patch_embedding.weight.dtype)
+        embeds = embeds.to(self.patch_embedding.weight.dtype)
+        # Keep the BF16 residual stream dense across the encoder norms.
+        return embeds.contiguous() if embeds.dtype == torch.bfloat16 else embeds
 
 
 class SiglipVisionEncoder(nn.Module):
@@ -174,6 +177,7 @@ class SiglipVisionEncoder(nn.Module):
         super().__init__()
         params_dtype = resolve_params_dtype(params_dtype)
         layer_prefix = f"{prefix}.layers" if prefix else ""
+        mlp_cls = projection_mlp_type()
         self.layers = nn.ModuleList(
             [
                 TransformerBlock(
@@ -185,6 +189,7 @@ class SiglipVisionEncoder(nn.Module):
                     attn_bias=True,
                     attn_out_bias=True,
                     rope=None,
+                    mlp_cls=mlp_cls,
                     mlp_gated=False,
                     mlp_activation="gelu",
                     mlp_bias=True,
@@ -476,7 +481,8 @@ class PaliGemmaDecoderLayer(nn.Module):
             dtype=params_dtype,
             prefix=f"{prefix}.post_attention_layernorm" if prefix else "",
         )
-        self.mlp = DenseMLP(
+        mlp_cls = projection_mlp_type()
+        self.mlp = mlp_cls(
             hidden_size=config.hidden_size,
             intermediate_size=config.intermediate_size,
             activation="gelu",

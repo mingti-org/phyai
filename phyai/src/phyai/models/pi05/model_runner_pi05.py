@@ -5,6 +5,9 @@ from __future__ import annotations
 import torch
 
 from phyai.cache import KVCachePool
+from phyai.kernel.execution import execution_phase
+from phyai.kernel.ops.dense_mlp import THOR_PROJECTION
+from phyai.kernel.sm110 import SM110_GEMM, policy_requests_sm110, supports_sm110_stream
 from phyai.utils import get_logger
 from phyai.models.pi05.forward_batch_pi05 import (
     LLMForwardBatch,
@@ -34,6 +37,13 @@ from phyai.models.pi05.modeling_pi05 import (
 from phyai.runtime.cuda_graph_manager import CudaGraph
 
 logger = get_logger(__name__)
+
+
+def _inference_graph(device: torch.device, *kernels: str) -> CudaGraph:
+    return CudaGraph(
+        use_warmup_stream=policy_requests_sm110(*kernels)
+        and supports_sm110_stream(device)
+    )
 
 
 def _ar_attn_proto(stack_layers) -> PagedAttention:
@@ -151,7 +161,7 @@ class PI05VisionRunner(ModelRunner):
                 device=self.device,
             ),
         }
-        self.graph = CudaGraph()
+        self.graph = _inference_graph(self.device, SM110_GEMM, THOR_PROJECTION)
         self.graph.capture(self._fwd, example)
 
     def _fwd(self, *, pixel_values: torch.Tensor) -> torch.Tensor:
@@ -346,7 +356,7 @@ class PI05LLMRunner(ModelRunner):
             "position_ids": torch.zeros(n, dtype=torch.int32, device=self.device),
             "write_indices": torch.zeros(n, dtype=torch.int64, device=self.device),
         }
-        graph = CudaGraph()
+        graph = _inference_graph(self.device, SM110_GEMM, THOR_PROJECTION)
         graph.capture(self._fwd, example)
         return graph
 
@@ -739,7 +749,7 @@ class PI05ExpertRunner(ModelRunner):
                 device=self.device,
             ),
         }
-        self.graph = CudaGraph()
+        self.graph = _inference_graph(self.device, SM110_GEMM)
         self.graph.capture(self._fwd_loop, example)
 
     def _capture_rollout_graph(self) -> None:
@@ -839,6 +849,7 @@ class PI05ExpertRunner(ModelRunner):
             x_t = x_t + self._dt * v_t.to(x_t.dtype)
         return x_t
 
+    @execution_phase("rollout")
     def _fwd_rollout_loop(
         self,
         *,

@@ -1,6 +1,6 @@
 plugin: pi05
-# Optional policy file, relative to this YAML file.
-# kernel_policy: ./kernel-policy.yaml
+# Optional BF16 GEMMs and MLP fusions for Jetson Thor.
+# kernel_policy: ./kernel_policies/thor_bf16.yaml
 plugin_args:
   checkpoint_dir: /path/to/checkpoint
   max_batch_size: 1

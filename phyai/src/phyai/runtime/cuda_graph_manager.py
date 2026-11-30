@@ -69,6 +69,11 @@ def capture_on_stream(stream: "torch.cuda.Stream | None") -> Generator[None]:
         _capture_stream_override.reset(token)
 
 
+def capture_stream_overridden() -> bool:
+    """Whether graph capture is pinned to an externally supplied stream."""
+    return _capture_stream_override.get() is not None
+
+
 class CudaGraphError(RuntimeError):
     """Raised when a :class:`CudaGraph` operation is invoked out of order."""
 
@@ -87,6 +92,9 @@ class CudaGraph:
         Optional ``torch.cuda.MemPool`` to share allocations across
         multiple graphs (so they can each free buffers without breaking
         the other captures). Defaults to a fresh per-graph pool.
+    use_warmup_stream:
+        Capture on the warmup stream when a kernel owns stream-local plans.
+        An explicit capture stream still takes precedence.
 
     Lifecycle
     ---------
@@ -112,6 +120,7 @@ class CudaGraph:
         *,
         num_warmup_iters: int = 3,
         mempool: "torch.cuda.MemPool | None" = None,
+        use_warmup_stream: bool = False,
     ) -> None:
         if num_warmup_iters < 0:
             raise ValueError(
@@ -123,6 +132,7 @@ class CudaGraph:
         self._output: Any = None
         self.num_warmup_iters = int(num_warmup_iters)
         self.mempool = mempool
+        self.use_warmup_stream = use_warmup_stream
 
     @property
     def is_captured(self) -> bool:
@@ -224,6 +234,9 @@ class CudaGraph:
             graph_kwargs["pool"] = self.mempool
         if override is not None:
             graph_kwargs["stream"] = override
+        elif self.use_warmup_stream:
+            # Some native plans own scratch space for the stream used to warm them.
+            graph_kwargs["stream"] = s
         with graph_capture(), torch.cuda.graph(self._graph, **graph_kwargs):
             self._output = fn(**self._input_buffers)
 
@@ -330,4 +343,6 @@ __all__ = [
     "CudaGraph",
     "CudaGraphError",
     "CudaGraphRegistry",
+    "capture_on_stream",
+    "capture_stream_overridden",
 ]

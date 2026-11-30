@@ -1,0 +1,14 @@
+# Pi0.5 BF16 on Jetson Thor. Use the SM110 GEMMs and the SigLIP/prefix MLP fusions.
+# For an editable install, run git submodule update --init --depth 1 third_party/cutlass.
+# The action output projection and three standalone 712-token prefix GEMMs use
+# FlashInfer. The fused gate/up projection is supported at 712. Stochastic
+# denoising uses the ordinary expert GEMMs. Attention uses the engine default.
+schema: phyai.kernel/v1
+profile: static
+rules:
+  - id: thor-pi05-gemm
+    match: {op: gemm, model.family: pi05, device.arch: sm110, quant.format: bf16}
+    prefer: [phyai_kernel.gemm.sm110, flashinfer.gemm.bf16, torch.gemm.bf16]
+  - id: thor-pi05-mlp
+    match: {op: dense_mlp, model.family: pi05, device.arch: sm110}
+    prefer: [phyai_kernel.dense_mlp.sm110, torch.dense_mlp]

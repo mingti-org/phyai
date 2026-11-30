@@ -21,6 +21,7 @@ OP_MODULES: tuple[str, ...] = (
     "attention",
     "conv",
     "moe",
+    "dense_mlp",
 )
 
 
