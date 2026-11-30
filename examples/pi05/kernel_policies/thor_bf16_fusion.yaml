@@ -1,0 +1,12 @@
+# Jetson Thor, BF16. Fuses the first projection and GELU in SigLIP (512 tokens)
+# and PaliGemma (528/560/624/712 tokens). Expert denoising uses the ordinary kernels.
+# For editable installs, run git submodule update --init --depth 1 third_party/cutlass.
+# Release wheels already contain the pinned headers.
+# Each fused PaliGemma layer keeps a 128 MiB gate/up weight buffer.
+# Source and upstream accuracy measurements: https://github.com/mingti-org/phyai/pull/84
+schema: phyai.kernel/v1
+profile: static
+rules:
+  - id: thor-pi05-mlp
+    match: {op: dense_mlp, model.family: pi05, device.arch: sm110}
+    prefer: [phyai_kernel.dense_mlp.sm110, torch.dense_mlp]

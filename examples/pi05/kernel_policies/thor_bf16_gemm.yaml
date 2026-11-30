@@ -1,0 +1,8 @@
+# Pi0.5 GEMMs from https://github.com/mingti-org/phyai/pull/82.
+# For an editable install, run git submodule update --init --depth 1 third_party/cutlass.
+schema: phyai.kernel/v1
+profile: static
+rules:
+  - id: thor-pi05-gemm
+    match: {op: gemm, model.family: pi05, device.arch: sm110, quant.format: bf16}
+    prefer: [phyai_kernel.gemm.sm110, flashinfer.gemm.bf16, torch.gemm.bf16]

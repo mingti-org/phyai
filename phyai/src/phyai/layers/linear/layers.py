@@ -23,6 +23,7 @@ import torch.nn as nn
 import phyai.parallel as P
 from phyai.engine_config import get_engine_config
 from phyai.kernel.call import CallSite
+from phyai.kernel.sm110 import SM110_GEMM, policy_requests_sm110
 from phyai.layers.linear.spec import Bf16Spec
 from phyai.layers.quant import AllocationRequest
 from phyai.layers.quant.active import get_active_plan
@@ -46,6 +47,7 @@ def _resolve_linear_kernel(
     M: int,
     N: int,
     K: int,
+    bias: torch.Tensor | None = None,
 ):
     """Select the GEMM implementation for one call.
 
@@ -54,6 +56,11 @@ def _resolve_linear_kernel(
     there is no lossy round trip through a ``spec_id`` and no possibility of a
     row claiming eligibility for a format its code cannot execute.
     """
+
+    if policy_requests_sm110(SM110_GEMM):
+        from phyai.layers.linear.backends.sm110 import select_gemm
+
+        return select_gemm(layer, x, bias, M, N, K)
 
     # One binding per layer, created on first use and stashed on the layer.
     # Lazy rather than in ``__init__`` because this adapter also serves the tied
@@ -139,6 +146,9 @@ class LinearBase(nn.Module):
         proc = getattr(self.spec, "process_after_loading", None)
         if callable(proc):
             proc(self)
+        refresh = getattr(self, "refresh_gemm_weights", None)
+        if refresh is not None:
+            refresh(self)
 
     @staticmethod
     def _attach_optional_scales(layer: nn.Module, hf_base: str) -> None:
@@ -244,14 +254,15 @@ class ReplicatedLinear(LinearBase):
         self,
         x: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        bias = self.bias if not self.skip_bias_add else None
         kernel = _resolve_linear_kernel(
             self,
             x,
             M=_M_of(x),
             N=self.out_features,
             K=self.in_features,
+            bias=bias,
         )
-        bias = self.bias if not self.skip_bias_add else None
         y = kernel.execute(self, x, bias)
         return y, (self.bias if self.skip_bias_add else None)
 
@@ -369,14 +380,15 @@ class ColumnParallelLinear(LinearBase):
         if self.sequence_parallel:
             x = P.all_gather(x, group=self.group, dim=0, mesh=self.mesh_name)
 
+        bias = self.bias if not self.skip_bias_add else None
         kernel = _resolve_linear_kernel(
             self,
             x,
             M=_M_of(x),
             N=self.output_size_per_partition,
             K=self.input_size_per_partition,
+            bias=bias,
         )
-        bias = self.bias if not self.skip_bias_add else None
         y = kernel.execute(self, x, bias)
 
         if self.gather_output and self.tp_size > 1:
@@ -688,18 +700,19 @@ class RowParallelLinear(LinearBase):
             shard = x.shape[-1] // self.tp_size
             x = x.narrow(-1, self.tp_rank * shard, shard).contiguous()
 
+        # Only rank 0 adds the bias to avoid double counting post-reduce.
+        add_bias = (
+            self.bias
+            if (self.bias is not None and self.tp_rank == 0 and not self.skip_bias_add)
+            else None
+        )
         kernel = _resolve_linear_kernel(
             self,
             x,
             M=_M_of(x),
             N=self.output_size_per_partition,
             K=self.input_size_per_partition,
-        )
-        # Only rank 0 adds the bias to avoid double counting post-reduce.
-        add_bias = (
-            self.bias
-            if (self.bias is not None and self.tp_rank == 0 and not self.skip_bias_add)
-            else None
+            bias=add_bias,
         )
         y = kernel.execute(self, x, add_bias)
 

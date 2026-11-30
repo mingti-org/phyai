@@ -70,6 +70,7 @@ def test_bf16_vision_stem_stays_fp32_until_encoder() -> None:
     ).to(torch.bfloat16)
 
     assert patch_dtypes == [(torch.float32, torch.float32)]
+    assert actual.is_contiguous()
     assert encoder.input_dtype == torch.bfloat16
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
@@ -82,12 +83,18 @@ class _Stub:
 class _RecordingGraph:
     input_dtype: torch.dtype | None = None
 
+    def __init__(self, *, use_warmup_stream=False):
+        assert not use_warmup_stream
+
     def capture(self, _fn, inputs: dict[str, torch.Tensor]) -> None:
         type(self).input_dtype = inputs["pixel_values"].dtype
 
 
 class _RecordingNoiseGraph:
     input_dtype: torch.dtype | None = None
+
+    def __init__(self, *, use_warmup_stream=False):
+        assert not use_warmup_stream
 
     def capture(self, _fn, inputs: dict[str, torch.Tensor]) -> None:
         type(self).input_dtype = inputs["noise"].dtype
@@ -138,3 +145,29 @@ def test_bf16_inference_graph_keeps_sampler_state_fp32(monkeypatch) -> None:
     runner._capture_graph()
 
     assert _RecordingNoiseGraph.input_dtype == torch.float32
+
+
+def test_expert_gemm_phase_is_scoped_to_stochastic_rollout():
+    from types import SimpleNamespace
+    from phyai.kernel.execution import current_execution
+
+    phases = []
+
+    def one_step(x, step):
+        phases.append(current_execution())
+        return x, x
+
+    runner = SimpleNamespace(
+        _num_steps=1,
+        _time_emb_table=torch.zeros(1),
+        _timesteps=torch.tensor([1.0, 0.0]),
+        _dt=-1.0,
+        _one_step=one_step,
+        _compute_suffix_value=lambda suffix: suffix[..., :1],
+    )
+    x = torch.ones(1, 1, 1)
+    runner_mod.PI05ExpertRunner._fwd_rollout_loop(
+        runner, noise=x, step_noise=x[:, None], sigmas=torch.zeros(1, 1)
+    )
+    runner_mod.PI05ExpertRunner._fwd_loop(runner, noise=x)
+    assert phases == ["rollout", "inference"]

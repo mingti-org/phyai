@@ -207,6 +207,7 @@ class TransformerBlock(nn.Module):
         rope: nn.Module | None = None,
         precompute_rope: bool = False,
         # ---- MLP -------------------------------------------------------- #
+        mlp_cls: type[DenseMLP] = DenseMLP,
         mlp_gated: bool = True,
         mlp_activation: str = "silu",
         mlp_bias: bool = False,
@@ -476,7 +477,7 @@ class TransformerBlock(nn.Module):
             prefix=f"{attn_prefix}.{attn_out_hf_name}",
         )
 
-        self.mlp = DenseMLP(
+        self.mlp = mlp_cls(
             hidden_size=hidden_size,
             intermediate_size=intermediate_size,
             activation=mlp_activation,
