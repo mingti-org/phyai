@@ -40,7 +40,7 @@ def test_action_attention_preserves_query_rows_and_cache(length):
         paged_kv_last_page_len=torch.ones(1, dtype=torch.int32),
         write_indices=slots[-50:].long(),
     )
-    initial = tuple(torch.randn(320, 8, 128, device=device) for _ in range(2))
+    initial = tuple(torch.randn(320, 1, 8, 128, device=device) for _ in range(2))
     outputs, caches = [], []
     with sdpa_kernel(SDPBackend.MATH):
         for backend in (SdpaPagedBackend(), ActionSdpaBackend()):
