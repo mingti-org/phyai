@@ -21,14 +21,8 @@ import torch.distributed as dist
 
 from phyai.parallel.backend import Op, Topology
 from phyai.parallel.backends.rank import group_rank_to_global
+from phyai.parallel.dist import group_backend_for_device
 from phyai.parallel.state import Mode
-
-
-def _backend_of(pg: dist.ProcessGroup) -> str:
-    try:
-        return dist.get_backend(pg)
-    except Exception:
-        return "?"
 
 
 class GlooBackend:
@@ -80,7 +74,7 @@ class GlooBackend:
             return False
         # Probe time (pg=None): be permissive so registry validation finds
         # at least one candidate.
-        if pg is not None and _backend_of(pg) != dist.Backend.GLOO:
+        if pg is not None and group_backend_for_device("cpu", pg) != dist.Backend.GLOO:
             return False
         return True
 

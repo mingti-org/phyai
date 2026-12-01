@@ -23,14 +23,8 @@ import torch.distributed as dist
 
 from phyai.parallel.backend import Op, Topology
 from phyai.parallel.backends.rank import group_rank_to_global
+from phyai.parallel.dist import group_backend_for_device
 from phyai.parallel.state import Mode
-
-
-def _backend_of(pg: dist.ProcessGroup) -> str:
-    try:
-        return dist.get_backend(pg)
-    except Exception:
-        return "?"
 
 
 class NcclBackend:
@@ -82,7 +76,7 @@ class NcclBackend:
         # Without a PG handle we can't be 100% sure, but at probe time the
         # registry pass `pg=None`. Be permissive there; the per-call
         # execute path will still use NCCL APIs only on NCCL PGs.
-        if pg is not None and _backend_of(pg) != dist.Backend.NCCL:
+        if pg is not None and group_backend_for_device("cuda", pg) != dist.Backend.NCCL:
             return False
         return True
 

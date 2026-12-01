@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.models.vpp2.image_encoder_wan import VPP2WanImageEncoder
 from phyai.models.vpp2.text_encoder_wan import VPP2WanTextEncoder
 from phyai.models.vpp2.vae_wan import VPP2WanVAE
@@ -89,7 +90,7 @@ class VPP2EncoderRunner(ModelRunner):
 
     @torch.inference_mode()
     def forward(self, batch: VPP2EncoderInputs) -> dict[str, torch.Tensor]:
-        if not self.use_cuda_graph or self.device.type != "cuda":
+        if not self.use_cuda_graph or not supports_graph(self.device):
             return self.forward_eager(batch)
         inputs = {
             field.name: value.to(device=self.device)

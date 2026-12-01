@@ -11,6 +11,7 @@ import grpc
 import numpy as np
 import torch
 
+from phyai.device import parse_device
 from phyai.server.lifecycle import EngineUnavailableError
 from phyai.server.serving import load_callable
 from phyai_gateway.bindings import model_inference_pb2 as pb
@@ -76,7 +77,7 @@ class TensorBackend:
         self.request_type = load_callable(request_type) if request_type else None
         if self.request_type is not None and not isinstance(self.request_type, type):
             raise TypeError("request_type must name a Python class")
-        self.input_device = torch.device(input_device)
+        self.input_device = parse_device(input_device)
         self.output_name = output_name
         self._healthy = False
         self.engine = None

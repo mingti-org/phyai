@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.layers.rotary_embedding import (
     compute_qwen3vl_mrope_cos_sin_from_inv_freq,
 )
@@ -205,7 +206,7 @@ class MiniCPMGR00TModelRunner(ModelRunner):
         self.config = model.config
         self.vlm_dtype = model.vlm_params_dtype
         self.action_dtype = model.action_params_dtype
-        self.use_cuda_graph = bool(use_cuda_graph) and self.device.type == "cuda"
+        self.use_cuda_graph = bool(use_cuda_graph) and supports_graph(self.device)
         self._vlm_graphs = CudaGraphRegistry()
         self._action_graphs = CudaGraphRegistry()
         self._vlm_layouts: dict[object, MiniCPMGR00TVisionLayout] = {}

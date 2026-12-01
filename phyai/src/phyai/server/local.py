@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Sequence
 
-import torch
-
+from phyai.device import get_device_backend, parse_device
 from phyai.server.executor import ReplicaExecutor, managed_executors
 from phyai.server.engine_worker import engine_worker_factory
 from phyai.server.deployment import (
@@ -30,14 +29,11 @@ def _resolve_local_devices(
 ) -> tuple[int, ...]:
     if devices:
         selected = normalize_device_indices(devices, owner="devices")
-    elif device_type == "cuda":
-        # Workers inherit this process's device visibility, so the pool is
-        # simply every visible index. device_count() resolves through NVML,
-        # honours a shell-level CUDA_VISIBLE_DEVICES mask, and does not
-        # initialize a CUDA context in the launching process.
-        selected = tuple(range(torch.cuda.device_count()))
-    else:
+    elif device_type == "cpu":
         selected = tuple(range(required))
+    else:
+        # Workers inherit the launcher's device visibility and logical indices.
+        selected = tuple(range(get_device_backend(device_type).module.device_count()))
     if len(selected) < required:
         raise ValueError(
             f"deployment needs {required} worker slots but only "
@@ -71,7 +67,7 @@ def build_local_executors(
     if config.node_rank != 0:
         raise ValueError("local deployment requires process_config.node_rank=0.")
     engine_config = _engine_config(engine_args)
-    device_type = torch.device(engine_config.device.target).type
+    device_type = parse_device(engine_config.device.target).type
     parallel = engine_config.parallel
     replica_world_size = parallel.infer_replica_world_size()
     required = replica_count * replica_world_size

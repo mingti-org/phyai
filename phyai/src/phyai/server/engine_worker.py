@@ -14,18 +14,13 @@ ENGINE_WORKER_FACTORY = "phyai.server.engine_worker:create_engine_worker_runtime
 
 
 def worker_device_target(target: str, device_index: int) -> str:
-    """Rebind a CUDA target to this worker's placement-assigned device index.
+    """Bind an accelerator target to this worker's placement-assigned index."""
+    from phyai.device import parse_device  # noqa: PLC0415
 
-    Managed placement owns device assignment: a bare ``"cuda"`` and any
-    explicit ``"cuda:N"`` both land on ``cuda:{device_index}``. Workers keep
-    the parent's full device visibility, so the index names the same GPU in
-    every process. Non-CUDA targets pass through untouched.
-    """
-    import torch  # noqa: PLC0415
-
-    if torch.device(target).type != "cuda":
+    device_type = parse_device(target).type
+    if device_type == "cpu":
         return target
-    return f"cuda:{device_index}"
+    return f"{device_type}:{device_index}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +49,7 @@ class EngineWorkerRuntime:
         self, placement: WorkerPlacement, worker_config: EngineWorkerConfig
     ) -> None:
         import torch  # noqa: PLC0415
+        from phyai.device import get_device_backend  # noqa: PLC0415
 
         core_factory = worker_config.core_factory
         if core_factory is None:
@@ -65,8 +61,10 @@ class EngineWorkerRuntime:
         target = worker_device_target(
             outer_config.device.target, placement.device_index
         )
-        self._device_is_cuda = torch.device(target).type == "cuda"
-        if self._device_is_cuda:
+        self._device = torch.device(target)
+        self._device_module = None
+        if self._device.type != "cpu":
+            self._device_module = get_device_backend(self._device).module
             # The spawned worker inherits the parent's environment, and
             # EngineConfig.from_env re-reads PHYAI_DEVICE inside EngineCore;
             # pin it so an inherited value cannot override the placement.
@@ -80,7 +78,6 @@ class EngineWorkerRuntime:
         # recursively launch another worker group.
         self._engine = core_factory(replace(outer_args, config=engine_config))
         self._placement = placement
-        self._torch = torch
 
     def metadata(self) -> dict[str, Any]:
         return {
@@ -97,11 +94,9 @@ class EngineWorkerRuntime:
         result = self._engine.step(payload)
         if not self._placement.is_output_rank:
             return None
-        if self._device_is_cuda:
-            # The result crosses the process boundary as CUDA-IPC views of
-            # this worker's memory; the parent must never observe writes
-            # that are still in flight on this device.
-            self._torch.cuda.synchronize()
+        if self._device_module is not None:
+            # Complete device writes before handing results to the parent.
+            self._device_module.synchronize(self._device)
         return result
 
     def close(self) -> None:

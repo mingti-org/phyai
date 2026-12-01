@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import torch
 import torch.distributed as dist
 
+from phyai.parallel.dist import group_backend_for_device
 from phyai.parallel.layout import RankLayout
 
 
@@ -24,20 +26,22 @@ class ProcessGroupPool:
     default group belongs to the launcher.
     """
 
-    def __init__(self, layout: RankLayout, *, backend: str, build_cpu: bool) -> None:
+    def __init__(
+        self,
+        layout: RankLayout,
+        *,
+        backend: str,
+        build_cpu: bool,
+        device: torch.device | None = None,
+    ) -> None:
         self._groups: dict[tuple[str, tuple[int, ...]], dist.ProcessGroup] = {}
         self._owned: list[dist.ProcessGroup] = []
         backends = tuple(dict.fromkeys((backend, "gloo") if build_cpu else (backend,)))
         world_ranks = tuple(range(layout.replica_world_size))
-        # A default group created without an explicit backend is composite and
-        # reports "undefined"; it serves every device type, so it stands in for
-        # each requested backend instead of being duplicated.
-        world_backend = str(dist.get_backend())
-        world_aliases = (
-            backends if world_backend == dist.Backend.UNDEFINED else (world_backend,)
-        )
-        for name in world_aliases:
-            self._groups[(name, world_ranks)] = dist.group.WORLD
+        for name in backends:
+            target = "cpu" if name == "gloo" else device
+            if group_backend_for_device(target) == name:
+                self._groups[(name, world_ranks)] = dist.group.WORLD
         try:
             for memberships in layout.groups.values():
                 for ranks in memberships:

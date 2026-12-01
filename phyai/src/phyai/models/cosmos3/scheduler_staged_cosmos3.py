@@ -10,6 +10,7 @@ from typing import TypeVar
 import numpy as np
 import torch
 
+from phyai.device import supports_graph
 from phyai.models.cosmos3.modeling_cosmos3 import Cosmos3Transformer
 from phyai.models.cosmos3.model_runner_staged_cosmos3 import (
     Cosmos3DiTRunner,
@@ -422,7 +423,7 @@ class Cosmos3StagedScheduler(Scheduler):
             self.use_rollout_graph
             and self.dit.use_cuda_graph
             and batch == 1
-            and self.device.type == "cuda"
+            and supports_graph(self.device)
         ):
             return self.sample_rollout(
                 request,

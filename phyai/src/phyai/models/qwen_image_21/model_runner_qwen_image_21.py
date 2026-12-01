@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.kernel.call import select
 from phyai.layers.attention import AttnCtx, AttnLayout, AttnMetadata, AttnMode
 from phyai.parallel.state import graph_capture
@@ -178,7 +179,7 @@ class QwenImage21Runner(ModelRunner):
         prefix = self.prefixes.get(branch)
         if prefix is not None:
             hidden_states = hidden_states[:, -condition.target_tokens :]
-            if self.use_cuda_graph and hidden_states.is_cuda:
+            if self.use_cuda_graph and supports_graph(hidden_states.device):
                 if condition.key_valid is None:
                     return self.captured_forward(
                         hidden_states, timestep, condition, prefix, branch

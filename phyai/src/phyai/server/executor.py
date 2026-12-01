@@ -96,16 +96,10 @@ class InlineExecutor(ReplicaExecutor):
         target = getattr(device_config, "target", None)
         if target is None:
             return
-        import torch
-        from phyai.utils.cuda import resolve_device
+        from phyai.device import bind_device
 
-        # The executing thread may differ from the one that built the core, so
-        # re-pin per request. Resolve like init_cuda does: a bare "cuda" target
-        # (the config default) has no index and torch.cuda.set_device rejects
-        # it, so fold in LOCAL_RANK / device 0 first.
-        device = resolve_device(target)
-        if device.type == "cuda":
-            torch.cuda.set_device(device)
+        # step() and submit() can execute on different threads.
+        bind_device(target)
 
     def _execute(self, request: Any) -> Any:
         self._bind_device()

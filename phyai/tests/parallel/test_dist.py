@@ -15,6 +15,7 @@ import torch
 import torch.distributed as dist
 
 import phyai.parallel.dist as D
+from phyai.device import DeviceBackend
 
 
 @pytest.fixture(autouse=True)
@@ -73,6 +74,27 @@ def test_device_is_pinned_before_the_group_is_built(trace):
     assert D.init_dist(world_size=4, device_type="cuda", device="cuda:1") is True
     assert _names(trace) == ["set_device", "init_process_group"]
     assert trace[0][1][0] == torch.device("cuda", 1)
+
+
+@pytest.mark.parametrize(
+    ("override", "expected"), [(None, "xccl"), ("vendor", "vendor")]
+)
+def test_accelerator_bootstrap_uses_its_module_and_backend(
+    monkeypatch, trace, override, expected
+):
+    os.environ.update(LOCAL_RANK="1", WORLD_SIZE="2", RANK="1")
+    monkeypatch.setattr(
+        torch.xpu, "set_device", lambda device: trace.append(("set_xpu", (device,), {}))
+    )
+    monkeypatch.setattr(
+        D,
+        "get_device_backend",
+        lambda device: DeviceBackend("xpu", distributed_backend=override),
+    )
+    assert D.init_dist(world_size=2, device_type="xpu", device="xpu:3")
+    assert _names(trace) == ["set_xpu", "init_process_group"]
+    assert trace[0][1] == (torch.device("xpu:3"),)
+    assert trace[1][1] == (expected,)
 
 
 def test_launcher_environment_drives_rank_rendezvous_and_timeout(trace):

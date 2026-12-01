@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.cache import KVCachePool, StaticCache
 from phyai.utils import get_logger
 from phyai.layers.attention import (
@@ -471,7 +472,7 @@ class LingBotV2ExpertRunner(ModelRunner):
         self.params_dtype = params_dtype
         self.device = torch.device(device)
         self.attn_proto = _diffusion_attn_proto(expert_stack)
-        capture = bool(use_cuda_graph) and self.device.type == "cuda"
+        capture = bool(use_cuda_graph) and supports_graph(self.device)
         self.state_backend = select_paged_backend(
             "attention_paged",
             self.attn_proto,
@@ -498,7 +499,9 @@ class LingBotV2ExpertRunner(ModelRunner):
             and self.action_backend.supports_capture()
         )
         self.use_wavefront_pipeline = bool(use_wavefront_pipeline)
-        if self.use_wavefront_pipeline and not self.use_cuda_graph:
+        if self.use_wavefront_pipeline and (
+            self.device.type != "cuda" or not self.use_cuda_graph
+        ):
             raise ValueError("LingBot wavefront pipeline requires Euler CUDA Graph.")
         if self.use_wavefront_pipeline and any(
             backend.name != "sdpa"

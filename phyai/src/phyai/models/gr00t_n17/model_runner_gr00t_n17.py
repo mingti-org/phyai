@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.kernel.types import KernelMode
 from phyai.layers.attention.enums import AttnLayout
 from phyai.models.gr00t_n17.modeling_gr00t_n17 import (
@@ -82,7 +83,7 @@ class GR00TN17BackboneRunner(ModelRunner):
         self.device = (
             torch.device(device) if device is not None else torch.device("cpu")
         )
-        self.use_cuda_graph = bool(use_cuda_graph) and self.device.type == "cuda"
+        self.use_cuda_graph = bool(use_cuda_graph) and supports_graph(self.device)
         self.graphs = CudaGraphRegistry()
         self._vision_graph_states: dict[tuple, tuple] = {}
         self._warmed_graph_keys: set[tuple] = set()
@@ -436,7 +437,7 @@ class GR00TN17ActionHeadRunner(ModelRunner):
         self.device = (
             torch.device(device) if device is not None else torch.device("cpu")
         )
-        self.use_cuda_graph = bool(use_cuda_graph) and self.device.type == "cuda"
+        self.use_cuda_graph = bool(use_cuda_graph) and supports_graph(self.device)
         self.graphs = CudaGraphRegistry()
         self._step_timesteps: torch.Tensor | None = None
         self._action_position_ids: torch.Tensor | None = None

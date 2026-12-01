@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+import torch
 
 from phyai.engine_config import DenseParallelConfig, OuterParallelConfig, ParallelConfig
 from phyai.parallel import topology as topology_module
@@ -19,16 +20,17 @@ from phyai.utils.nvml import physical_device_index
 
 
 def test_fallback_topology_fills_nodes_with_visible_devices(monkeypatch):
-    monkeypatch.setattr(topology_module.torch.cuda, "device_count", lambda: 4)
-    topology = fallback_topology(8)
+    device = torch.device("xpu:1")
+    monkeypatch.setattr(torch.xpu, "device_count", lambda: 4)
+    topology = fallback_topology(8, device)
     assert not topology.is_single_node
     assert (topology.n_nodes, topology.n_gpus_per_node) == (2, 4)
     # NVLink cannot be known without a probe: only a lone rank is "connected".
     assert not topology.is_full_nvlink
 
-    monkeypatch.setattr(topology_module.torch.cuda, "device_count", lambda: 8)
-    assert fallback_topology(8).is_single_node
-    assert fallback_topology(1).is_full_nvlink
+    monkeypatch.setattr(torch.xpu, "device_count", lambda: 8)
+    assert fallback_topology(8, device).is_single_node
+    assert fallback_topology(1, device).is_full_nvlink
 
 
 def _entry(

@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.utils import get_logger
 from phyai.runtime.model_runner import ModelRunner
 from phyai.layers.attention.nocache.base import AttnCtx
@@ -260,7 +261,7 @@ class Cosmos3T2VRunner(ModelRunner):
         # path eager until each graph can own an independent batched plan.
         use_cuda_graph = (
             self.use_cuda_graph
-            and hidden_states.is_cuda
+            and supports_graph(hidden_states.device)
             and hidden_states.shape[0] == 1
         )
         attention_key = None

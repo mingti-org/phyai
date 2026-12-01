@@ -30,11 +30,10 @@ def normalize_device_indices(
     """Normalize device entries to logical torch device indices.
 
     Managed workers inherit the launching process's full device visibility
-    and bind by index (sglang/vllm style), so a device slot is an ordinal
-    into that visible ordering — ``0`` means ``cuda:0`` *as this process
-    sees it*. Physical GPU selection stays a shell-level concern: set
-    ``CUDA_VISIBLE_DEVICES`` on the launching process, then pass indices
-    into that mask here. Decimal strings are accepted for CLI convenience.
+    and bind by index. Each slot indexes the devices visible to that
+    process for the configured accelerator type. For example, on CUDA
+    set ``CUDA_VISIBLE_DEVICES`` before launch and use indices into that
+    mask here. Decimal strings are accepted for CLI convenience.
     """
     normalized: list[int] = []
     for device in devices:
@@ -46,9 +45,8 @@ def normalize_device_indices(
         if index is None or index < 0:
             raise ValueError(
                 f"{owner} must contain non-negative device indices, got "
-                f"{device!r}. Select physical GPUs with CUDA_VISIBLE_DEVICES "
-                "on the launching process; device entries index into that "
-                "visible ordering."
+                f"{device!r}. Device indices refer to the accelerators visible "
+                "to the launching process."
             )
         normalized.append(index)
     if len(set(normalized)) != len(normalized):
@@ -159,9 +157,8 @@ class WorkerPlacement:
     """Identity and device assignment for one replica rank.
 
     ``device_index`` is the torch device ordinal this worker binds
-    (``cuda:{device_index}``). Workers inherit the launching process's
-    device visibility unchanged, so the index means the same GPU in every
-    process — the property CUDA-IPC tensor transport relies on.
+    for the configured device type. Workers inherit the launching process's
+    device visibility, so the index refers to the same device in every process.
     """
 
     worker_id: int
