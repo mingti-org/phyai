@@ -6,6 +6,8 @@ import torch
 import triton
 import triton.language as tl
 
+_MAX_ROW_STRIDE = (2**31 - 1) // 50  # Keep all 50 rows within signed 32-bit offsets.
+
 
 @triton.jit
 def _promote_qkv_rope(
@@ -50,14 +52,14 @@ def try_fused_action_qkv_rope(
         or packed.layout != torch.strided
         or not packed.is_cuda
         or packed.stride(2) != 1
-        or packed.stride(1) < 48 * 128
+        or not 48 * 128 <= packed.stride(1) <= _MAX_ROW_STRIDE
         or any(
             t.shape != (1, 50, 128)
             or t.dtype != torch.float32
             or t.layout != torch.strided
             or t.device != packed.device
             or t.stride(2) != 1
-            or t.stride(1) < 128
+            or not 128 <= t.stride(1) <= _MAX_ROW_STRIDE
             for t in (cos, sin)
         )
     ):
