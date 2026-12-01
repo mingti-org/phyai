@@ -22,15 +22,26 @@ _PACKED_KV_LENGTHS = (229, 230, 232, 233, 234, 238)
 
 
 @triton.jit
-def _pack_state_kv(keys, values, indices, keys_out, values_out, LENGTH: tl.constexpr):
+def _pack_state_kv(
+    keys,
+    values,
+    indices,
+    keys_out,
+    values_out,
+    LENGTH: tl.constexpr,
+    SLOTS: tl.constexpr,
+):
     head = tl.program_id(0)
     token = tl.program_id(1) * 8 + tl.arange(0, 8)
     channel = tl.arange(0, 128)
     valid = token < LENGTH
     slot = tl.load(indices + token, mask=valid, other=0).to(tl.int64)
+    in_bounds = (slot >= 0) & (slot < SLOTS)
+    tl.device_assert(~valid | in_bounds, "State KV slot index out of range")
     source = (slot[:, None] * 8 + head) * 128 + channel[None, :]
-    k = tl.load(keys + source, mask=valid[:, None], other=0)
-    v = tl.load(values + source, mask=valid[:, None], other=0)
+    load_mask = (valid & in_bounds)[:, None]
+    k = tl.load(keys + source, mask=load_mask, other=0)
+    v = tl.load(values + source, mask=load_mask, other=0)
     for replica in tl.static_range(4):
         dest = ((head * 4 + replica) * LENGTH + token[:, None]) * 128 + channel[None, :]
         tl.store(keys_out + dest, k, mask=valid[:, None])
@@ -105,7 +116,15 @@ class StateWorkspaceSdpaBackend(SdpaPagedBackend):
         length = plan.kv_offsets[1]
         # Refresh every slot; Action still reads the canonical cache directly.
         _pack_state_kv[(8, triton.cdiv(length, 8))](
-            keys, values, plan.indices, keys_out, values_out, length, num_warps=4
+            keys,
+            values,
+            plan.indices,
+            keys_out,
+            values_out,
+            length,
+            keys.shape[0],
+            num_warps=4,
+            debug=True,
         )
         with torch.autocast("cuda", enabled=False):
             result, _ = torch.ops.aten._scaled_dot_product_attention_math(
