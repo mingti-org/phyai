@@ -47,6 +47,8 @@ class WorkerRuntime(Protocol):
     persistent buffers, which the next step would overwrite) and synchronize
     the device before returning so the parent cannot observe unfinished
     writes. Shared results stay valid only while this worker process lives.
+    Other accelerators can exchange CPU tensors or supply a tensor reducer
+    compatible with the multiprocessing pipe.
     """
 
     def metadata(self) -> Mapping[str, Any]: ...

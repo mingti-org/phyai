@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 
 import torch
 
+from phyai.device import auto_device, parse_device, supports_graph
 from phyai.env import envs, removed_env_vars_in_use
 from phyai.kernel.config import KernelConfig
 from phyai.parallel.config import (
@@ -22,6 +23,15 @@ from phyai.parallel.config import (
 
 def _canonical_backend_name(name: str) -> str:
     return name.lower().replace("_", "-")
+
+
+def _parse_device_target(target: str) -> torch.device:
+    try:
+        return parse_device(target)
+    except (RuntimeError, TypeError) as error:
+        raise ValueError(
+            f"DeviceConfig.target={target!r} is not a valid torch.device."
+        ) from error
 
 
 # ---------------------------------------------------------------------- #
@@ -71,16 +81,8 @@ class DeviceConfig:
     params_dtype: torch.dtype = field(default=torch.bfloat16)
 
     def __post_init__(self) -> None:
-        self._validate_target()
+        _parse_device_target(self.target)
         self._validate_dtype()
-
-    def _validate_target(self) -> None:
-        try:
-            torch.device(self.target)
-        except (RuntimeError, TypeError) as e:
-            raise ValueError(
-                f"DeviceConfig.target={self.target!r} is not a valid torch.device."
-            ) from e
 
     def _validate_dtype(self) -> None:
         if not isinstance(self.params_dtype, torch.dtype):
@@ -97,7 +99,7 @@ class RuntimeConfig:
     Fields
     ------
     use_cuda_graph:
-        Whether to enable CUDA graph capture.
+        Allow capture and replay on targets with a registered graph backend.
     allow_tf32:
         Whether to allow TF32 for fp32 CUDA matmul paths.
     allow_cudnn_tf32:
@@ -197,19 +199,15 @@ class EngineConfig:
     kernel: KernelConfig = field(default_factory=KernelConfig)
 
     @classmethod
-    def auto(cls) -> "EngineConfig":
-        """Build defaults based on CUDA availability."""
-        cuda = torch.cuda.is_available()
+    def auto(cls, *, target: str | None = None) -> "EngineConfig":
+        """Build defaults for the explicit target or the available accelerator."""
+        device = auto_device() if target is None else _parse_device_target(target)
         return cls(
-            backends=BackendConfig(vgpu=None),
-            # Let the kernel policy choose the profile when one is configured.
-            kernel=KernelConfig(),
             device=DeviceConfig(
-                target="cuda" if cuda else "cpu",
-                params_dtype=torch.bfloat16 if cuda else torch.float32,
+                target=str(device),
+                params_dtype=torch.float32 if device.type == "cpu" else torch.bfloat16,
             ),
-            parallel=ParallelConfig(),
-            runtime=RuntimeConfig(use_cuda_graph=cuda),
+            runtime=RuntimeConfig(use_cuda_graph=supports_graph(device)),
         )
 
     @classmethod
@@ -223,16 +221,17 @@ class EngineConfig:
                 f"  {name}: use {advice}" for name, advice in stale.items()
             )
             raise ValueError(f"these environment variables no longer exist:\n{lines}")
+        target = envs.PHYAI_DEVICE.get()
         if base is None:
-            base = cls.auto()
+            base = cls.auto(target=target)
 
         backends_kw: dict[str, object] = {}
         if (v := envs.PHYAI_VGPU_BACKEND.get()) is not None:
             backends_kw["vgpu"] = v
 
         device_kw: dict[str, object] = {}
-        if (v := envs.PHYAI_DEVICE.get()) is not None:
-            device_kw["target"] = v
+        if target is not None:
+            device_kw["target"] = target
         if (v := envs.PHYAI_PARAMS_DTYPE.get()) is not None:
             device_kw["params_dtype"] = v
 

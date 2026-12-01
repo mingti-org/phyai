@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.cache import KVCachePool
 from phyai.utils import get_logger
 from phyai.models.pi0.forward_batch_pi0 import LLMForwardBatch, VisionForwardBatch
@@ -73,7 +74,7 @@ class PI0VisionRunner(ModelRunner):
 
     def setup(self) -> None:
         logger.info("Entering PI0VisionRunner.setup")
-        if not self.use_cuda_graph or self.device.type != "cuda":
+        if not self.use_cuda_graph or not supports_graph(self.device):
             return
         logger.info(
             "Entering PI0VisionRunner.setup: capturing vision-tower CUDA graph "
@@ -146,13 +147,13 @@ class PI0LLMRunner(ModelRunner):
             device=self.device,
             params_dtype=self.params_dtype,
             num_tokens=self.batch_size * self.n_per_sample,
-            capture=bool(use_cuda_graph) and self.device.type == "cuda",
+            capture=bool(use_cuda_graph) and supports_graph(self.device),
             runner_tag="pi0.lm",
         )
         self.use_cuda_graph = (
             bool(use_cuda_graph)
             and self.attn_backend.supports_capture()
-            and self.device.type == "cuda"
+            and supports_graph(self.device)
         )
         self._capture_plan: PagedAttnPlanHandle | None = None
         self.graph: CudaGraph | None = None
@@ -355,7 +356,7 @@ class PI0ExpertRunner(ModelRunner):
                 device=self.device,
                 params_dtype=self.params_dtype,
                 num_tokens=self.batch_size * self.chunk_size,
-                capture=bool(use_cuda_graph) and self.device.type == "cuda",
+                capture=bool(use_cuda_graph) and supports_graph(self.device),
                 runner_tag="pi0.expert",
             )
 
@@ -365,7 +366,7 @@ class PI0ExpertRunner(ModelRunner):
             bool(use_cuda_graph)
             and self.state_attn_backend.supports_capture()
             and self.action_attn_backend.supports_capture()
-            and self.device.type == "cuda"
+            and supports_graph(self.device)
         )
         self._state_capture_plan: PagedAttnPlanHandle | None = None
         self._action_capture_plan: PagedAttnPlanHandle | None = None

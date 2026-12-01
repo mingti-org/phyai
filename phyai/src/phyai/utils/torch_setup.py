@@ -12,8 +12,7 @@ mutates torch globals that take effect immediately in *this* process.
 Where the two overlap (thread counts) both are needed, and neither is
 sufficient alone — see :func:`init_threads`.
 
-Default dtype is deliberately not here. It is pinned for inference by
-:func:`phyai.utils.cuda.init_cuda`.
+The engine sets the default dtype after binding the target device.
 ``torch.set_default_device`` is deliberately never set: phyai layers pass
 ``device=`` explicitly, and host-side tensors (``cu_seqlens``, sampling
 metadata) must stay on CPU.
@@ -34,7 +33,9 @@ logger = get_logger(__name__)
 
 #: Device types where the CPU is a launcher, not the compute engine, so a
 #: core-count-sized intra-op pool is pure contention.
-ACCELERATOR_DEVICE_TYPES: frozenset[str] = frozenset({"cuda", "npu", "mlu", "xpu"})
+ACCELERATOR_DEVICE_TYPES: frozenset[str] = frozenset(
+    {"cuda", "npu", "mlu", "musa", "xpu"}
+)
 
 
 def init_threads(*, device_type: str, num_threads: int | None = None) -> int:
@@ -103,7 +104,7 @@ def init_threads(*, device_type: str, num_threads: int | None = None) -> int:
 def init_seed(seed: int | None) -> None:
     """Seed every global RNG phyai or its dependencies might draw from.
 
-    Covers ``random``, ``numpy``, ``torch`` and all CUDA devices. ``None``
+    Covers ``random``, ``numpy`` and devices seeded by ``torch.manual_seed``. ``None``
     is a no-op — an unseeded process is the default so that nothing
     silently changes for callers who never asked for determinism.
 
@@ -123,8 +124,6 @@ def init_seed(seed: int | None) -> None:
     else:
         np.random.seed(seed)
     torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
     logger.info_rank0("seeded global RNGs with %d", seed)
 
 

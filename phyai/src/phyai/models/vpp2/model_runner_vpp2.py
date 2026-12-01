@@ -6,6 +6,7 @@ from typing import Literal
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.layers.attention import AttnCtx, AttnLayout
 from phyai.models.vpp2.modeling_vpp2 import (
     VPP2Condition,
@@ -243,7 +244,7 @@ class VPP2Runner(ModelRunner):
         use_graph = (
             self.use_cuda_graph
             and self.use_prefill_cuda_graph
-            and video.is_cuda
+            and supports_graph(video.device)
             and self.config.video.video_attention_mask_mode
             in ("bidirectional", "three_frame")
         )
@@ -365,7 +366,7 @@ class VPP2Runner(ModelRunner):
         condition = self.conditions[branch].action
         if condition is None or self.model.action_expert is None:
             raise ValueError("Action inference requires an action checkpoint.")
-        use_graph = self.use_cuda_graph and initial.is_cuda
+        use_graph = self.use_cuda_graph and supports_graph(initial.device)
         if use_graph and condition.context_mask is not None:
             logger.warning_once(
                 "VPP2 uses eager execution for masked text conditions; "

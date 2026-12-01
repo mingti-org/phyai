@@ -6,6 +6,8 @@ stubbed so the device that reaches it can be asserted on any machine.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 import torch
 
@@ -13,7 +15,7 @@ import phyai.parallel as P
 from phyai.parallel.backends.pynccl import PyNCCLBackend
 from phyai.parallel.mesh import Mesh
 from phyai.parallel.layout import build_rank_layout
-from phyai.engine_config import ParallelConfig
+from phyai.engine_config import DenseParallelConfig, ParallelConfig
 
 
 @pytest.fixture
@@ -41,6 +43,8 @@ def test_collective_device_is_the_explicit_index_or_the_pinned_device(
         ("undefined", None, "cuda", "nccl"),
         ("undefined", "auto", "cpu", "gloo"),
         ("undefined", None, torch.device("cuda", 1), "nccl"),
+        ("undefined", None, "xpu", "xccl"),  # no XPU route in WORLD
+        ("vendor", None, "xpu:3", "vendor"),
         ("gloo", None, "cuda", "gloo"),  # a plain world backend is reused
         ("nccl", "gloo", "cuda", "gloo"),  # an explicit request always wins
     ),
@@ -48,8 +52,72 @@ def test_collective_device_is_the_explicit_index_or_the_pinned_device(
 def test_resolve_backend_prefers_request_then_world_then_device(
     monkeypatch, world_backend, requested, device, expected
 ):
-    monkeypatch.setattr(P.torch_dist, "get_backend", lambda: world_backend)
+    monkeypatch.setattr(P.torch_dist, "get_backend", lambda group: world_backend)
+    monkeypatch.setattr(
+        P.torch_dist, "get_backend_config", lambda group: "cpu:gloo,cuda:nccl"
+    )
     assert P._resolve_backend(requested, device) == expected
+
+
+def test_external_collective_factory_uses_rank_device_and_declares_capture(monkeypatch):
+    pg = object()
+    monkeypatch.setattr(P, "_collective_factories", {})
+    monkeypatch.setattr(P.torch_dist, "group", SimpleNamespace(WORLD=pg))
+    monkeypatch.setattr(P.torch_dist, "get_rank", lambda: 0)
+    monkeypatch.setattr(P.torch_dist, "is_initialized", lambda: True)
+    monkeypatch.setattr(P.torch_dist, "get_world_size", lambda: 2)
+    monkeypatch.setattr(P.torch_dist, "get_backend", lambda group: "vendor")
+    device = torch.device("xpu:3")
+
+    def probe(group, *, device):
+        assert group is pg and device == torch.device("xpu:3")
+        return (P.PlacementEntry("node", None, None),) * 2
+
+    monkeypatch.setattr(P, "probe_placement", probe)
+    parallel = ParallelConfig(dense=DenseParallelConfig(tp_size=2))
+    with pytest.raises(ValueError, match="register_collective_backend"):
+        P.init(parallel, device=device)
+
+    class VendorBackend(P.GlooBackend):
+        def can_handle(self, *, pg=None, **kwargs):
+            return pg is None or P.torch_dist.get_backend(pg) == "vendor"
+
+    backend = VendorBackend()
+    created = []
+
+    def factory(mesh, device):
+        created.append((mesh, device))
+        return backend
+
+    P.register_collective_backend("vendor", factory)
+    try:
+        mesh = P.init(parallel, device=device)
+        assert created == [(mesh, device)]
+        assert mesh.placement == (P.PlacementEntry("node", None, None),) * 2
+        assert P.collective_device(mesh, "world") == device
+        assert P.collective_device(mesh, "dense_tp") == device
+        select = P.get_dispatcher().select
+        assert (
+            select(op=P.Op.ALL_REDUCE, mesh=mesh, group="dense_tp", tensor=None)
+            is backend
+        )
+        with (
+            P.graph_capture(),
+            pytest.raises(P.NoBackendError, match="graph_capturing"),
+        ):
+            select(op=P.Op.ALL_REDUCE, mesh=mesh, group="dense_tp", tensor=None)
+    finally:
+        P.shutdown()
+
+
+def test_single_rank_recv_uses_the_mesh_device():
+    mesh = P.init(ParallelConfig(), device="cpu")
+    try:
+        result = P.recv((2,), torch.float32, src=0, group="world", mesh=mesh)
+        assert result.device == torch.device("cpu")
+        assert torch.equal(result, torch.zeros_like(result))
+    finally:
+        P.shutdown()
 
 
 class _FakeComm:

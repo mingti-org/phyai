@@ -1,23 +1,4 @@
-"""CUDA device-capability helpers shared across phyai.
-
-:func:`device_capability` returns the raw ``(major, minor)`` tuple that
-callers like :func:`phyai.vgpu.topology.round_up_sm_count` expect, and
-raises if CUDA is unavailable. :func:`sm_arch` returns the packed integer
-form (``major * 10 + minor``) used for kernel dispatch keys, with a
-graceful ``0`` fallback so init paths stay safe on developer laptops or
-in forked subprocesses. :func:`resolve_device` turns a config's device
-string into the concrete device *this* process should own, folding in the
-launcher's ``LOCAL_RANK``. :func:`init_cuda` / :func:`init_cublas` are the
-discrete bootstrap entry points the engine and tests call to pin device
-+ default dtype and tune cuBLAS/cuDNN — each is independently callable
-so callers can opt into pieces without committing to the full engine
-orchestration. :func:`memory_summary` / :func:`available_memory_bytes`
-report free and total device memory. :func:`print_topology` dumps a per-device summary
-plus a peer-access matrix for the local node;
-:func:`print_distributed_topology` extends that to a multi-node
-:mod:`torch.distributed` group with per-host IB HCAs and GPU↔NIC affinity
-from ``nvidia-smi topo -m``.
-"""
+"""CUDA capability, library warmup and topology helpers."""
 
 from __future__ import annotations
 
@@ -26,32 +7,19 @@ from typing import TextIO
 
 import torch
 
-from phyai.utils.torch_setup import local_rank
+from phyai.device import (
+    bind_device,
+    current_device as current_device,
+    memory_summary as memory_summary,
+    resolve_device as resolve_device,
+    available_memory_bytes as available_memory_bytes,
+)
 
 
 def device_capability(
     device: "torch.device | str | int | None" = None,
 ) -> tuple[int, int]:
     return torch.cuda.get_device_capability(device)
-
-
-def current_device() -> torch.device:
-    """Return the current device for tensor allocation.
-
-    Picks the active CUDA device when CUDA is available, otherwise
-    ``cpu``. ``torch.cuda.current_device()`` returns an int rank, but
-    callers typically want a ``torch.device`` they can pass to
-    ``.to(...)`` or ``torch.empty(..., device=...)``; this wraps the
-    rank into a ``torch.device("cuda", rank)``.
-
-    Use this in place of hard-coded ``"cuda"`` / ``"cpu"`` strings so
-    a process started under ``CUDA_VISIBLE_DEVICES=...`` lands on the
-    intended device, and CPU-only dev / CI environments degrade
-    gracefully.
-    """
-    if torch.cuda.is_available():
-        return torch.device("cuda", torch.cuda.current_device())
-    return torch.device("cpu")
 
 
 def sm_arch(
@@ -77,49 +45,12 @@ def sm_arch(
     return major * 10 + minor
 
 
-def resolve_device(device: "torch.device | str") -> torch.device:
-    """Resolve a config device string to the device this process should own.
-
-    Pure function, no side effects. Three cases:
-
-    * an explicit index (``"cuda:3"``) is returned unchanged — the caller
-      knows what it wants;
-    * a bare ``"cuda"`` under a launcher becomes ``cuda:{LOCAL_RANK}``;
-    * a bare ``"cuda"`` with no launcher becomes ``cuda:0``.
-
-    The middle case is the one that matters. ``EngineConfig.device.target``
-    defaults to plain ``"cuda"``, and pinning that to device 0 means every
-    rank of a ``torchrun`` job binds the same GPU for the whole window
-    between here and the point where the process group is up — so warmup
-    tensors, cuBLAS handles and workspace allocations all land on GPU 0
-    while rank 3 believes it is on GPU 3. Folding ``LOCAL_RANK`` in here
-    makes the very first ``set_device`` correct.
-
-    Non-CUDA devices pass through untouched.
-    """
-    dev = device if isinstance(device, torch.device) else torch.device(device)
-    if dev.type != "cuda" or dev.index is not None:
-        return dev
-    return torch.device("cuda", local_rank())
-
-
 def init_cuda(
     device: "torch.device | str",
     params_dtype: torch.dtype,
 ) -> None:
-    """Pin the CUDA current device and the process default dtype.
-
-    A CPU device skips ``torch.cuda.set_device``, but the dtype is still
-    pinned because fp32 and fp64 weights need it just as much. The engine
-    keeps this dtype for the lifetime of its inference process, including
-    after shutdown.
-
-    The device is routed through :func:`resolve_device`, so a bare
-    ``"cuda"`` lands on this process's local rank rather than on device 0.
-    """
-    dev = resolve_device(device)
-    if dev.type == "cuda":
-        torch.cuda.set_device(dev)
+    """Bind the target device and set the process-wide default dtype."""
+    bind_device(device)
     torch.set_default_dtype(params_dtype)
 
 
@@ -153,36 +84,6 @@ def init_cublas(*, allow_tf32: bool = False) -> None:
     a = torch.ones((16, 16), dtype=torch.float16, device="cuda")
     torch.matmul(a, a)
     return None
-
-
-def memory_summary(
-    device: "torch.device | str | int | None" = None,
-) -> tuple[int, int]:
-    """Return ``(free_bytes, total_bytes)`` for ``device``.
-
-    ``(0, 0)`` when CUDA is unavailable or the device cannot be queried,
-    so callers can treat "no numbers" and "no device" identically instead
-    of branching on ``torch.cuda.is_available()`` at every site.
-
-    Reports the *driver's* view (``torch.cuda.mem_get_info``), not
-    torch's allocator view: memory held by another process on the same
-    GPU counts against free, which is the whole point on a shared box.
-    """
-    if not torch.cuda.is_available():
-        return (0, 0)
-    try:
-        free, total = torch.cuda.mem_get_info(device)
-    except (RuntimeError, AssertionError, ValueError):
-        return (0, 0)
-    return (int(free), int(total))
-
-
-def available_memory_bytes(
-    device: "torch.device | str | int | None" = None,
-) -> int:
-    """Return free device memory in bytes, or ``0`` when unavailable."""
-    free, _total = memory_summary(device)
-    return free
 
 
 def format_gib(num_bytes: int) -> str:

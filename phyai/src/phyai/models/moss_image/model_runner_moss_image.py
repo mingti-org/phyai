@@ -79,7 +79,8 @@ class MOSSImageRunner(ModelRunner):
         self.torch_compile = torch_compile
         if type(graph_cache_size) is not int or graph_cache_size < 1:
             raise ValueError("graph_cache_size must be a positive integer")
-        self.use_cuda_graph = use_cuda_graph
+        # Capacity buckets require FlashInfer's CUDA graph-enabled ragged wrapper.
+        self.use_cuda_graph = use_cuda_graph and self.device.type == "cuda"
         self.graph_cache_size = graph_cache_size
         self.graphs: OrderedDict[tuple, MOSSImageGraphBucket] = OrderedDict()
         self.request_graph_keys: set[tuple] = set()
@@ -461,7 +462,7 @@ class MOSSImageRunner(ModelRunner):
     def warmup_graphs(self, buckets: tuple[tuple[int, int, int], ...]) -> None:
         if not buckets:
             return
-        if not self.use_cuda_graph or self.device.type != "cuda":
+        if not self.use_cuda_graph:
             raise ValueError("Graph warmup requires CUDA graphs on a CUDA device")
         buckets = normalize_moss_image_graph_buckets(buckets)
         if len(set(buckets)) * 2 > self.graph_cache_size:

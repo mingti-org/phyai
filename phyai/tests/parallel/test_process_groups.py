@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+import torch
 import torch.distributed as dist
 
 from phyai.engine_config import (
@@ -21,7 +22,7 @@ def test_pool_reuses_groups_and_releases_only_owned_handles(monkeypatch):
     created = []
     destroyed = []
     monkeypatch.setattr(dist, "group", SimpleNamespace(WORLD=world))
-    monkeypatch.setattr(dist, "get_backend", lambda: "nccl")
+    monkeypatch.setattr(dist, "get_backend", lambda group: "nccl")
     monkeypatch.setattr(dist, "get_rank", lambda: rank)
     monkeypatch.setattr(dist, "is_initialized", lambda: True)
     monkeypatch.setattr(dist, "destroy_process_group", destroyed.append)
@@ -56,7 +57,7 @@ def test_pool_reuses_groups_and_releases_only_owned_handles(monkeypatch):
 def test_partial_group_creation_is_cleaned_up(monkeypatch):
     owned = object()
     destroyed = []
-    monkeypatch.setattr(dist, "get_backend", lambda: "gloo")
+    monkeypatch.setattr(dist, "get_backend", lambda group: "gloo")
     monkeypatch.setattr(dist, "get_rank", lambda: 0)
     monkeypatch.setattr(dist, "is_initialized", lambda: True)
     monkeypatch.setattr(dist, "destroy_process_group", destroyed.append)
@@ -75,22 +76,26 @@ def test_partial_group_creation_is_cleaned_up(monkeypatch):
     assert destroyed == [owned]
 
 
-def test_composite_default_group_stands_in_for_every_world_backend(monkeypatch):
-    # An external launcher's init_process_group() without a backend yields a
-    # composite default group that torch reports as "undefined". It serves
-    # both device types, so no second world-sized group may be created.
+@pytest.mark.parametrize("has_cpu", (True, False))
+def test_composite_default_group_reuses_only_its_configured_routes(
+    monkeypatch, has_cpu
+):
     world = object()
     created = []
     monkeypatch.setattr(dist, "group", SimpleNamespace(WORLD=world))
-    monkeypatch.setattr(dist, "get_backend", lambda: "undefined")
+    monkeypatch.setattr(dist, "get_backend", lambda group: "undefined")
+    config = "cpu:gloo,cuda:nccl" if has_cpu else "cuda:nccl"
+    monkeypatch.setattr(dist, "get_backend_config", lambda group: config)
     monkeypatch.setattr(dist, "get_rank", lambda: 0)
     monkeypatch.setattr(dist, "is_initialized", lambda: True)
     monkeypatch.setattr(
         dist, "new_group", lambda *, ranks, backend: created.append((ranks, backend))
     )
     layout = build_rank_layout(ParallelConfig(dense=DenseParallelConfig(tp_size=2)))
-    pool = ProcessGroupPool(layout, backend="nccl", build_cpu=True)
+    pool = ProcessGroupPool(
+        layout, backend="nccl", build_cpu=True, device=torch.device("cuda:0")
+    )
 
-    assert created == []
+    assert created == ([] if has_cpu else [([0, 1], "gloo")])
     assert pool.get((0, 1), "nccl") is world
-    assert pool.get((0, 1), "gloo") is world
+    assert (pool.get((0, 1), "gloo") is world) == has_cpu

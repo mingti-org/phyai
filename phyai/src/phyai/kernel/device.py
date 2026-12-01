@@ -6,8 +6,28 @@ from functools import lru_cache
 
 import torch
 
+from phyai.device import auto_device, parse_device
 from phyai.kernel.types import DeviceProfile
 from phyai.utils.vendors import VENDORS, VENDOR_SUGGESTIONS
+
+
+_VENDOR_BY_TYPE = {
+    "npu": "ascend",
+    "mlu": "cambricon",
+    "xpu": "intel",
+    "musa": "mthreads",
+}
+_TYPE_BY_VENDOR = {vendor: kind for kind, vendor in _VENDOR_BY_TYPE.items()}
+_TYPE_BY_VENDOR.update(nvidia="cuda", amd="cuda")
+
+
+def profile_torch_device(profile: DeviceProfile) -> torch.device:
+    """Resolve the torch device for a live or synthetic benchmark profile."""
+    kind = _TYPE_BY_VENDOR.get(profile.vendor, profile.vendor)
+    if kind == "cpu":
+        return torch.device("cpu")
+    index = profile.index if profile.index is not None else 0
+    return parse_device(f"{kind}:{index}")
 
 
 def _synthetic_profile(value: object) -> DeviceProfile:
@@ -54,7 +74,7 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
     """Return a canonical profile for ``device`` without compiling kernels."""
 
     target = torch.device(device_key)
-    vendor = "cpu"
+    vendor = _VENDOR_BY_TYPE.get(target.type, target.type)
     arch: str | None = None
     index: int | None = target.index
 
@@ -63,8 +83,6 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
         if getattr(torch.version, "hip", None):
             vendor = "amd"
             try:
-                if index is None:
-                    index = torch.cuda.current_device()
                 props = torch.cuda.get_device_properties(index)
                 arch = (
                     str(getattr(props, "gcnArchName", "") or "")
@@ -77,17 +95,10 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
         else:
             vendor = "nvidia"
             try:
-                if index is None:
-                    index = torch.cuda.current_device()
                 major, minor = torch.cuda.get_device_capability(index)
                 arch = f"sm{major}{minor}"
             except (RuntimeError, AssertionError):
                 pass
-    elif target.type in {"npu", "mlu", "xpu"}:
-        vendor = {"npu": "ascend", "mlu": "cambricon", "xpu": "intel"}.get(
-            target.type, target.type
-        )
-
     return DeviceProfile(vendor=vendor, arch=arch, index=index)
 
 
@@ -99,11 +110,19 @@ def probe_device(
     if isinstance(device, DeviceProfile):
         return device
     if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = auto_device()
     try:
-        return _probe_device_cached(str(torch.device(device)))
+        target = parse_device(device)
     except (AssertionError, RuntimeError, TypeError, ValueError):
         return _synthetic_profile(device)
+    if target.index is None and target.type not in {"cpu", "meta"}:
+        # Cache properties by concrete index. A worker can change its current card.
+        try:
+            index = torch.get_device_module(target).current_device()
+            target = torch.device(target.type, index)
+        except (AttributeError, AssertionError, RuntimeError, TypeError, ValueError):
+            pass
+    return _probe_device_cached(str(target))
 
 
-__all__ = ["probe_device"]
+__all__ = ["probe_device", "profile_torch_device"]

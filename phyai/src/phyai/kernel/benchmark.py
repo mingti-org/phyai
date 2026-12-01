@@ -23,6 +23,9 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from phyai.device import get_device_backend
+from phyai.kernel.device import profile_torch_device
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from phyai.kernel.facts import Facts
     from phyai.kernel.opspec import Impl
@@ -38,10 +41,7 @@ TIMED_ITERS = 10
 def bench_device(selection: "Selection") -> torch.device:
     """Return the torch device a selection's query describes."""
 
-    profile = selection.query.device
-    if profile.vendor in {"nvidia", "amd"}:
-        return torch.device("cuda", profile.index or 0)
-    return torch.device("cpu")
+    return profile_torch_device(selection.query.device)
 
 
 def default_benchmark(catalog: "Catalog") -> "BenchmarkFn":
@@ -58,22 +58,22 @@ def default_benchmark(catalog: "Catalog") -> "BenchmarkFn":
         args = spec.bench_args(facts, device)
         fn = selection.implementation
 
+        for _ in range(WARMUP_ITERS):
+            fn(*args)
         samples: list[float] = []
-        if device.type == "cuda":
-            for _ in range(WARMUP_ITERS):
-                fn(*args)
-            torch.cuda.synchronize(device)
-            begin = torch.cuda.Event(enable_timing=True)
-            end = torch.cuda.Event(enable_timing=True)
+        if device.type != "cpu":
+            module = get_device_backend(device).module
+            module.synchronize(device)
+            stream = module.current_stream(device)
+            begin = module.Event(enable_timing=True)
+            end = module.Event(enable_timing=True)
             for _ in range(TIMED_ITERS):
-                begin.record()
+                begin.record(stream)
                 fn(*args)
-                end.record()
+                end.record(stream)
                 end.synchronize()
                 samples.append(float(begin.elapsed_time(end)))
         else:
-            for _ in range(WARMUP_ITERS):
-                fn(*args)
             for _ in range(TIMED_ITERS):
                 started = time.perf_counter()
                 fn(*args)

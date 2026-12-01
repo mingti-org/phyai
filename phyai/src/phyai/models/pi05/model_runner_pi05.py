@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 
+from phyai.device import get_device_backend, supports_graph
 from phyai.cache import KVCachePool
 from phyai.kernel.execution import execution_phase
 from phyai.kernel.ops.dense_mlp import THOR_PROJECTION
@@ -141,7 +142,7 @@ class PI05VisionRunner(ModelRunner):
 
     def setup(self) -> None:
         logger.info("Entering PI05VisionRunner.setup")
-        if not self.use_cuda_graph or self.device.type != "cuda":
+        if not self.use_cuda_graph or not supports_graph(self.device):
             return
         logger.info(
             "Entering PI05VisionRunner.setup: capturing vision-tower CUDA "
@@ -237,13 +238,13 @@ class PI05LLMRunner(ModelRunner):
             device=self.device,
             params_dtype=self.params_dtype,
             num_tokens=self.batch_size * self.n_per_sample,
-            capture=bool(use_cuda_graph) and self.device.type == "cuda",
+            capture=bool(use_cuda_graph) and supports_graph(self.device),
             runner_tag="pi05.lm",
         )
         self.use_cuda_graph = (
             bool(use_cuda_graph)
             and self.attn_backend.supports_capture()
-            and self.device.type == "cuda"
+            and supports_graph(self.device)
         )
 
         self._capture_plan: PagedAttnPlanHandle | None = None
@@ -526,13 +527,13 @@ class PI05ExpertRunner(ModelRunner):
             device=self.device,
             params_dtype=self.params_dtype,
             num_tokens=self.batch_size * self.chunk_size,
-            capture=bool(use_cuda_graph) and self.device.type == "cuda",
+            capture=bool(use_cuda_graph) and supports_graph(self.device),
             runner_tag="pi05.expert",
         )
         self.use_cuda_graph = (
             bool(use_cuda_graph)
             and self.attn_backend.supports_capture()
-            and self.device.type == "cuda"
+            and supports_graph(self.device)
         )
         self.capture_rollout = bool(capture_rollout)
 
@@ -683,7 +684,7 @@ class PI05ExpertRunner(ModelRunner):
         if not had_inference_graph and not had_rollout_graph:
             return False
 
-        torch.cuda.synchronize(self.device)
+        get_device_backend(self.device).module.synchronize(self.device)
         if self.graph is not None:
             self.graph.reset()
             self.graph = None

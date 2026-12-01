@@ -4,6 +4,7 @@ from collections import OrderedDict
 
 import torch
 
+from phyai.device import get_device_backend, supports_graph
 from phyai.layers.attention import AttnCtx, AttnLayout, AttnMask, AttnMode
 from phyai.layers.attention.nocache.backends.sdpa import (
     SdpaAttentionBackend,
@@ -184,7 +185,7 @@ class MolmoAct2Runner(ModelRunner):
                 evicted.reset()
             # Bind capture-mode kernels before entering CUDA stream capture.
             graph = CudaGraph()
-            with torch.cuda.device(self.device):
+            with get_device_backend(self.device).module.device(self.device):
                 with graph_capture():
                     self.capture_action_forward(**examples)
                 graph.capture(self.capture_action_forward, examples)
@@ -278,7 +279,7 @@ class MolmoAct2Runner(ModelRunner):
             for index in range(num_steps)
         )
         self.modulations = tuple(expert.prepare_modulation_cache(timesteps))
-        if self.use_cuda_graph and self.device.type == "cuda":
+        if self.use_cuda_graph and supports_graph(self.device):
             self.prepare_action_graph(action_horizon=action_horizon)
 
     @torch.inference_mode()
@@ -287,7 +288,7 @@ class MolmoAct2Runner(ModelRunner):
         if self.context is None or expert is None:
             raise RuntimeError("Call prepare_action before evaluating action velocity.")
         if self.action_graph is not None:
-            with torch.cuda.device(self.device):
+            with get_device_backend(self.device).module.device(self.device):
                 out = self.action_graph.replay(
                     {"actions": batch, "modulation": self.graph_modulations[step_index]}
                 )
