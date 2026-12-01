@@ -79,6 +79,7 @@ class LingBotV2Args(EntryArgs):
     vision_params_dtype: torch.dtype | None = None
     vision_patch_embed_backend: str = "conv3d"
     use_wavefront_pipeline: bool = False
+    use_action_qkv_optimization: bool = False
 
     def __post_init__(self) -> None:
         if self.max_batch_size <= 0:
@@ -165,6 +166,7 @@ class LingBotV2Entry(Entry):
             device=engine_config.device.target,
             use_cuda_graph=engine_config.runtime.use_cuda_graph,
             use_wavefront_pipeline=args.use_wavefront_pipeline,
+            use_action_qkv_optimization=args.use_action_qkv_optimization,
         )
         self.model = model
         self.scheduler = scheduler
