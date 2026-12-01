@@ -199,6 +199,7 @@ class LingBotV2WS1Scheduler(Scheduler):
         device: torch.device | str | None = None,
         use_cuda_graph: bool = True,
         use_wavefront_pipeline: bool = False,
+        use_state_kv_workspace: bool = False,
     ) -> None:
         """Size request buffers and wire the vision, prefix, and expert runners."""
         self.cfg: LingBotVLA2Config = model.config
@@ -257,6 +258,7 @@ class LingBotV2WS1Scheduler(Scheduler):
             device=self.device,
             use_cuda_graph=use_cuda_graph,
             use_wavefront_pipeline=use_wavefront_pipeline,
+            use_state_kv_workspace=use_state_kv_workspace,
         )
 
     def setup(self) -> None:

@@ -34,6 +34,9 @@ from phyai.models.lingbot_v2.modeling_lingbotv2 import (
     build_lingbot_v2_mrope_position_ids,
 )
 
+from phyai.layers.attention.paged.backends.sdpa import SdpaPagedBackend, SdpaPagedPlan
+from phyai.models.lingbot_v2.state_kv import StateWorkspaceSdpaBackend
+from phyai.utils.cuda import sm_arch
 from phyai.models.lingbot_v2.vision import Qwen3VLVisionModel, VisionPositionInputs
 
 logger = get_logger(__name__)
@@ -456,6 +459,7 @@ class LingBotV2ExpertRunner(ModelRunner):
         device: torch.device | str,
         use_cuda_graph: bool = True,
         use_wavefront_pipeline: bool = False,
+        use_state_kv_workspace: bool = False,
     ) -> None:
         """Select attention backends and check Wavefront execution requirements."""
         self.expert_stack = expert_stack
@@ -492,6 +496,21 @@ class LingBotV2ExpertRunner(ModelRunner):
             capture=capture,
             runner_tag="lingbot_v2.action",
         )
+        if (
+            use_state_kv_workspace
+            and use_wavefront_pipeline
+            and type(self.state_backend) is SdpaPagedBackend
+            and not self.state_backend.select_kernel
+            and self.device.type == "cuda"
+            and not torch.version.hip
+            and sm_arch(self.device) == 110
+            and (kv_pool.page_size, kv_pool.num_kv_heads, kv_pool.head_dim)
+            == (1, 8, 128)
+            and kv_pool.dtype == torch.float32
+            and (self.attn_proto.num_heads, self.attn_proto.num_kv_heads) == (32, 8)
+            and not self.attn_proto.causal
+        ):
+            self.state_backend = StateWorkspaceSdpaBackend()
         self.use_cuda_graph = (
             capture
             and self.state_backend.supports_capture()
@@ -874,6 +893,12 @@ class LingBotV2ExpertRunner(ModelRunner):
             if self.use_wavefront_pipeline
             else None
         )
+
+        if wavefront is not None and isinstance(
+            self.state_backend, StateWorkspaceSdpaBackend
+        ):
+            assert isinstance(state_plan, SdpaPagedPlan)
+            state_plan = self.state_backend.with_workspace(state_plan, wavefront.stream)
 
         stream_rejection: ValueError | None = None
 
