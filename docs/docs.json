@@ -100,6 +100,12 @@
                 ]
               },
               {
+                "group": "Xiaomi U1",
+                "pages": [
+                  "models/xiaomi-u1/inference"
+                ]
+              },
+              {
                 "group": "LingBot V2",
                 "pages": [
                   "models/lingbot_v2/inference"
@@ -222,6 +228,12 @@
                   "zh/models/xiaomi-u0/text-to-image",
                   "zh/models/xiaomi-u0/image-editing",
                   "zh/models/xiaomi-u0/scene-generation"
+                ]
+              },
+              {
+                "group": "Xiaomi U1",
+                "pages": [
+                  "zh/models/xiaomi-u1/inference"
                 ]
               },
               {

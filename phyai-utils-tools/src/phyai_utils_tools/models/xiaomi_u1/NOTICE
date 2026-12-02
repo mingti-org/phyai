@@ -1,0 +1,7 @@
+Xiaomi-Robotics-U1
+Copyright 2026 Xiaomi Robotics
+
+The task templates, default poses and quaternion sign references are adapted from
+XiaomiRobotics/Xiaomi-Robotics-U1 (https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1).
+Its tokenizer derives from BAAI's Emu3.5. The source is licensed under the
+Apache License, Version 2.0, reproduced in LICENSE in this directory.

@@ -1,0 +1,1169 @@
+{
+ "source": "Fixed initial poses of the scene-generation benchmark.",
+ "arm_types": {
+  "AgiBot G1": [
+   {
+    "id": "agibot_01",
+    "candidate_id": "A01",
+    "proprio": {
+     "left_ee_pos": [
+      0.345,
+      0.3,
+      0.039
+     ],
+     "left_ee_quat_xyzw": [
+      0.426,
+      -0.569,
+      0.639,
+      0.293
+     ],
+     "left_gripper_pos": [
+      35.2
+     ],
+     "right_ee_pos": [
+      0.345,
+      -0.302,
+      0.039
+     ],
+     "right_ee_quat_xyzw": [
+      0.426,
+      0.569,
+      0.639,
+      -0.294
+     ],
+     "right_gripper_pos": [
+      35.28
+     ]
+    }
+   },
+   {
+    "id": "agibot_02",
+    "candidate_id": "A02",
+    "proprio": {
+     "left_ee_pos": [
+      0.376,
+      0.383,
+      -0.081
+     ],
+     "left_ee_quat_xyzw": [
+      0.505,
+      -0.476,
+      0.689,
+      0.209
+     ],
+     "left_gripper_pos": [
+      35.48
+     ],
+     "right_ee_pos": [
+      0.367,
+      -0.347,
+      -0.093
+     ],
+     "right_ee_quat_xyzw": [
+      0.507,
+      0.399,
+      0.713,
+      -0.273
+     ],
+     "right_gripper_pos": [
+      35.28
+     ]
+    }
+   },
+   {
+    "id": "agibot_03",
+    "candidate_id": "A03",
+    "proprio": {
+     "left_ee_pos": [
+      0.438,
+      0.233,
+      0.01
+     ],
+     "left_ee_quat_xyzw": [
+      0.404,
+      -0.585,
+      0.605,
+      0.358
+     ],
+     "left_gripper_pos": [
+      35.24
+     ],
+     "right_ee_pos": [
+      0.357,
+      -0.403,
+      0.03
+     ],
+     "right_ee_quat_xyzw": [
+      0.499,
+      0.57,
+      0.628,
+      -0.179
+     ],
+     "right_gripper_pos": [
+      35.28
+     ]
+    }
+   },
+   {
+    "id": "agibot_04",
+    "candidate_id": "A04",
+    "proprio": {
+     "left_ee_pos": [
+      0.379,
+      0.362,
+      -0.031
+     ],
+     "left_ee_quat_xyzw": [
+      0.493,
+      -0.589,
+      0.616,
+      0.174
+     ],
+     "left_gripper_pos": [
+      34.889
+     ],
+     "right_ee_pos": [
+      0.315,
+      -0.354,
+      0.026
+     ],
+     "right_ee_quat_xyzw": [
+      0.508,
+      0.615,
+      0.594,
+      -0.101
+     ],
+     "right_gripper_pos": [
+      35.067
+     ]
+    }
+   },
+   {
+    "id": "agibot_05",
+    "candidate_id": "A05",
+    "proprio": {
+     "left_ee_pos": [
+      0.37,
+      0.351,
+      -0.009
+     ],
+     "left_ee_quat_xyzw": [
+      0.577,
+      -0.465,
+      0.556,
+      0.377
+     ],
+     "left_gripper_pos": [
+      34.8
+     ],
+     "right_ee_pos": [
+      0.371,
+      -0.303,
+      -0.048
+     ],
+     "right_ee_quat_xyzw": [
+      0.506,
+      0.5,
+      0.583,
+      -0.392
+     ],
+     "right_gripper_pos": [
+      35.156
+     ]
+    }
+   },
+   {
+    "id": "agibot_06",
+    "candidate_id": "A06",
+    "proprio": {
+     "left_ee_pos": [
+      0.407,
+      0.329,
+      0.063
+     ],
+     "left_ee_quat_xyzw": [
+      0.366,
+      -0.616,
+      0.651,
+      0.251
+     ],
+     "left_gripper_pos": [
+      34.756
+     ],
+     "right_ee_pos": [
+      0.405,
+      -0.339,
+      0.059
+     ],
+     "right_ee_quat_xyzw": [
+      0.387,
+      0.591,
+      0.654,
+      -0.27
+     ],
+     "right_gripper_pos": [
+      35.067
+     ]
+    }
+   },
+   {
+    "id": "agibot_07",
+    "candidate_id": "A07",
+    "proprio": {
+     "left_ee_pos": [
+      0.411,
+      0.254,
+      0.06
+     ],
+     "left_ee_quat_xyzw": [
+      -0.378,
+      0.626,
+      -0.601,
+      -0.324
+     ],
+     "left_gripper_pos": [
+      35.48
+     ],
+     "right_ee_pos": [
+      0.344,
+      -0.302,
+      0.039
+     ],
+     "right_ee_quat_xyzw": [
+      0.426,
+      0.57,
+      0.638,
+      -0.293
+     ],
+     "right_gripper_pos": [
+      35.36
+     ]
+    }
+   },
+   {
+    "id": "agibot_08",
+    "candidate_id": "A08",
+    "proprio": {
+     "left_ee_pos": [
+      0.362,
+      0.329,
+      0.0
+     ],
+     "left_ee_quat_xyzw": [
+      0.48,
+      -0.55,
+      0.626,
+      0.273
+     ],
+     "left_gripper_pos": [
+      35.52
+     ],
+     "right_ee_pos": [
+      0.378,
+      -0.338,
+      -0.01
+     ],
+     "right_ee_quat_xyzw": [
+      0.517,
+      0.506,
+      0.619,
+      -0.306
+     ],
+     "right_gripper_pos": [
+      35.111
+     ]
+    }
+   },
+   {
+    "id": "agibot_09",
+    "candidate_id": "A09",
+    "proprio": {
+     "left_ee_pos": [
+      0.373,
+      0.296,
+      0.055
+     ],
+     "left_ee_quat_xyzw": [
+      -0.445,
+      0.608,
+      -0.569,
+      -0.328
+     ],
+     "left_gripper_pos": [
+      34.889
+     ],
+     "right_ee_pos": [
+      0.374,
+      -0.348,
+      0.009
+     ],
+     "right_ee_quat_xyzw": [
+      0.372,
+      0.579,
+      0.654,
+      -0.315
+     ],
+     "right_gripper_pos": [
+      35.067
+     ]
+    }
+   },
+   {
+    "id": "agibot_10",
+    "candidate_id": "A10",
+    "proprio": {
+     "left_ee_pos": [
+      0.366,
+      0.342,
+      0.03
+     ],
+     "left_ee_quat_xyzw": [
+      0.484,
+      -0.471,
+      0.675,
+      0.298
+     ],
+     "left_gripper_pos": [
+      34.533
+     ],
+     "right_ee_pos": [
+      0.344,
+      -0.302,
+      0.038
+     ],
+     "right_ee_quat_xyzw": [
+      0.426,
+      0.57,
+      0.638,
+      -0.293
+     ],
+     "right_gripper_pos": [
+      34.844
+     ]
+    }
+   }
+  ],
+  "AgiBot G2": [
+   {
+    "id": "geniesim_01",
+    "candidate_id": "G01",
+    "proprio": {
+     "left_ee_pos": [
+      0.44,
+      0.404,
+      0.396
+     ],
+     "left_ee_quat_xyzw": [
+      0.58,
+      -0.421,
+      0.673,
+      0.184
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.454,
+      -0.381,
+      0.377
+     ],
+     "right_ee_quat_xyzw": [
+      0.573,
+      0.453,
+      0.651,
+      -0.206
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_02",
+    "candidate_id": "G02",
+    "proprio": {
+     "left_ee_pos": [
+      0.451,
+      0.365,
+      0.37
+     ],
+     "left_ee_quat_xyzw": [
+      0.59,
+      -0.448,
+      0.634,
+      0.222
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.442,
+      -0.397,
+      0.403
+     ],
+     "right_ee_quat_xyzw": [
+      0.552,
+      0.454,
+      0.675,
+      -0.183
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_03",
+    "candidate_id": "G03",
+    "proprio": {
+     "left_ee_pos": [
+      0.433,
+      0.416,
+      0.422
+     ],
+     "left_ee_quat_xyzw": [
+      0.547,
+      -0.418,
+      0.698,
+      0.196
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.431,
+      -0.367,
+      0.419
+     ],
+     "right_ee_quat_xyzw": [
+      0.524,
+      0.471,
+      0.678,
+      -0.209
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_04",
+    "candidate_id": "G04",
+    "proprio": {
+     "left_ee_pos": [
+      0.44,
+      0.391,
+      0.409
+     ],
+     "left_ee_quat_xyzw": [
+      0.551,
+      -0.459,
+      0.67,
+      0.189
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.441,
+      -0.406,
+      0.412
+     ],
+     "right_ee_quat_xyzw": [
+      0.579,
+      0.433,
+      0.67,
+      -0.169
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_05",
+    "candidate_id": "G05",
+    "proprio": {
+     "left_ee_pos": [
+      0.423,
+      0.412,
+      0.439
+     ],
+     "left_ee_quat_xyzw": [
+      0.554,
+      -0.426,
+      0.697,
+      0.16
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.443,
+      -0.389,
+      0.381
+     ],
+     "right_ee_quat_xyzw": [
+      0.576,
+      0.443,
+      0.652,
+      -0.217
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_06",
+    "candidate_id": "G06",
+    "proprio": {
+     "left_ee_pos": [
+      0.453,
+      0.397,
+      0.377
+     ],
+     "left_ee_quat_xyzw": [
+      0.594,
+      -0.433,
+      0.648,
+      0.198
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.447,
+      -0.411,
+      0.378
+     ],
+     "right_ee_quat_xyzw": [
+      0.594,
+      0.421,
+      0.654,
+      -0.204
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_07",
+    "candidate_id": "G07",
+    "proprio": {
+     "left_ee_pos": [
+      0.438,
+      0.379,
+      0.392
+     ],
+     "left_ee_quat_xyzw": [
+      0.56,
+      -0.447,
+      0.665,
+      0.21
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.443,
+      -0.375,
+      0.399
+     ],
+     "right_ee_quat_xyzw": [
+      0.577,
+      0.446,
+      0.661,
+      -0.177
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_08",
+    "candidate_id": "G08",
+    "proprio": {
+     "left_ee_pos": [
+      0.442,
+      0.374,
+      0.41
+     ],
+     "left_ee_quat_xyzw": [
+      0.552,
+      -0.459,
+      0.669,
+      0.193
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.453,
+      -0.385,
+      0.373
+     ],
+     "right_ee_quat_xyzw": [
+      0.578,
+      0.439,
+      0.651,
+      -0.222
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_09",
+    "candidate_id": "G09",
+    "proprio": {
+     "left_ee_pos": [
+      0.452,
+      0.388,
+      0.388
+     ],
+     "left_ee_quat_xyzw": [
+      0.561,
+      -0.447,
+      0.665,
+      0.209
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.442,
+      -0.377,
+      0.391
+     ],
+     "right_ee_quat_xyzw": [
+      0.581,
+      0.457,
+      0.651,
+      -0.172
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "geniesim_10",
+    "candidate_id": "G10",
+    "proprio": {
+     "left_ee_pos": [
+      0.42,
+      0.405,
+      0.445
+     ],
+     "left_ee_quat_xyzw": [
+      0.535,
+      -0.434,
+      0.707,
+      0.161
+     ],
+     "left_gripper_pos": [
+      0.0
+     ],
+     "right_ee_pos": [
+      0.458,
+      -0.394,
+      0.377
+     ],
+     "right_ee_quat_xyzw": [
+      0.601,
+      0.419,
+      0.651,
+      -0.202
+     ],
+     "right_gripper_pos": [
+      0.0
+     ]
+    }
+   }
+  ],
+  "ARX Robot": [
+   {
+    "id": "mibot_01",
+    "candidate_id": "M3-05",
+    "proprio": {
+     "left_ee_pos": [
+      0.202,
+      -0.052,
+      0.024
+     ],
+     "left_ee_quat_xyzw": [
+      0.93,
+      -0.121,
+      0.336,
+      0.089
+     ],
+     "left_gripper_pos": [
+      -2.976
+     ],
+     "right_ee_pos": [
+      0.192,
+      0.137,
+      0.001
+     ],
+     "right_ee_quat_xyzw": [
+      -0.919,
+      -0.128,
+      -0.294,
+      0.228
+     ],
+     "right_gripper_pos": [
+      -2.996
+     ]
+    }
+   },
+   {
+    "id": "mibot_02",
+    "candidate_id": "M3-06",
+    "proprio": {
+     "left_ee_pos": [
+      0.231,
+      -0.017,
+      -0.018
+     ],
+     "left_ee_quat_xyzw": [
+      0.964,
+      -0.05,
+      0.261,
+      0.02
+     ],
+     "left_gripper_pos": [
+      -2.987
+     ],
+     "right_ee_pos": [
+      0.237,
+      0.065,
+      0.037
+     ],
+     "right_ee_quat_xyzw": [
+      -0.966,
+      -0.035,
+      -0.242,
+      0.088
+     ],
+     "right_gripper_pos": [
+      -2.984
+     ]
+    }
+   },
+   {
+    "id": "mibot_03",
+    "candidate_id": "M3-07",
+    "proprio": {
+     "left_ee_pos": [
+      0.246,
+      -0.046,
+      -0.035
+     ],
+     "left_ee_quat_xyzw": [
+      0.967,
+      -0.114,
+      0.225,
+      0.028
+     ],
+     "left_gripper_pos": [
+      -2.982
+     ],
+     "right_ee_pos": [
+      0.194,
+      0.07,
+      0.058
+     ],
+     "right_ee_quat_xyzw": [
+      -0.962,
+      -0.096,
+      -0.238,
+      0.095
+     ],
+     "right_gripper_pos": [
+      -2.983
+     ]
+    }
+   },
+   {
+    "id": "mibot_04",
+    "candidate_id": "M3-08",
+    "proprio": {
+     "left_ee_pos": [
+      0.282,
+      0.021,
+      -0.028
+     ],
+     "left_ee_quat_xyzw": [
+      -0.948,
+      -0.056,
+      -0.312,
+      0.024
+     ],
+     "left_gripper_pos": [
+      -2.985
+     ],
+     "right_ee_pos": [
+      0.275,
+      0.055,
+      -0.039
+     ],
+     "right_ee_quat_xyzw": [
+      -0.954,
+      -0.043,
+      -0.294,
+      0.037
+     ],
+     "right_gripper_pos": [
+      -2.979
+     ]
+    }
+   },
+   {
+    "id": "mibot_05",
+    "candidate_id": "M3-09",
+    "proprio": {
+     "left_ee_pos": [
+      0.305,
+      -0.005,
+      0.093
+     ],
+     "left_ee_quat_xyzw": [
+      0.909,
+      0.253,
+      0.323,
+      0.068
+     ],
+     "left_gripper_pos": [
+      -2.738
+     ],
+     "right_ee_pos": [
+      0.291,
+      0.039,
+      0.043
+     ],
+     "right_ee_quat_xyzw": [
+      0.907,
+      0.009,
+      0.421,
+      0.013
+     ],
+     "right_gripper_pos": [
+      -1.751
+     ]
+    }
+   },
+   {
+    "id": "mibot_06",
+    "candidate_id": "M3-10",
+    "proprio": {
+     "left_ee_pos": [
+      0.27,
+      0.009,
+      0.009
+     ],
+     "left_ee_quat_xyzw": [
+      0.922,
+      -0.104,
+      0.34,
+      0.155
+     ],
+     "left_gripper_pos": [
+      -2.21
+     ],
+     "right_ee_pos": [
+      0.178,
+      0.13,
+      0.005
+     ],
+     "right_ee_quat_xyzw": [
+      -0.928,
+      -0.08,
+      -0.311,
+      0.187
+     ],
+     "right_gripper_pos": [
+      -2.993
+     ]
+    }
+   }
+  ],
+  "AgileX Aloha": [
+   {
+    "id": "robocoin_01",
+    "candidate_id": "R3-02",
+    "proprio": {
+     "left_ee_pos": [
+      0.476,
+      0.2,
+      0.952
+     ],
+     "left_ee_quat_xyzw": [
+      0.916,
+      -0.186,
+      0.321,
+      0.151
+     ],
+     "left_gripper_pos": [
+      0.424
+     ],
+     "right_ee_pos": [
+      0.41,
+      -0.228,
+      1.088
+     ],
+     "right_ee_quat_xyzw": [
+      -0.871,
+      -0.215,
+      -0.403,
+      0.182
+     ],
+     "right_gripper_pos": [
+      0.591
+     ]
+    }
+   },
+   {
+    "id": "robocoin_02",
+    "candidate_id": "R3-03",
+    "proprio": {
+     "left_ee_pos": [
+      0.478,
+      0.254,
+      1.003
+     ],
+     "left_ee_quat_xyzw": [
+      0.794,
+      -0.063,
+      0.603,
+      0.04
+     ],
+     "left_gripper_pos": [
+      0.24
+     ],
+     "right_ee_pos": [
+      0.48,
+      -0.243,
+      1.032
+     ],
+     "right_ee_quat_xyzw": [
+      -0.776,
+      -0.132,
+      -0.615,
+      0.053
+     ],
+     "right_gripper_pos": [
+      0.514
+     ]
+    }
+   },
+   {
+    "id": "robocoin_03",
+    "candidate_id": "R3-04",
+    "proprio": {
+     "left_ee_pos": [
+      0.461,
+      0.205,
+      1.028
+     ],
+     "left_ee_quat_xyzw": [
+      0.834,
+      -0.241,
+      0.486,
+      0.1
+     ],
+     "left_gripper_pos": [
+      0.536
+     ],
+     "right_ee_pos": [
+      0.48,
+      -0.276,
+      1.062
+     ],
+     "right_ee_quat_xyzw": [
+      -0.91,
+      -0.056,
+      -0.41,
+      0.031
+     ],
+     "right_gripper_pos": [
+      0.519
+     ]
+    }
+   },
+   {
+    "id": "robocoin_04",
+    "candidate_id": "R3-05",
+    "proprio": {
+     "left_ee_pos": [
+      0.449,
+      0.248,
+      1.029
+     ],
+     "left_ee_quat_xyzw": [
+      0.855,
+      -0.061,
+      0.46,
+      0.231
+     ],
+     "left_gripper_pos": [
+      0.272
+     ],
+     "right_ee_pos": [
+      0.387,
+      -0.247,
+      1.062
+     ],
+     "right_ee_quat_xyzw": [
+      -0.88,
+      -0.231,
+      -0.406,
+      0.087
+     ],
+     "right_gripper_pos": [
+      0.369
+     ]
+    }
+   },
+   {
+    "id": "robocoin_05",
+    "candidate_id": "R3-06",
+    "proprio": {
+     "left_ee_pos": [
+      0.404,
+      0.231,
+      1.111
+     ],
+     "left_ee_quat_xyzw": [
+      0.886,
+      -0.164,
+      0.386,
+      0.197
+     ],
+     "left_gripper_pos": [
+      0.257
+     ],
+     "right_ee_pos": [
+      0.44,
+      -0.247,
+      1.139
+     ],
+     "right_ee_quat_xyzw": [
+      -0.885,
+      -0.28,
+      -0.324,
+      0.181
+     ],
+     "right_gripper_pos": [
+      0.585
+     ]
+    }
+   },
+   {
+    "id": "robocoin_06",
+    "candidate_id": "R3-07",
+    "proprio": {
+     "left_ee_pos": [
+      0.483,
+      0.243,
+      1.016
+     ],
+     "left_ee_quat_xyzw": [
+      0.832,
+      -0.247,
+      0.465,
+      0.178
+     ],
+     "left_gripper_pos": [
+      0.493
+     ],
+     "right_ee_pos": [
+      0.481,
+      -0.298,
+      1.049
+     ],
+     "right_ee_quat_xyzw": [
+      -0.924,
+      0.002,
+      -0.373,
+      0.088
+     ],
+     "right_gripper_pos": [
+      0.579
+     ]
+    }
+   },
+   {
+    "id": "robocoin_07",
+    "candidate_id": "R3-08",
+    "proprio": {
+     "left_ee_pos": [
+      0.423,
+      0.234,
+      1.101
+     ],
+     "left_ee_quat_xyzw": [
+      0.894,
+      -0.143,
+      0.363,
+      0.222
+     ],
+     "left_gripper_pos": [
+      0.291
+     ],
+     "right_ee_pos": [
+      0.434,
+      -0.261,
+      1.115
+     ],
+     "right_ee_quat_xyzw": [
+      -0.88,
+      -0.087,
+      -0.438,
+      0.159
+     ],
+     "right_gripper_pos": [
+      0.586
+     ]
+    }
+   },
+   {
+    "id": "robocoin_08",
+    "candidate_id": "R3-10",
+    "proprio": {
+     "left_ee_pos": [
+      0.458,
+      0.228,
+      1.093
+     ],
+     "left_ee_quat_xyzw": [
+      0.903,
+      -0.129,
+      0.285,
+      0.294
+     ],
+     "left_gripper_pos": [
+      0.265
+     ],
+     "right_ee_pos": [
+      0.485,
+      -0.21,
+      1.112
+     ],
+     "right_ee_quat_xyzw": [
+      -0.884,
+      -0.316,
+      -0.34,
+      0.063
+     ],
+     "right_gripper_pos": [
+      0.507
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,63 @@
+---
+title: "Xiaomi Robotics U1 ScanAR"
+description: "根据场景和机械臂位姿生成机器人相机画面，或用同一条指令编辑多个视角。"
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+Xiaomi Robotics U1 生成机器人工作区的 RGB 图像。你可以指定机械臂的位姿来生成场景，也可以输入多路相机画面，用一条指令同时编辑。每个视角单独输出一张图。
+
+<ModelCard
+  title="Xiaomi-Robotics-U1-ScanAR"
+  rows={{
+    "引擎插件": <code>xiaomi_u1</code>,
+    "主干模型": "34B Qwen3 解码器，64 层，64 个查询头，8 个 KV 头",
+    "上下文": "每个分支最多 32,768 个 token，包括输入图片和生成的视角",
+    "视觉分词器": "Emu3.5 IBQ，131,072 个视觉码，每个 token 对应 16 × 16 像素",
+    "推理配置": "单张 CUDA GPU，BF16 语言模型，FlashInfer 分页注意力",
+    "许可证": <a href="https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/LICENSE">Apache-2.0</a>,
+    "论文": <a href="https://arxiv.org/abs/2612.01730">Xiaomi-Robotics-U1 (arXiv:2612.01730)</a>,
+  }}
+/>
+
+## 选择任务
+
+| 任务 | 输入 | 输出 |
+| --- | --- | --- |
+| `t2i` | 文字描述，可指定宽高比和像素面积 | 一张图，命令行默认生成 1024 × 1024 图像 |
+| `x2i` | 编辑指令和至少一张参考图 | 一张编辑后的图像 |
+| `scene_gen` | 对工作区、物体、光照和背景的描述，以及机械臂型号，可选末端执行器状态 | 头部、左腕、右腕三个视角 |
+| `scene_edit` | 一条指令，按相机顺序排列的一至八张图 | 按输入顺序逐张输出编辑结果 |
+
+运行 `scene_gen` 时，用 `--arm-type` 指定 AgiBot G1、AgiBot G2、ARX Robot 或 AgileX Aloha。用 `--proprio-json` 传入自己的机械臂状态。省略这个参数时，示例按 `--seed` 从模型自带的初始位姿中选取一个。
+
+## 编辑三个相机视角
+
+准备好 PhyAI 的 CUDA 环境，将模型和视觉分词器下载到本地。[PhyAI 安装指南](/zh/index#安装) · [U1 ScanAR 权重](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U1-ScanAR) · [Emu3.5 视觉分词器](https://huggingface.co/BAAI/Emu3.5-VisionTokenizer)
+
+BF16 模型权重约占 64 GiB 显存。`--capacity` 控制每个分支的 KV 缓存槽数，默认每个分支 32,768 个，两路缓存共占 16 GiB。另需为中间激活和注意力计算预留显存。调小 `--capacity` 能节省缓存空间，所设槽数要能容纳较长分支的输入和完整输出，包括每个视角的图像头和行分隔符。
+
+在仓库根目录运行以下命令，用示例自带的 AgiBot G1 三路相机画面生成冷蓝色月光下的场景。
+
+```bash
+export U1_CHECKPOINT=/path/to/Xiaomi-Robotics-U1-ScanAR
+export U1_VISION_TOKENIZER=/path/to/Emu3.5-VisionTokenizer
+
+uv run --no-sync python examples/xiaomi_u1/run_xiaomi_u1.py \
+  --checkpoint-dir "$U1_CHECKPOINT" \
+  --vision-tokenizer-dir "$U1_VISION_TOKENIZER" \
+  --task scene_edit \
+  --images examples/xiaomi_u1/assets/input-{head,left-wrist,right-wrist}.jpg \
+  --prompt "Change the lighting to cold blue moonlight." \
+  --seed 0 --output-dir outputs/u1-moonlight
+```
+
+![月光编辑前后的三个相机视角，各行从左到右依次为头部、左腕和右腕画面。](/images/models/xiaomi-u1/scene-edit.webp)
+
+上排是输入，下排是输出目录中的 `view_0.png`、`view_1.png` 和 `view_2.png`。在这次编辑中，PhyAI 与小米官方 Transformers 实现使用相同输入和种子 0，都生成了三张 592 × 448 图像。将对应视角的 RGB 像素展平，头部、左腕和右腕图像的余弦相似度分别为 0.9977、0.9983 和 0.9975。示例目录提供了四种任务各自的命令和生成结果。[PhyAI U1 示例](https://github.com/mingti-org/phyai/tree/main/examples/xiaomi_u1)
+
+## ScanAR 如何生成一个视角
+
+模型逐个生成第一行的视觉 token，再读一遍整行，让各列都能看到这一行的其他列。每一列据此预测正下方的 token，第二行就能一次采样完成。后面的行沿用这一规则。行分隔符和图像结束标记使用独立于视觉码本的 token。[小米官方 ScanAR 推理指南](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/guides/inference.md#scanar-decoding)
+
+PhyAI 对视觉 token 的 logits 应用无分类器引导（CFG）。无条件分支移除指令，保留参考图和它们在原序列中的位置。默认引导系数为 3.0，采样温度为 0.7，top-k 为 5120。设置 `--max-new-tokens` 后，调度器在完整图像之间、文本 token 之间检查上限，已经开始生成的视角会写到图像结束。
