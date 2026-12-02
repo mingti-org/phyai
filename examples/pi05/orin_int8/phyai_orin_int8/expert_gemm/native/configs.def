@@ -1,0 +1,10 @@
+// ID, CTA M/N/K, warp M/N (warp K = CTA K), pipeline stages.
+// Variant 0 is stage29 variant 9; seven additional, unique candidates only.
+PHYAI41_CONFIG(0, 16, 128,  64, 16,  64, 3)
+PHYAI41_CONFIG(1, 16,  64,  64, 16,  32, 3)
+PHYAI41_CONFIG(2, 16,  64, 128, 16,  32, 3)
+PHYAI41_CONFIG(3, 32, 128,  64, 16,  64, 2)
+PHYAI41_CONFIG(4, 16, 128, 128, 16,  64, 3)
+PHYAI41_CONFIG(5, 16, 128,  64, 16,  64, 2)
+PHYAI41_CONFIG(6, 16, 256, 128, 16,  64, 3)
+PHYAI41_CONFIG(7, 32, 128,  64, 16,  64, 3)
