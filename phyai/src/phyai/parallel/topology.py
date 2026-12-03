@@ -16,6 +16,7 @@ from typing import Callable, Sequence
 import torch
 import torch.distributed as dist
 
+from phyai.device import auto_device, get_device_backend
 from phyai.utils import nvml
 
 
@@ -47,7 +48,7 @@ class PlacementEntry:
     clique: str | None
 
 
-def fallback_topology(size: int) -> Topology:
+def fallback_topology(size: int, device: torch.device | None = None) -> Topology:
     """Placement guess from the visible device count alone.
 
     Used when no process group exists (single rank) or when the runtime probe
@@ -55,7 +56,8 @@ def fallback_topology(size: int) -> Topology:
     is unknown without a probe, so only a lone rank counts as fully connected.
     """
     try:
-        visible_gpus = max(torch.cuda.device_count(), 1)
+        target = auto_device() if device is None else device
+        visible_gpus = max(get_device_backend(target).module.device_count(), 1)
     except Exception:
         visible_gpus = 1
     node_count = max(1, (size + visible_gpus - 1) // visible_gpus)
@@ -112,7 +114,7 @@ def local_placement(device: torch.device) -> PlacementEntry:
     """
     physical: int | None = None
     clique: str | None = None
-    if device.type == "cuda" and nvml.nvml_available():
+    if device.type == "cuda" and not torch.version.hip and nvml.nvml_available():
         try:
             physical = nvml.physical_device_index(
                 device.index
@@ -135,14 +137,12 @@ def probe_placement(
     """
     local = local_placement(device)
     gathered: list[PlacementEntry | None] = [None] * dist.get_world_size(group)
-    # NCCL's all_gather_object stages through the *current* device; pin it to
-    # the probed device so a standalone init(device="cuda:K") does not put the
-    # world communicator on whatever happened to be current.
-    if device.type == "cuda":
-        with torch.cuda.device(device):
-            dist.all_gather_object(gathered, local, group=group)
-    else:
+    # Device-backed object collectives stage through the current rank-local device.
+    if device.type == "cpu":
         dist.all_gather_object(gathered, local, group=group)
+    else:
+        with get_device_backend(device).module.device(device):
+            dist.all_gather_object(gathered, local, group=group)
     return tuple(gathered)
 
 

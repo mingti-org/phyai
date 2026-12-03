@@ -24,6 +24,8 @@ from phyai.layers.linear import (
 )
 from phyai.parallel.state import resolve_mesh
 from phyai.weights.shards import _Leg, fused, sharded, replicated
+from phyai.models.lingbot_v2.action_attention import ActionSdpaBackend
+from phyai.models.lingbot_v2.action_qkv import try_fused_action_qkv_rope
 from phyai.models.lingbot_v2.norm import LingBotV2RMSNorm
 from phyai.layers.attention.paged import PagedAttnCtx, PagedAttention
 from phyai.layers.rotary_embedding import (
@@ -701,14 +703,24 @@ class LingBotV2ExpertLayer(nn.Module):
         residual = hidden_states
         normed = self.input_layernorm(hidden_states, cond, modulation=input_modulation)
         fused, _ = self.qkv_proj(normed)
-        q, k, v = self._split_qkv(fused, hidden_states.shape[:-1])
-        # Official joint attention promotes every stream's Q/K/V before MRoPE.
-        q, k, v = q.float(), k.float(), v.float()
-        q, k = rope.apply(q, k, cos, sin)
-        # Paged attention consumes flattened tokens; AdaNorm uses (B, S, H).
-        q = q.reshape(-1, self.q_heads_local, self.head_dim)
-        k = k.reshape(-1, self.kv_heads_local, self.head_dim)
-        v = v.reshape(-1, self.kv_heads_local, self.head_dim)
+        qkv = None
+        if (
+            isinstance(attn_ctx.backend, ActionSdpaBackend)
+            and (self.q_heads_local, self.kv_heads_local, self.head_dim) == (32, 8, 128)
+            and rope.rotary_dim == 128
+            and not rope.interleave
+        ):
+            qkv = try_fused_action_qkv_rope(fused, cos, sin)
+        if qkv is None:
+            q, k, v = self._split_qkv(fused, hidden_states.shape[:-1])
+            # Official joint attention promotes every stream's Q/K/V before MRoPE.
+            q, k, v = q.float(), k.float(), v.float()
+            q, k = rope.apply(q, k, cos, sin)
+            q = q.reshape(-1, self.q_heads_local, self.head_dim)
+            k = k.reshape(-1, self.kv_heads_local, self.head_dim)
+            v = v.reshape(-1, self.kv_heads_local, self.head_dim)
+        else:
+            q, k, v = qkv
         attn_out = self.attn(q, k, v, attn_ctx).reshape(
             *hidden_states.shape[:-1],
             -1,

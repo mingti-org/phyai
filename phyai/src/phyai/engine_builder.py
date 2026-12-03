@@ -14,7 +14,7 @@ from yaml.constructor import ConstructorError
 
 from phyai.engine import Engine, EngineArgs, EngineCore
 from phyai.engine_config import EngineConfig
-from phyai.env import _parse_dtype
+from phyai.env import _parse_dtype, envs
 from phyai.kernel.config import KernelConfig
 from phyai.server.deployment import DeploymentConfig
 from phyai.server.worker_supervisor import WorkerSupervisorConfig
@@ -170,7 +170,8 @@ class ConfigReader:
             raise ConfigError(f"{location}: {error}") from error
 
     def kernel_policy(self, value: Any, config: EngineConfig | None) -> EngineConfig:
-        config = config if config is not None else EngineConfig.auto()
+        if config is None:
+            config = EngineConfig.auto(target=envs.PHYAI_DEVICE.get())
         kernel = config.kernel
         if kernel.config_path is not None or kernel.policy_config is not None:
             raise ConfigError(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.layers.attention import AttnCtx, AttnLayout
 from phyai.models.dreamzero.image_encoder_wan import DreamZeroWanImageEncoder
 from phyai.runtime.cuda_graph_manager import CudaGraph
@@ -36,7 +37,7 @@ class DreamZeroImageEncoderRunner(ModelRunner):
 
     def setup(self) -> None:
         self.close()
-        if not self.use_cuda_graph or self.device.type != "cuda":
+        if not self.use_cuda_graph or not supports_graph(self.device):
             return
         config = self.image_encoder.config
         tokens = config.num_patches + int(config.vision_pool in {"token", "token_fc"})
@@ -67,7 +68,7 @@ class DreamZeroImageEncoderRunner(ModelRunner):
             ),
         }
         self.graph = CudaGraph()
-        with torch.inference_mode(), torch.autocast("cuda", dtype=self.dtype):
+        with torch.inference_mode(), self._autocast():
             self.graph.capture(self._forward_preprocessed, example)
 
     def close(self) -> None:
@@ -79,6 +80,13 @@ class DreamZeroImageEncoderRunner(ModelRunner):
     def _forward_preprocessed(self, *, pixel_values: torch.Tensor) -> torch.Tensor:
         return self.image_encoder(pixel_values, attn_contexts=self._attn_contexts)
 
+    def _autocast(self):
+        return torch.autocast(
+            device_type=self.device.type,
+            dtype=self.dtype,
+            enabled=self.device.type == "cuda",
+        )
+
     @torch.no_grad()
     def forward(
         self,
@@ -86,11 +94,7 @@ class DreamZeroImageEncoderRunner(ModelRunner):
         *,
         preprocessed: bool = True,
     ) -> torch.Tensor:
-        with torch.autocast(
-            device_type=self.device.type,
-            dtype=self.dtype,
-            enabled=self.device.type == "cuda",
-        ):
+        with self._autocast():
             pixel_values = videos.to(self.device)
             if not preprocessed:
                 pixel_values = self.image_encoder.preprocess(pixel_values)

@@ -10,16 +10,18 @@ attention family instead of guessing.
 from __future__ import annotations
 
 import json
+from unittest.mock import Mock, call
 
 import pytest
+import torch
 
-from phyai.kernel.benchmark import default_benchmark
+from phyai.kernel.benchmark import TIMED_ITERS, WARMUP_ITERS, default_benchmark
 from phyai.kernel.bootstrap import initialize_kernel_system, resolve_policy
 from phyai.kernel.config import KernelConfig
 from phyai.kernel.facts import Facts
 from phyai.kernel.registry import build_catalog
 from phyai.kernel.selector import Selector
-from phyai.kernel.types import KernelQuery
+from phyai.kernel.types import DeviceProfile, KernelQuery
 
 
 def rmsnorm_query() -> KernelQuery:
@@ -90,6 +92,33 @@ def test_norms_and_gemm_are_measured_cached_and_explained_on_cpu(tmp_path):
     )
     bare.select(rmsnorm_query())
     assert not bare.explain(rmsnorm_query()).autotuned
+
+
+def test_accelerator_timing_uses_the_selected_devices_stream(monkeypatch):
+    profile = DeviceProfile(vendor="intel", index=2)
+    device = torch.device("xpu", 2)
+    selection = Mock()
+    selection.query.device = profile
+    catalog = Mock()
+    catalog.op.return_value.bench_args.return_value = ()
+    stream = object()
+    begin, end = Mock(), Mock()
+    begin.elapsed_time.return_value = 1.5
+    monkeypatch.setattr(torch.xpu, "Event", Mock(side_effect=[begin, end]))
+    monkeypatch.setattr(torch.xpu, "current_stream", Mock(return_value=stream))
+    monkeypatch.setattr(torch.xpu, "synchronize", Mock())
+
+    facts = Facts(values={})
+    assert default_benchmark(catalog)(Mock(), facts, selection) == 1.5
+    catalog.op.return_value.bench_args.assert_called_once_with(facts, device)
+    torch.xpu.current_stream.assert_called_once_with(device)
+    torch.xpu.synchronize.assert_called_once_with(device)
+    assert (
+        begin.record.call_args_list
+        == end.record.call_args_list
+        == [call(stream)] * TIMED_ITERS
+    )
+    assert selection.implementation.call_count == WARMUP_ITERS + TIMED_ITERS
 
 
 def test_the_hook_declines_what_it_cannot_synthesize(tmp_path):

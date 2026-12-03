@@ -7,6 +7,7 @@ from collections.abc import Callable, Hashable
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.parallel.state import graph_capture
 from phyai.runtime.cuda_graph_manager import CudaGraph
 
@@ -75,9 +76,11 @@ class Cosmos3CudaGraphRunner:
         all_inputs = inputs | static_inputs
         if not all_inputs:
             raise ValueError("A Cosmos3 graph requires at least one tensor input")
-        if not self.use_cuda_graph or not all(t.is_cuda for t in all_inputs.values()):
+        if not self.use_cuda_graph:
             return fn(**all_inputs)
         devices = {tensor.device for tensor in all_inputs.values()}
+        if not all(supports_graph(device) for device in devices):
+            return fn(**all_inputs)
         if len(devices) != 1:
             raise ValueError("All inputs of a Cosmos3 graph must use the same device")
         signature = (
@@ -96,8 +99,7 @@ class Cosmos3CudaGraphRunner:
                     return fn(**buffers)
 
             try:
-                with torch.cuda.device(next(iter(devices))):
-                    graph.capture(capture_forward, all_inputs)
+                graph.capture(capture_forward, all_inputs)
             except Exception:
                 graph.reset()
                 raise

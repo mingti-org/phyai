@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from concurrent.futures import Future
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,8 @@ from phyai.engine_config import (
     RuntimeConfig,
 )
 from phyai.server.executor import MultiprocessExecutor, managed_executors
+from phyai.server.deployment import DeploymentPlan, NodeResources
+from phyai.server.engine_worker import EngineWorkerConfig, EngineWorkerRuntime
 from phyai.server.lifecycle import EngineUnavailableError, LifecycleState
 from phyai.models.pi05.main_pi05 import PI05Args
 from phyai.server.local import build_local_executors
@@ -149,3 +153,25 @@ def test_local_executors_build_the_injected_core_inside_workers():
         assert supervisor.worker_metadata[0]["device"] == "cpu"
     finally:
         executor.close()
+
+
+def test_worker_rebinds_and_synchronizes_its_configured_accelerator(monkeypatch):
+    from worker_support import FakeCore
+
+    args = _args()
+    args = replace(
+        args, config=args.config.replace(device=DeviceConfig(target="xpu:0"))
+    )
+    (placement,) = DeploymentPlan.build(
+        args.config.parallel, 1, (NodeResources(0, (2,)),)
+    ).workers
+    synchronized = []
+    monkeypatch.setattr(torch.xpu, "synchronize", synchronized.append)
+    monkeypatch.setenv("PHYAI_DEVICE", "cuda:0")
+    worker = EngineWorkerRuntime(placement, EngineWorkerConfig(args, FakeCore))
+    try:
+        assert worker.metadata()["device"] == os.environ["PHYAI_DEVICE"] == "xpu:2"
+        assert worker.execute("request")["echo"] == "request"
+        assert synchronized == [torch.device("xpu:2")]
+    finally:
+        worker.close()

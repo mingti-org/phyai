@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 import torch
 
+from phyai.device import get_device_backend
 from phyai.models.gr00t_n17.model_runner_gr00t_n17 import (
     GR00TN17ActionHeadRunner,
     GR00TN17BackboneRunner,
@@ -201,7 +202,7 @@ class GR00TN17Scheduler(Scheduler):
                     f"capture_profiles[{index}] is not supported by the current "
                     "GR00T-N1.7 CUDA Graph path."
                 )
-        torch.cuda.current_stream(self.device).synchronize()
+        get_device_backend(self.device).module.current_stream(self.device).synchronize()
 
     def _has_mixed_attention_masks(
         self,

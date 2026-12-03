@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import torch
 import torch.distributed as torch_dist
 
+from phyai.device import auto_device, get_device_backend, parse_device
+from phyai.env import envs
 from phyai.parallel.backend import Backend, Op, Topology
 from phyai.parallel.config import ParallelConfig
 from phyai.parallel.dispatch import (
@@ -12,6 +16,11 @@ from phyai.parallel.dispatch import (
     get_dispatcher,
     reset_dispatcher,
     set_dispatcher,
+)
+from phyai.parallel.dist import (
+    default_backend_for_device,
+    group_backend_for_device,
+    resolve_collective_device,
 )
 from phyai.parallel.exceptions import NoBackendError, PhyaiDistError
 from phyai.parallel.layout import GROUP_NAMES, WORLD, RankLayout, build_rank_layout
@@ -45,37 +54,29 @@ from phyai.utils import get_logger
 logger = get_logger(__name__)
 
 
+_collective_factories: dict[str, Callable[[Mesh, torch.device], Backend]] = {}
+
+
+def register_collective_backend(
+    name: str, factory: Callable[[Mesh, torch.device], Backend]
+) -> None:
+    """Register a PhyAI collective backend factory for a torch process-group backend.
+
+    Register before parallel initialization, in each worker process. Each mesh
+    gets its own backend, which the dispatcher closes during shutdown.
+    """
+    if name in ("nccl", "gloo") or name in _collective_factories:
+        raise ValueError(f"Collective backend {name!r} is already registered.")
+    _collective_factories[name] = factory
+
+
 def _resolve_backend(backend: str | None, device: str | torch.device | None) -> str:
     if backend not in (None, "auto"):
         return backend
-    world_backend = str(torch_dist.get_backend())
-    if world_backend in ("nccl", "gloo"):
+    world_backend = group_backend_for_device(device)
+    if world_backend is not None:
         return world_backend
-    if device is None:
-        return "nccl" if torch.cuda.is_available() else "gloo"
-    return "nccl" if torch.device(device).type == "cuda" else "gloo"
-
-
-def resolve_collective_device(device: str | torch.device | None) -> torch.device:
-    """Resolve the CUDA device this rank's NCCL collectives bind.
-
-    ``None`` and a bare ``"cuda"`` resolve to the device the caller pinned
-    before :func:`init` — the engine pins in ``init_cuda`` / ``init_dist``,
-    and spawned workers pin their placement index — so under full device
-    visibility the communicator lands on this rank's own GPU rather than on
-    ``rank % device_count`` arithmetic that only held with per-worker
-    ``CUDA_VISIBLE_DEVICES`` masks. An explicit ``"cuda:K"`` is honored
-    as-is. Non-CUDA devices are a configuration error here: an NCCL
-    registry without a CUDA device cannot work.
-    """
-    if device is None:
-        return torch.device("cuda", torch.cuda.current_device())
-    resolved = device if isinstance(device, torch.device) else torch.device(device)
-    if resolved.type != "cuda":
-        raise ValueError(f"NCCL collectives require a CUDA device, got {device!r}.")
-    if resolved.index is None:
-        return torch.device("cuda", torch.cuda.current_device())
-    return resolved
+    return default_backend_for_device(auto_device() if device is None else device)
 
 
 def _make_registry(
@@ -112,9 +113,14 @@ def _make_registry(
     elif backend == "gloo":
         registry.register(GlooBackend())
     else:
-        raise ValueError(
-            f"phyai.parallel.init: unsupported backend {backend!r}. "
-            "Use 'nccl', 'gloo', or 'auto'."
+        factory = _collective_factories.get(backend)
+        if factory is None:
+            raise ValueError(
+                f"No PhyAI collective backend for torch process group {backend!r}. "
+                "Register a factory with phyai.parallel.register_collective_backend()."
+            )
+        registry.register(
+            factory(mesh, resolve_collective_device(device, backend=backend))
         )
     try:
         registry.validate(
@@ -143,10 +149,9 @@ def init(
     group. Without one only a single-rank replica can be initialized; its
     size is ``replica_world_size`` or is inferred from ``parallel``.
 
-    ``device`` selects the device this rank's NCCL collectives bind (see
-    :func:`resolve_collective_device`): ``None`` or a bare ``"cuda"`` mean
-    the device the caller already pinned, an explicit ``"cuda:K"`` is
-    honored. The value is ignored for gloo, whose collectives are host-side.
+    ``device`` selects this rank's collective device. An explicit index is
+    honored, and a bare accelerator type uses the device the caller pinned.
+    Gloo uses the CPU.
 
     ``pynccl_groups`` names the groups that get a direct NCCL communicator
     for graph capture. ``None`` attaches every group of the mesh, ``world``
@@ -177,16 +182,22 @@ def init(
                 f"process group for a multi-rank replica (world_size={world})."
             )
     layout = build_rank_layout(parallel.resolve(world))
-    if not torch_dist.is_initialized():
-        mesh = Mesh(layout)
+    if world == 1:
+        mesh = Mesh(layout, device=parse_device(device) if device is not None else None)
         register_mesh(mesh)
         set_dispatcher(Dispatcher(registry=Registry()))
         return mesh
 
     resolved_backend = _resolve_backend(backend, device)
     rank = torch_dist.get_rank()
+    rank_device = resolve_collective_device(device, backend=resolved_backend)
+    # On ROCm use ProcessGroupNCCL (RCCL) unless a direct library was supplied.
+    if torch.version.hip and not (pynccl_library_path or envs.PHYAI_NCCL_SO_PATH.get()):
+        enable_pynccl = False
     build_cpu = enable_pynccl and resolved_backend == "nccl"
-    pool = ProcessGroupPool(layout, backend=resolved_backend, build_cpu=build_cpu)
+    pool = ProcessGroupPool(
+        layout, backend=resolved_backend, build_cpu=build_cpu, device=rank_device
+    )
     process_groups: dict[str, torch_dist.ProcessGroup] = {}
     cpu_groups: dict[str, torch_dist.ProcessGroup] = {}
     for name in layout.groups:
@@ -198,6 +209,7 @@ def init(
     mesh = Mesh(
         layout,
         rank=rank,
+        device=rank_device,
         process_groups=process_groups,
         cpu_groups=cpu_groups,
         pool=pool,
@@ -205,12 +217,7 @@ def init(
     # Placement is probed, not configured: node identity and NVML device
     # index are gathered over the world group, NVLink is checked with NVML.
     try:
-        probe_device = (
-            resolve_collective_device(device)
-            if resolved_backend == "nccl"
-            else torch.device("cpu")
-        )
-        mesh.set_placement(probe_placement(torch_dist.group.WORLD, device=probe_device))
+        mesh.set_placement(probe_placement(mesh.group(WORLD), device=rank_device))
     except Exception as error:  # noqa: BLE001 - a probe failure must not fail init
         logger.warning_rank0(
             "placement probe failed (%s: %s); using the device-count fallback",
@@ -221,7 +228,7 @@ def init(
         registry = _make_registry(
             mesh,
             backend=resolved_backend,
-            device=device,
+            device=rank_device,
             enable_pynccl=enable_pynccl,
             pynccl_groups=pynccl_groups,
             pynccl_library_path=pynccl_library_path,
@@ -236,46 +243,28 @@ def init(
 
 
 def warmup(callable, /, *args, **kwargs) -> object:
-    """Run one call on a CUDA side stream when its tensors live on CUDA.
-
-    Calls whose tensors are on the host run inline: touching ``torch.cuda``
-    for them would create a CUDA context on device 0 in every CPU/gloo worker
-    of a GPU host (and fail outright when that device is full).
-    """
-    tensors = [
-        value for value in (*args, *kwargs.values()) if isinstance(value, torch.Tensor)
-    ]
-    cuda_devices = [tensor.device for tensor in tensors if tensor.device.type == "cuda"]
-    if not cuda_devices:
+    """Warm device work on a side stream; host-only calls run inline."""
+    for value in (*args, *kwargs.values()):
+        if isinstance(value, torch.Tensor) and value.device.type != "cpu":
+            device = value.device
+            break
+    else:
         return callable(*args, **kwargs)
-    with torch.cuda.device(cuda_devices[0]):
-        stream = torch.cuda.Stream()
-        stream.wait_stream(torch.cuda.current_stream())
-        with torch.cuda.stream(stream):
+    module = get_device_backend(device).module
+    with module.device(device):
+        stream = module.Stream()
+        current = module.current_stream()
+        stream.wait_stream(current)
+        with module.stream(stream):
             result = callable(*args, **kwargs)
-        torch.cuda.current_stream().wait_stream(stream)
-        torch.cuda.synchronize()
+        current.wait_stream(stream)
+        module.synchronize()
     return result
 
 
 def collective_device(mesh: Mesh, group: str) -> torch.device:
-    """Device that collectives on ``group`` operate on, from its backend.
-
-    NCCL groups move CUDA tensors, gloo groups host tensors. The decision
-    follows the group's backend rather than whether CUDA
-    happens to be available on the host, so a CPU/gloo replica on a GPU box
-    warms and runs on the CPU path it will use.
-    """
-    backend = str(torch_dist.get_backend(mesh.group(group)))
-    if backend == "nccl":
-        return torch.device("cuda", torch.cuda.current_device())
-    if backend == "gloo":
-        return torch.device("cpu")
-    # Composite / unknown backend (an externally created default group):
-    # fall back to the host's capability.
-    if torch.cuda.is_available():
-        return torch.device("cuda", torch.cuda.current_device())
-    return torch.device("cpu")
+    """Return the rank-local device used by this group."""
+    return mesh.collective_device(group)
 
 
 def warmup_collectives(groups: tuple[str, ...] | None = None) -> tuple[str, ...]:
@@ -334,6 +323,7 @@ __all__ = [
     "init",
     "shutdown",
     "collective_device",
+    "register_collective_backend",
     "GROUP_NAMES",
     "WORLD",
     "RankLayout",

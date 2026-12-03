@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence
 
+import torch
 import torch.distributed as dist
 
+from phyai.parallel.dist import resolve_collective_device
 from phyai.parallel.layout import WORLD, RankLayout
 from phyai.parallel.topology import (
     PlacementEntry,
@@ -34,6 +36,7 @@ class Mesh:
         layout: RankLayout,
         *,
         rank: int = 0,
+        device: torch.device | None = None,
         process_groups: dict[str, dist.ProcessGroup] | None = None,
         cpu_groups: dict[str, dist.ProcessGroup] | None = None,
         pool: ProcessGroupPool | None = None,
@@ -46,6 +49,7 @@ class Mesh:
         self.layout = layout
         self.replica_world_size = layout.replica_world_size
         self.rank = rank
+        self.device = device
         self.name = name
         self._members = {
             group: layout.members_for(group, rank) for group in layout.groups
@@ -116,6 +120,15 @@ class Mesh:
             raise RuntimeError(f"group {name!r} has one member and no ProcessGroup.")
         raise RuntimeError(f"group {name!r} was not initialized for rank {self.rank}.")
 
+    def collective_device(self, name: str) -> torch.device:
+        """Resolve the device for tensor allocation and communication in a group."""
+        backend = (
+            str(dist.get_backend(self.group(name)))
+            if self.group_size(name) > 1
+            else None
+        )
+        return resolve_collective_device(self.device, backend=backend)
+
     def cpu_group(self, name: str) -> dist.ProcessGroup:
         """Host (gloo) group built alongside the device group of ``name``."""
         self.group_members(name)
@@ -161,7 +174,7 @@ class Mesh:
         topology = self._topologies.get(group)
         if topology is None:
             if self._placement is None:
-                topology = fallback_topology(len(members))
+                topology = fallback_topology(len(members), self.device)
             else:
                 topology = topology_from_entries(
                     [self._placement[rank] for rank in members],

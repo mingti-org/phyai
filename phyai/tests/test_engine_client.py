@@ -64,6 +64,15 @@ def test_explicit_local_devices_override_cuda_visibility(monkeypatch):
     assert _resolve_local_devices((), 2, "cpu") == (0, 1)
 
 
+def test_local_placement_uses_the_configured_accelerators(monkeypatch):
+    import torch
+
+    monkeypatch.setattr(torch.xpu, "device_count", lambda: 2)
+    assert _resolve_local_devices((), 2, "xpu") == (0, 1)
+    with pytest.raises(ValueError, match="only 2 devices are visible"):
+        _resolve_local_devices((), 3, "xpu")
+
+
 def test_deployment_configuration_rejects_ambiguous_fields():
     with pytest.raises(ValueError, match="exactly one replica"):
         DeploymentConfig(mode="external", replica_count=2)
@@ -179,19 +188,22 @@ class _ConfiguredCore(_Core):
         self.config = type("Config", (), {"device": device})()
 
 
-def test_inline_executor_binds_a_bare_cuda_target(monkeypatch):
+@pytest.mark.parametrize("device_type", ["cuda", "xpu"])
+def test_inline_executor_binds_a_bare_accelerator_target(monkeypatch, device_type):
     import torch
 
     pinned: list[object] = []
-    monkeypatch.setattr(torch.cuda, "set_device", pinned.append)
+    monkeypatch.setattr(
+        torch.get_device_module(device_type), "set_device", pinned.append
+    )
     monkeypatch.delenv("LOCAL_RANK", raising=False)
-    dispatcher, _executor = _client(_ConfiguredCore)
+    dispatcher, executor = _client(_ConfiguredCore)
+    executor.core.config.device.target = device_type
     dispatcher.setup()
 
-    # The default DeviceConfig target is an index-less "cuda"; binding must
-    # resolve it (device 0 without a launcher) instead of handing it to torch.
     assert dispatcher.step("request") == "request"
-    assert pinned == [torch.device("cuda", 0)]
+    assert dispatcher.submit("async").result(timeout=2) == "async"
+    assert pinned == [torch.device(device_type, 0)] * 2
     dispatcher.close()
 
 

@@ -95,7 +95,14 @@
                 "group": "Xiaomi U0",
                 "pages": [
                   "models/xiaomi-u0/text-to-image",
-                  "models/xiaomi-u0/image-editing"
+                  "models/xiaomi-u0/image-editing",
+                  "models/xiaomi-u0/scene-generation"
+                ]
+              },
+              {
+                "group": "Xiaomi U1",
+                "pages": [
+                  "models/xiaomi-u1/inference"
                 ]
               },
               {
@@ -219,7 +226,14 @@
                 "group": "Xiaomi U0",
                 "pages": [
                   "zh/models/xiaomi-u0/text-to-image",
-                  "zh/models/xiaomi-u0/image-editing"
+                  "zh/models/xiaomi-u0/image-editing",
+                  "zh/models/xiaomi-u0/scene-generation"
+                ]
+              },
+              {
+                "group": "Xiaomi U1",
+                "pages": [
+                  "zh/models/xiaomi-u1/inference"
                 ]
               },
               {

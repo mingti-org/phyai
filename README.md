@@ -29,6 +29,7 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
 
 ## News
 
+- [2026/12] Day-0 support for Xiaomi Robotics U1 ScanAR. Generate robot camera views from a pose and scene description, or edit multiple views with one prompt. [Model card](https://phyai.mintlify.app/models/xiaomi-u1/inference) · [Examples and prompts](examples/xiaomi_u1/README.md)
 - [2026/11] With the support of the AMD AIG Team, PhyAI supports inference on [AMD Instinct MI300X](https://phyai.mintlify.app/deployment/amd-rocm) (experimental).
 - [2026/11] Support [VPP2](https://phyai.mintlify.app/models/vpp2/inference) action and video inference with TP and video CFG parallelism.
 - [2026/11] 🤗 Support [HumanWAM-Goal](https://phyai.mintlify.app/models/humanwam-goal/inference), [arxiv](https://arxiv.org/pdf/2611.06817).
@@ -85,7 +86,8 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
         <a href="phyai/src/phyai/models/qwen3_5"><strong>Qwen3.5</strong></a>,
         <a href="phyai/src/phyai/models/qwen3_vl"><strong>Qwen3-VL</strong></a>,
         <a href="https://phyai.mintlify.app/models/qwen-image/generation"><strong>Qwen-Image 2.1</strong></a>,
-        <a href="https://phyai.mintlify.app/models/xiaomi-u0/text-to-image"><strong>Xiaomi Robotics U0</strong></a> (T2I, X2I)
+        <a href="https://phyai.mintlify.app/models/xiaomi-u0/text-to-image"><strong>Xiaomi Robotics U0</strong></a> (T2I, X2I, <a href="https://phyai.mintlify.app/models/xiaomi-u0/scene-generation">Scene Gen</a>),
+        <a href="https://phyai.mintlify.app/models/xiaomi-u1/inference"><strong>Xiaomi Robotics U1 ScanAR</strong></a> (T2I, X2I, scene generation and editing)
       </td>
     </tr>
   </tbody>

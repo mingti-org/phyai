@@ -19,8 +19,6 @@ import torch
 import torch.distributed as dist
 from torch import Tensor
 
-from phyai.utils.cuda import current_device
-
 from phyai.parallel.backend import Op
 from phyai.parallel.dispatch import get_dispatcher
 from phyai.parallel.mesh import Mesh
@@ -430,7 +428,7 @@ def recv(
 ) -> Tensor:
     mesh_obj = resolve_mesh(mesh)
     if device is None:
-        device = current_device()
+        device = mesh_obj.collective_device(group)
     output = torch.empty(tuple(shape), dtype=dtype, device=device)
     if mesh_obj.group_size(group) <= 1:
         # ws=1: no peer exists.  Returning a deterministic zero tensor is

@@ -57,10 +57,11 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar, ContextManager, Generator, Literal, Sequence
+from typing import Any, ClassVar, ContextManager, Generator, Literal
 
 import torch
 import torch.distributed as dist
+from phyai.device import get_device_backend, parse_device
 from phyai.utils.logging import get_logger
 
 
@@ -85,7 +86,8 @@ class ProfilerConfig:
     forwarded to whichever backend reads them — :class:`TorchProfiler`
     consumes ``activities`` / ``with_stack`` / ``record_shapes`` /
     ``profile_memory``; :class:`NsysProfiler` consumes
-    ``emit_module_nvtx``.
+    ``emit_module_nvtx``. Torch GPU activities follow ``device``, defaulting
+    to the engine's configured target.
 
     ``only_rank`` is a guard for distributed runs: when set,
     :func:`make_profiler` substitutes :class:`NoOpProfiler` on every
@@ -103,6 +105,7 @@ class ProfilerConfig:
     run_name: str = "default"
     emit_module_nvtx: bool = False
     only_rank: int | None = 0
+    device: torch.device | str | None = None
 
     def __post_init__(self) -> None:
         if self.backend not in _VALID_BACKENDS:
@@ -187,12 +190,24 @@ class NoOpProfiler(Profiler):
 # ============================================================================ #
 
 
-def _activities_to_torch(activities: Sequence[str]) -> list[Any]:
-    mapping = {
-        "CPU": torch.profiler.ProfilerActivity.CPU,
-        "GPU": torch.profiler.ProfilerActivity.CUDA,
-    }
-    return [mapping[a] for a in activities if a in mapping]
+def _activities_to_torch(cfg: ProfilerConfig) -> list[torch.profiler.ProfilerActivity]:
+    activities = []
+    if "CPU" in cfg.activities:
+        activities.append(torch.profiler.ProfilerActivity.CPU)
+    if "GPU" in cfg.activities:
+        from phyai.engine_config import get_engine_config
+
+        device = parse_device(
+            cfg.device if cfg.device is not None else get_engine_config().device.target
+        )
+        if device.type != "cpu":
+            activity = get_device_backend(device).profiler_activity
+            if activity is None:
+                raise ValueError(f"No torch profiler activity registered for {device}")
+            activities.append(activity)
+        elif not activities:
+            raise ValueError("GPU profiling requires an accelerator device")
+    return activities
 
 
 class TorchProfiler(Profiler):
@@ -215,7 +230,7 @@ class TorchProfiler(Profiler):
 
     def _do_start(self) -> None:
         self._profiler = torch.profiler.profile(
-            activities=_activities_to_torch(self.cfg.activities),
+            activities=_activities_to_torch(self.cfg),
             with_stack=self.cfg.with_stack,
             record_shapes=self.cfg.record_shapes,
             profile_memory=self.cfg.profile_memory,
@@ -512,6 +527,7 @@ def profile_config_from_args(args: argparse.Namespace) -> ProfilerConfig:
         run_name=getattr(args, "run_name", "default"),
         emit_module_nvtx=args.profile_emit_module_nvtx,
         only_rank=only_rank,
+        device=getattr(args, "device", None),
     )
 
 

@@ -1,0 +1,63 @@
+---
+title: "Xiaomi Robotics U1 ScanAR"
+description: "Generate robot camera views from a scene and arm pose, or edit several views with one instruction."
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+Xiaomi Robotics U1 generates RGB images of a robot's workspace. You can specify the arm pose to generate a scene, or give the model camera images and edit them together. Each output view is a separate image.
+
+<ModelCard
+  title="Xiaomi-Robotics-U1-ScanAR"
+  rows={{
+    "Engine plugin": <code>xiaomi_u1</code>,
+    "Backbone": "34B Qwen3 decoder · 64 layers · 64 query heads · 8 KV heads",
+    "Context": "32,768 tokens per branch, including input images and generated views",
+    "Vision tokenizer": "Emu3.5 IBQ · 131,072 codes · 16 × 16 pixels per token",
+    "Execution": "Single CUDA GPU · BF16 language model · FlashInfer paged attention",
+    "License": <a href="https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/LICENSE">Apache-2.0</a>,
+    "Paper": <a href="https://arxiv.org/abs/2612.01730">Xiaomi-Robotics-U1 (arXiv:2612.01730)</a>,
+  }}
+/>
+
+## Choose a task
+
+| Task | Input | Output |
+| --- | --- | --- |
+| `t2i` | A caption and optional aspect ratio and pixel area | One image. The CLI defaults to 1024 × 1024. |
+| `x2i` | An instruction and one or more reference images | One edited image |
+| `scene_gen` | A workspace, objects, lighting and background description, plus the arm type and optional end-effector state | Head, left-wrist and right-wrist views |
+| `scene_edit` | One instruction and one to eight camera views in order | One edited image per input view, in the same order |
+
+For `scene_gen`, select an AgiBot G1, AgiBot G2, ARX Robot or AgileX Aloha with `--arm-type`. Pass your state in `--proprio-json` or use `--seed` to select a repeatable pose from the model's defaults.
+
+## Edit three camera views
+
+Set up the PhyAI CUDA environment and point the example at local copies of both checkpoints. [PhyAI setup](/index#setup) · [U1 ScanAR checkpoint](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U1-ScanAR) · [Emu3.5 vision tokenizer](https://huggingface.co/BAAI/Emu3.5-VisionTokenizer)
+
+The BF16 weights occupy about 64 GiB. The default `--capacity` of 32,768 slots per branch adds 16 GiB for the two KV caches. Leave room for model activations and the attention workspace. To reduce cache memory, choose a smaller capacity that fits the longer prompt plus the complete output, including headers and row delimiters for every view.
+
+Run this command from the repository root. It uses the three AgiBot G1 camera images included with the example.
+
+```bash
+export U1_CHECKPOINT=/path/to/Xiaomi-Robotics-U1-ScanAR
+export U1_VISION_TOKENIZER=/path/to/Emu3.5-VisionTokenizer
+
+uv run --no-sync python examples/xiaomi_u1/run_xiaomi_u1.py \
+  --checkpoint-dir "$U1_CHECKPOINT" \
+  --vision-tokenizer-dir "$U1_VISION_TOKENIZER" \
+  --task scene_edit \
+  --images examples/xiaomi_u1/assets/input-{head,left-wrist,right-wrist}.jpg \
+  --prompt "Change the lighting to cold blue moonlight." \
+  --seed 0 --output-dir outputs/u1-moonlight
+```
+
+![Three camera views before and after the moonlight edit. Across each row are the head, left-wrist and right-wrist views.](/images/models/xiaomi-u1/scene-edit.webp)
+
+The top row shows the inputs. The bottom row shows `view_0.png`, `view_1.png` and `view_2.png` from the output directory. For this edit, PhyAI and Xiaomi's Transformers generator both produced three 592 × 448 images with seed 0. The cosine similarities of the flattened RGB pixels were 0.9977 (head), 0.9983 (left wrist) and 0.9975 (right wrist). The example directory contains commands and outputs for all four tasks. [PhyAI U1 examples](https://github.com/mingti-org/phyai/tree/main/examples/xiaomi_u1)
+
+## How ScanAR generates a view
+
+The model writes the first row of visual tokens one token at a time. It then reads that row again with attention across all columns. Each column predicts the token directly beneath it, so all tokens in the second row can be sampled together. Subsequent rows use the same column-wise readout. The row delimiter and end-of-image token stay outside the visual codebook. [Xiaomi Robotics U1 inference guide](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U1/blob/main/guides/inference.md#scanar-decoding)
+
+PhyAI applies classifier-free guidance to visual logits. The unconditional branch keeps the source images and their token positions while dropping the instruction. The default guidance scale is 3.0, temperature is 0.7 and top-k is 5120. If you set `--max-new-tokens`, the scheduler checks that limit between complete image blocks and between text tokens. A view already in progress runs to its end.

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import torch
 
+from phyai.device import get_device_backend, supports_graph
 from phyai.kernel.bootstrap import get_kernel_selector
 from phyai.models.cosmos3.vae_wan import Cosmos3WanVAE
 from phyai.models.cosmos3.model_runner_vae_cosmos3 import Cosmos3VAERunner
@@ -59,8 +60,10 @@ class Cosmos3OptimizedVAERunner(Cosmos3VAERunner):
         device: torch.device | str,
     ) -> None:
         target = torch.device(device)
-        if target.type == "cuda" and target.index is None:
-            target = torch.device("cuda", torch.cuda.current_device())
+        if target.index is None and supports_graph(target):
+            target = torch.device(
+                target.type, get_device_backend(target).module.current_device()
+            )
         tensors = [
             tensor
             for module in modules
@@ -133,7 +136,7 @@ class Cosmos3OptimizedVAERunner(Cosmos3VAERunner):
         x = pixels.to(self.device, self.dtype)
         if next(self.vae.encoder.parameters()).device != x.device:
             raise RuntimeError("Stage VAE encoder weights before encoding")
-        if not self.use_cuda_graph or not x.is_cuda or sample:
+        if not self.use_cuda_graph or not supports_graph(x.device) or sample:
             return super().encode(x, sample=sample, generator=generator)
         self._stage_normalization(x.device)
         return self._run_graph(self.encode_graphs, super().encode, {"pixels": x})
@@ -143,7 +146,11 @@ class Cosmos3OptimizedVAERunner(Cosmos3VAERunner):
         x = latents.to(self.device, self.dtype)
         if next(self.vae.decoder.parameters()).device != x.device:
             raise RuntimeError("Stage VAE decoder weights before decoding")
-        if not self.use_cuda_graph or not x.is_cuda or self._decode_parallel_size() > 1:
+        if (
+            not self.use_cuda_graph
+            or not supports_graph(x.device)
+            or self._decode_parallel_size() > 1
+        ):
             return super().decode(x)
         self._stage_normalization(x.device)
         return self._run_graph(self.decode_graphs, super().decode, {"latents": x})

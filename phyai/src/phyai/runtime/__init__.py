@@ -2,8 +2,8 @@
 
 Modules:
 
-* :mod:`cuda_graph_manager` — :class:`CudaGraph` (single captured
-  graph) and :class:`CudaGraphRegistry` (multi-shape dispatch).
+* :mod:`cuda_graph_manager` — :class:`DeviceGraph` (single captured
+  graph) and :class:`DeviceGraphRegistry` (multi-shape dispatch).
 * :mod:`model_runner` — :class:`ModelRunner` ABC.
 * :mod:`schedule` — scheduler ABC and primitives.
 * :mod:`tensor_dump` — :class:`TensorDumper` (forward-hook activation
@@ -27,6 +27,9 @@ from phyai.runtime.cuda_graph_manager import (
     CudaGraph,
     CudaGraphError,
     CudaGraphRegistry,
+    DeviceGraph,
+    DeviceGraphError,
+    DeviceGraphRegistry,
     capture_on_stream,
 )
 from phyai.runtime.ipc_buffer import (
@@ -51,6 +54,9 @@ __all__ = [
     "CudaGraph",
     "CudaGraphError",
     "CudaGraphRegistry",
+    "DeviceGraph",
+    "DeviceGraphError",
+    "DeviceGraphRegistry",
     "capture_on_stream",
     "CudaIpcBuffer",
     "CudaIpcHandle",

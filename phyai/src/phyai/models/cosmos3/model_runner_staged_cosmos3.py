@@ -6,6 +6,7 @@ from functools import partial
 
 import torch
 
+from phyai.device import get_device_backend, supports_graph
 from phyai.runtime.model_runner import ModelRunner
 from phyai.layers.attention.nocache.base import AttnCtx
 from phyai.models.cosmos3.modeling_cosmos3 import (
@@ -147,8 +148,10 @@ class Cosmos3DiTRunner(ModelRunner):
         configured at construction is unchanged by temporary CPU offload.
         """
         target = torch.device(device)
-        if target.type == "cuda" and target.index is None:
-            target = torch.device("cuda", torch.cuda.current_device())
+        if target.index is None and supports_graph(target):
+            target = torch.device(
+                target.type, get_device_backend(target).module.current_device()
+            )
         children = [
             module
             for name, module in self.transformer.named_children()
@@ -194,8 +197,10 @@ class Cosmos3DiTRunner(ModelRunner):
         if condition is None:
             raise RuntimeError("Prepare DiT conditioning before a rollout")
         key = condition.cached_kv[0][0]
-        if key.shape[0] != 1 or not key.is_cuda:
-            raise ValueError("Whole-rollout graphs require a single CUDA batch item")
+        if key.shape[0] != 1 or not supports_graph(key.device):
+            raise ValueError(
+                "Whole-rollout graphs require a single batch item on a graph-capable device"
+            )
         self.refresh_attention_contexts()
         contexts = self._contexts.prepare(
             self.transformer.gen_layers,
@@ -364,7 +369,11 @@ class Cosmos3DiTRunner(ModelRunner):
                 "Stage GEN weights on the execution device before generation"
             )
         # Batched FlashInfer plans are mutable; preserve the existing eager path.
-        use_graph = self.use_cuda_graph and latent.is_cuda and latent.shape[0] == 1
+        use_graph = (
+            self.use_cuda_graph
+            and supports_graph(latent.device)
+            and latent.shape[0] == 1
+        )
         preparation = self._fusion.prepare(
             device=latent.device, use_cuda_graph=use_graph
         )

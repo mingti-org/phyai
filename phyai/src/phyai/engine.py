@@ -11,7 +11,7 @@ from concurrent.futures import Future
 from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar, Generator
 from datetime import timedelta
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace, dataclass
 from enum import Enum
 
@@ -20,8 +20,14 @@ import torch.distributed as dist
 from torch import nn
 
 import phyai.parallel as P
+from phyai.device import (
+    available_memory_bytes,
+    bind_device,
+    resolve_device,
+    supports_graph,
+)
 from phyai.utils import get_logger
-from phyai.utils.cuda import init_cuda, format_gib, init_cublas, available_memory_bytes
+from phyai.utils.cuda import format_gib, init_cublas
 from phyai.kernel.call import freeze_kernel_choices
 from phyai.layers.attention.utils import release_global_fi_workspaces
 from phyai.layers.quant.active import get_active_plan, use_quant_plan
@@ -58,6 +64,7 @@ _BUILTIN_PLUGIN_MODULES: dict[str, str] = {
     "lingbot_v2": "phyai.models.lingbot_v2.main_lingbotv2",
     "dreamzero": "phyai.models.dreamzero.main_dreamzero",
     "vpp2": "phyai.models.vpp2.main_vpp2",
+    "xiaomi_u1": "phyai.models.xiaomi_u1.main_u1",
 }
 
 
@@ -80,35 +87,20 @@ def _runtime_replica_world_size(parallel: ParallelConfig) -> int:
     return world
 
 
-def _force_eager_for_dump(cfg: EngineConfig) -> EngineConfig:
-    """Disable CUDA graphs in ``cfg`` when tensor dumping is enabled."""
-    if not cfg.runtime.use_cuda_graph:
-        return cfg
-    return cfg.replace(runtime=replace(cfg.runtime, use_cuda_graph=False))
-
-
-def _force_eager_without_cuda(cfg: EngineConfig) -> EngineConfig:
-    """Disable CUDA graphs in ``cfg`` when the target is not CUDA."""
-    if not cfg.runtime.use_cuda_graph:
-        return cfg
-    if torch.device(cfg.device.target).type == "cuda":
-        return cfg
-    return cfg.replace(runtime=replace(cfg.runtime, use_cuda_graph=False))
-
-
 def _resolve_engine_config(args: "EngineArgs") -> EngineConfig:
-    """Resolve config without performing CUDA or distributed initialization."""
+    """Resolve graph policy before initializing the device or process group."""
     resolved = EngineConfig.from_env(base=args.config)
+    if not resolved.runtime.use_cuda_graph:
+        return resolved
     if resolved.runtime.debug_tensor_dump_dir is not None:
-        forced = _force_eager_for_dump(resolved)
-        if forced is not resolved:
-            logger.warning(
-                "Tensor dump enabled (debug_tensor_dump_dir=%s): forcing "
-                "use_cuda_graph=False.",
-                resolved.runtime.debug_tensor_dump_dir,
-            )
-        resolved = forced
-    return _force_eager_without_cuda(resolved)
+        logger.warning(
+            "Tensor dump enabled (debug_tensor_dump_dir=%s): forcing "
+            "use_cuda_graph=False.",
+            resolved.runtime.debug_tensor_dump_dir,
+        )
+    elif supports_graph(resolved.device.target):
+        return resolved
+    return resolved.replace(runtime=replace(resolved.runtime, use_cuda_graph=False))
 
 
 @dataclass
@@ -318,17 +310,8 @@ class EngineCore:
         world_size = _runtime_replica_world_size(resolved.parallel)
         entry_cls.validate_parallel(resolved.parallel, world_size)
         self._dump_enabled = resolved.runtime.debug_tensor_dump_dir is not None
-        if self._dump_enabled:
-            forced = _force_eager_for_dump(resolved)
-            if forced is not resolved:
-                logger.warning_rank0(
-                    "Forward hooks cannot fire during CUDA-graph replay; "
-                    "activation capture runs eager-only."
-                )
-            resolved = forced
-        resolved = _force_eager_without_cuda(resolved)
-
-        device_type = torch.device(resolved.device.target).type
+        self.device = resolve_device(resolved.device.target)
+        device_type = self.device.type
 
         # 2. Initialize logging and the process environment.
         configure_logging()
@@ -349,12 +332,16 @@ class EngineCore:
             init_seed(self.config.runtime.seed)
             disable_grad()
 
-        # 4. Initialize CUDA and cuBLAS.
-        with self._stage("cuda"):
-            init_cuda(self.config.device.target, self.config.device.params_dtype)
-            init_cublas(allow_tf32=self.config.runtime.allow_tf32)
-            if self.config.runtime.allow_cudnn_tf32 is not None:
-                torch.backends.cudnn.allow_tf32 = self.config.runtime.allow_cudnn_tf32
+        # 4. Bind the worker before initializing libraries on the selected device.
+        with self._stage("device"):
+            bind_device(self.device)
+            torch.set_default_dtype(self.config.device.params_dtype)
+            if device_type == "cuda":
+                init_cublas(allow_tf32=self.config.runtime.allow_tf32)
+                if self.config.runtime.allow_cudnn_tf32 is not None:
+                    torch.backends.cudnn.allow_tf32 = (
+                        self.config.runtime.allow_cudnn_tf32
+                    )
 
         # 5. Initialize the distributed process group.
         with self._stage("dist"):
@@ -363,34 +350,39 @@ class EngineCore:
                 device_type=device_type,
                 timeout=timedelta(seconds=self.config.runtime.dist_timeout_s),
                 require_launcher=world_size > 1,
-                device=self.config.device.target,
+                device=self.device,
             )
 
-        # 6. Initialize the parallel groups and warm their communicators.
-        with self._stage("mesh"):
-            mesh = P.init(
-                self.config.parallel,
-                replica_world_size=world_size,
-                device=device_type,
-            )
+        # 6. Release owned groups if a collective backend fails to start.
+        with ExitStack() as rollback:
+            if self._owns_pg:
+                rollback.callback(dist.destroy_process_group)
+            with self._stage("mesh"):
+                mesh = P.init(
+                    self.config.parallel,
+                    replica_world_size=world_size,
+                    device=self.device,
+                )
+            if world_size > 1:
+                rollback.callback(P.shutdown)
 
-        process_title = f"phyai::{args.plugin}"
-        for group in mesh.distinct_groups():
-            process_title += f"_{group.upper()}{mesh.group_rank(group)}"
-        init_process_debug(title=process_title)
+            process_title = f"phyai::{args.plugin}"
+            for group in mesh.distinct_groups():
+                process_title += f"_{group.upper()}{mesh.group_rank(group)}"
+            init_process_debug(title=process_title)
 
-        if world_size > 1:
-            # Create communicators before any graph capture.
-            with self._stage("collectives_warmup"):
-                warmed = P.warmup_collectives()
-            if warmed:
-                logger.info_rank0("warmed collectives on groups %s", warmed)
+            if world_size > 1:
+                with self._stage("collectives_warmup"):
+                    warmed = P.warmup_collectives()
+                if warmed:
+                    logger.info_rank0("warmed collectives on groups %s", warmed)
+            rollback.pop_all()
 
         # 7. Initialize kernel selection.
         with self._stage("kernel"):
             self.kernel_selector = initialize_kernel_system(
                 self.config.kernel,
-                device=self.config.device.target,
+                device=self.device,
                 model=ModelContext(family=args.plugin),
             )
 
@@ -414,7 +406,7 @@ class EngineCore:
         if self._dump_enabled:
             self._dumper = self._build_dumper()
 
-        free_now = available_memory_bytes(self.config.device.target)
+        free_now = available_memory_bytes(self.device)
         logger.info_rank0(
             "Engine ready (plugin=%s). total=%.2fs free=%s GiB",
             args.plugin,
@@ -425,13 +417,13 @@ class EngineCore:
     @contextmanager
     def _stage(self, name: str) -> Generator[None]:
         """Time a bootstrap stage and log its device-memory change."""
-        free_before = available_memory_bytes(self.config.device.target)
+        free_before = available_memory_bytes(self.device)
         t0 = time.perf_counter()
         try:
             yield
         finally:
             elapsed = time.perf_counter() - t0
-            free_after = available_memory_bytes(self.config.device.target)
+            free_after = available_memory_bytes(self.device)
             logger.info_rank0(
                 "init stage=%s elapsed=%.2fs used=%s GiB free=%s GiB",
                 name,

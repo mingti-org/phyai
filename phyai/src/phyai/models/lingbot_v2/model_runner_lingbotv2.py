@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import torch
 
+from phyai.device import supports_graph
 from phyai.cache import KVCachePool, StaticCache
 from phyai.utils import get_logger
 from phyai.layers.attention import (
@@ -35,6 +36,7 @@ from phyai.models.lingbot_v2.modeling_lingbotv2 import (
 )
 
 from phyai.layers.attention.paged.backends.sdpa import SdpaPagedBackend, SdpaPagedPlan
+from phyai.models.lingbot_v2.action_attention import ActionSdpaBackend
 from phyai.models.lingbot_v2.state_kv import StateWorkspaceSdpaBackend
 from phyai.utils.cuda import sm_arch
 from phyai.models.lingbot_v2.vision import Qwen3VLVisionModel, VisionPositionInputs
@@ -459,6 +461,7 @@ class LingBotV2ExpertRunner(ModelRunner):
         device: torch.device | str,
         use_cuda_graph: bool = True,
         use_wavefront_pipeline: bool = False,
+        use_action_qkv_optimization: bool = False,
         use_state_kv_workspace: bool = False,
     ) -> None:
         """Select attention backends and check Wavefront execution requirements."""
@@ -475,7 +478,7 @@ class LingBotV2ExpertRunner(ModelRunner):
         self.params_dtype = params_dtype
         self.device = torch.device(device)
         self.attn_proto = _diffusion_attn_proto(expert_stack)
-        capture = bool(use_cuda_graph) and self.device.type == "cuda"
+        capture = bool(use_cuda_graph) and supports_graph(self.device)
         self.state_backend = select_paged_backend(
             "attention_paged",
             self.attn_proto,
@@ -497,6 +500,15 @@ class LingBotV2ExpertRunner(ModelRunner):
             runner_tag="lingbot_v2.action",
         )
         if (
+            use_action_qkv_optimization
+            and type(self.action_backend) is SdpaPagedBackend
+            and not self.action_backend.select_kernel
+            and self.device.type == "cuda"
+            and not torch.version.hip
+            and sm_arch(self.device) == 110
+        ):
+            self.action_backend = ActionSdpaBackend()
+        if (
             use_state_kv_workspace
             and use_wavefront_pipeline
             and type(self.state_backend) is SdpaPagedBackend
@@ -517,7 +529,9 @@ class LingBotV2ExpertRunner(ModelRunner):
             and self.action_backend.supports_capture()
         )
         self.use_wavefront_pipeline = bool(use_wavefront_pipeline)
-        if self.use_wavefront_pipeline and not self.use_cuda_graph:
+        if self.use_wavefront_pipeline and (
+            self.device.type != "cuda" or not self.use_cuda_graph
+        ):
             raise ValueError("LingBot wavefront pipeline requires Euler CUDA Graph.")
         if self.use_wavefront_pipeline and any(
             backend.name != "sdpa"
