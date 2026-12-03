@@ -35,6 +35,9 @@ from phyai.models.lingbot_v2.modeling_lingbotv2 import (
     build_lingbot_v2_mrope_position_ids,
 )
 
+from phyai.layers.attention.paged.backends.sdpa import SdpaPagedBackend
+from phyai.models.lingbot_v2.action_attention import ActionSdpaBackend
+from phyai.utils.cuda import sm_arch
 from phyai.models.lingbot_v2.vision import Qwen3VLVisionModel, VisionPositionInputs
 
 logger = get_logger(__name__)
@@ -457,6 +460,7 @@ class LingBotV2ExpertRunner(ModelRunner):
         device: torch.device | str,
         use_cuda_graph: bool = True,
         use_wavefront_pipeline: bool = False,
+        use_action_qkv_optimization: bool = False,
     ) -> None:
         """Select attention backends and check Wavefront execution requirements."""
         self.expert_stack = expert_stack
@@ -493,6 +497,15 @@ class LingBotV2ExpertRunner(ModelRunner):
             capture=capture,
             runner_tag="lingbot_v2.action",
         )
+        if (
+            use_action_qkv_optimization
+            and type(self.action_backend) is SdpaPagedBackend
+            and not self.action_backend.select_kernel
+            and self.device.type == "cuda"
+            and not torch.version.hip
+            and sm_arch(self.device) == 110
+        ):
+            self.action_backend = ActionSdpaBackend()
         self.use_cuda_graph = (
             capture
             and self.state_backend.supports_capture()
