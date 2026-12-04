@@ -1,0 +1,30 @@
+{
+  "purpose": "Code review draft, not a current-main runtime qualification",
+  "base_commit": "39ca3c7578f1eed774089d18b748a9ae64827eb9",
+  "native_operator_changes": "No arithmetic or kernel dispatch changes intended",
+  "historical_qualified_toolchain": {
+    "torch": "2.6",
+    "cuda": "12.6",
+    "triton": "3.0.0"
+  },
+  "current_main_declared_torch": "2.11",
+  "current_main_runtime_validation": "NOT_RUN",
+  "current_main_source_gate_expected": "REJECT",
+  "known_integration_gaps": [
+    "The qualified scheduler_ws1_pi05 module is absent on current main",
+    "Model and runner fingerprints differ",
+    "Legacy BackendConfig and force_linear_kernel arguments are absent on current main",
+    "Toolchain and RoPE/graph contracts require requalification"
+  ],
+  "default_policy_changed": false,
+  "accuracy_thresholds_changed": false,
+  "current_draft_cpu_checks": {
+    "focused_source_tests": 7,
+    "state": "PASS",
+    "python_files_parsed": 60,
+    "historical_source_gate": "ACCEPT",
+    "current_main_source_gate": "REJECT_BEFORE_MODEL_OR_BUILD",
+    "pre_commit_command": "bash scripts/run_pre_commit.sh",
+    "pre_commit_state": "PASS"
+  }
+}
