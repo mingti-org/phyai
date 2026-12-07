@@ -1,0 +1,116 @@
+---
+title: "海光 BW1000（实验性）"
+description: "在海光 BW1000 上安装 PhyAI，并验证 PI0.5 普通推理和图重放。"
+---
+
+本教程适用于 Linux x86-64、海光 BW1000（gfx936）和 DTK 26.04。
+使用海光版 PyTorch 时，PhyAI 仍通过 `cuda` 设备接口访问加速卡。
+PI0.5 使用 PhyAI 自带的 Triton AdaRMSNorm。安装海光 aiter 后，符合条件的 BF16
+分页 prefill 使用 Extend Attention。Extend Attention 不可用时，数学 SDPA 仍支持图重放。
+
+## 准备环境
+
+准备能够访问 BW1000 的 DTK 26.04 环境，并安装 Python 3.12、Git、CMake
+和支持 C++20 的编译器。DTK wheel 要求 glibc 2.28 或更新版本。
+
+```bash
+hy-smi
+python3.12 --version
+git clone --recurse-submodules https://github.com/mingti-org/phyai.git
+cd phyai
+python3.12 -m venv .venv-hygon
+source .venv-hygon/bin/activate
+```
+
+## 安装海光依赖和 PhyAI
+
+`requirements-hygon.txt` 指定 [海光 DAS 软件源](https://pypi.sourcefind.cn/)
+以及配套的 Torch 2.9、TorchVision 0.24 和 Triton 3.3。
+项目默认锁文件用于默认平台，请使用以下命令安装海光依赖和工作区。
+
+```bash
+python -m pip install -r requirements-hygon.txt
+cp phyai/pyproject_hygon.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_hygon.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_hygon.toml phyai-utils-tools/pyproject.toml
+python -m pip install -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
+  -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+离线节点可以使用预先准备的 wheel。在使用相同 DTK 和 Python 版本的 Linux x86-64 联网机器上，
+执行上述三个 `cp` 命令，再下载依赖并构建工作区的 wheel。
+
+```bash
+python -m pip download --dest wheelhouse -r requirements-hygon.txt
+python -m pip wheel --wheel-dir wheelhouse --find-links wheelhouse \
+  ./phyai ./phyai-kernel ./phyai-ext ./phyai-gateway \
+  ./phyai-utils-tools ./phyai-model-optimizer
+```
+
+将 `wheelhouse` 和对应版本的 PhyAI 源码复制到离线节点，激活虚拟环境后安装。
+
+```bash
+python -m pip install --no-index --find-links /path/to/wheelhouse phyai
+```
+
+## 检查安装并运行 PI0.5
+
+```bash
+python - <<'PY'
+import torch
+import triton
+import phyai
+import phyai_ext
+
+assert torch.cuda.is_available()
+print(torch.__version__, torch.version.hip, triton.__version__)
+print(torch.cuda.get_device_properties(0).gcnArchName)
+PY
+phyai-kernel show-env
+```
+
+使用本地 checkpoint 运行 PI0.5 示例。`--raw` 会构造合成输入，示例默认启用图重放。
+
+```bash
+python examples/pi05/run_pi05.py --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+## 安装 Flash Attention 和 aiter
+
+在 PhyAI 环境中安装与 Torch 版本配套的海光 Flash Attention wheel。
+PhyAI 会查找动态库，并优先在支持的非分页注意力输入上使用 Flash Attention。
+如果库装在 Python 环境以外，可以把 `FA_SO_PATH` 设为动态库的绝对路径。
+动态库不可用或输入不符合融合算子的要求时，PhyAI 会使用数学 SDPA。
+
+```bash
+python -m pip install \
+  --extra-index-url https://pypi.sourcefind.cn/das_release/dtk2604-rc1/+simple/ \
+  'flash-attn==2.6.1+das.opt1.dtk2604.torch290'
+```
+
+离线安装时，在联网机器上用同一索引、同一版本执行 `pip download`，再从 wheelhouse 安装。
+要使用 aiter 的分页 prefill、RoPE、RMSNorm、门控激活和 BF16 GEMM，请在使用相同 Python 版本的
+DTK 26.04 机器上构建海光 aiter 0.1.9。
+使用 `PREBUILD_KERNELS=0` 时，算子在首次使用时编译。
+在 PhyAI 环境中安装 wheel 后，符合条件的算子调用会自动选择 aiter。
+在已验证的 80 CU BW1000 配置上，PhyAI 还会自动加载内置的 BF16 GEMM 调优表。
+其他形状使用 aiter 默认分派。
+
+```bash
+git clone https://github.com/HYGON-AI/aiter-das.git
+cd aiter-das
+git checkout 1de16f138218f3d4bfa8fc1d2a10c201078b7ed9
+git submodule update --init --recursive
+python -m pip install 'setuptools==79.0.1' 'setuptools_scm[toml]==10.2.1' \
+  'ninja==1.11.1' wheel packaging psutil 'pandas==2.1.4'
+GPU_ARCHS=gfx936 PREBUILD_KERNELS=0 \
+  python -m pip wheel --no-build-isolation --wheel-dir wheelhouse 'pandas==2.1.4' .
+python -m pip install --no-index --find-links wheelhouse 'aiter==0.1.9' 'pandas==2.1.4'
+```
+
+离线节点可以复制 aiter 的 wheelhouse，在节点上执行最后一条安装命令。
+安装后回到 PhyAI 仓库，执行上面的安装检查和 PI0.5 示例，验证已安装的后端。
+
+BW1000 图重放实测使用的是 Python 3.11 的 DTK 镜像和上述 Torch、Triton 版本。
+本教程的命令遵循仓库的 Python 3.12 安装要求。部署新环境前，请先执行安装检查和验证命令。

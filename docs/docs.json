@@ -125,7 +125,8 @@
             "pages": [
               "deployment/server-gateway",
               "deployment/parallel-serving",
-              "deployment/amd-rocm"
+              "deployment/amd-rocm",
+              "deployment/hygon-dcu"
             ]
           },
           {
@@ -255,7 +256,8 @@
             "pages": [
                 "zh/deployment/server-gateway",
                 "zh/deployment/parallel-serving",
-                "zh/deployment/amd-rocm"
+                "zh/deployment/amd-rocm",
+                "zh/deployment/hygon-dcu"
             ]
           },
           {

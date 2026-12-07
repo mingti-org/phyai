@@ -98,6 +98,7 @@ FLASHINFER_PAGED = all_of(
 # last-page lengths) as FlashInfer.
 AITER_PAGED = all_of(
     device.vendor == "amd",
+    device.arch != "gfx936",
     lib.has("phyai_kernel"),
     lib.has("aiter"),
     shape.head_dim.in_({64, 128, 256}),
@@ -106,6 +107,7 @@ AITER_PAGED = all_of(
 
 # SDPA supports padded layouts.
 SDPA_ATTENTION = attrs.layout == "padded"
+HYGON_BW1000 = (device.vendor == "amd") & (device.arch == "gfx936")
 
 # FlashInfer GDN supports the declared NVIDIA generations and dtype contract.
 # Activations are bf16-only: the fp16 decode kernel writes a wrong recurrent
@@ -155,6 +157,10 @@ ATTENTION_SDPA_CLS = (
     "phyai.layers.attention.nocache.backends.sdpa",
     "SdpaAttentionBackend",
 )
+ATTENTION_HYGON_CLS = (
+    "phyai.layers.attention.nocache.backends.hygon",
+    "HygonAttentionBackend",
+)
 ATTENTION_EAGER_CLS = (
     "phyai.layers.attention.nocache.backends.eager",
     "EagerAttentionBackend",
@@ -170,6 +176,10 @@ PAGED_AITER_CLS = (
 PAGED_SDPA_CLS = (
     "phyai.layers.attention.paged.backends.sdpa",
     "SdpaPagedBackend",
+)
+PAGED_HYGON_CLS = (
+    "phyai.layers.attention.paged.backends.hygon",
+    "HygonPagedBackend",
 )
 GDN_FLASHINFER_CLS = (
     "phyai.layers.attention.gdn.backends.flashinfer",
@@ -347,6 +357,14 @@ def register(catalog: Catalog) -> None:
                 prepare=_backend_prepare(ATTENTION_EAGER_CLS),
                 metadata={"package": "torch", "note": "debug reference"},
             ),
+            Impl(
+                kernel_id="hygon.attention",
+                op="attention",
+                priority=Priority.OPTIMIZED,
+                when=all_of(HYGON_BW1000, SDPA_ATTENTION),
+                prepare=_backend_prepare(ATTENTION_HYGON_CLS),
+                metadata={"package": "torch"},
+            ),
             # Paged-KV attention.
             Impl(
                 kernel_id="flashinfer.attention_paged",
@@ -363,6 +381,18 @@ def register(catalog: Catalog) -> None:
                 when=AITER_PAGED,
                 prepare=_backend_prepare(PAGED_AITER_CLS),
                 metadata={"package": "aiter"},
+            ),
+            Impl(
+                kernel_id="hygon.attention_paged",
+                op="attention_paged",
+                priority=Priority.OPTIMIZED,
+                when=all_of(
+                    HYGON_BW1000,
+                    attrs.layout == "paged",
+                    dtype.input == "bf16",
+                ),
+                prepare=_backend_prepare(PAGED_HYGON_CLS),
+                metadata={"package": "torch"},
             ),
             Impl(
                 kernel_id="sdpa.attention_paged",

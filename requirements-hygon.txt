@@ -1,0 +1,6 @@
+# Hygon DTK 26.04 accelerator wheels. Install before the workspace packages.
+--index-url https://pypi.org/simple
+--extra-index-url https://pypi.sourcefind.cn/das_release/dtk2604-rc1/+simple/
+torch==2.9.0+das.opt1.dtk2604
+torchvision==0.24.0+das.opt1.dtk2604.torch290
+triton==3.3.0+das.opt1.dtk2604.torch290

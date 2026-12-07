@@ -125,6 +125,8 @@ uv pip install phyai phyai-ext \
 
 **AMD ROCm (experimental):** see the [AMD ROCm guide](https://phyai.mintlify.app/deployment/amd-rocm).
 
+**Hygon BW1000 (experimental):** see the [Hygon BW1000 installation guide](docs/deployment/hygon-dcu.mdx).
+
 ## Quantization
 
 PhyAI supports post-training quantization (PTQ) when loading an unquantized

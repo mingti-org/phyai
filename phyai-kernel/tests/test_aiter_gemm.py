@@ -63,6 +63,10 @@ def test_tuned_shapes_apply_after_aiter_config_was_read(fresh):
 
 
 def test_keeps_existing_config_and_runs_once(fresh, monkeypatch, tmp_path):
+    from aiter.jit import core
+
+    if not hasattr(core, "AITER_CONFIGS"):
+        pytest.skip("aiter does not expose the CSV configuration API")
     user = str(tmp_path / "user.csv")
     monkeypatch.setenv(ENV, user)
     counter = _CountingCacheClear(tuned_gemm.get_GEMM_A16W16_config)
@@ -75,6 +79,10 @@ def test_keeps_existing_config_and_runs_once(fresh, monkeypatch, tmp_path):
 
 
 def test_failed_initialization_restores_and_retries(fresh, monkeypatch):
+    from aiter.jit import core
+
+    if not hasattr(core, "AITER_CONFIGS"):
+        pytest.skip("aiter does not expose the CSV configuration API")
     counter = _CountingCacheClear(tuned_gemm.get_GEMM_A16W16_config, fail_first=True)
     monkeypatch.setattr(tuned_gemm, "get_GEMM_A16W16_config", counter)
     with pytest.raises(RuntimeError, match="injected"):
@@ -83,6 +91,54 @@ def test_failed_initialization_restores_and_retries(fresh, monkeypatch):
     fresh.ensure_tuned_config()
     assert len(_tuned_paths()) == 1
     assert counter.calls == 2
+
+
+def test_uses_library_defaults_without_csv_api(fresh, monkeypatch):
+    from aiter.jit import core
+
+    monkeypatch.delattr(core, "AITER_CONFIGS", raising=False)
+    monkeypatch.setattr(torch.version, "hip", "0")
+    fresh.ensure_tuned_config()
+    assert ENV not in os.environ
+
+
+def test_hygon_tuning_applies_after_cached_miss(fresh, monkeypatch):
+    from importlib.metadata import version
+
+    from aiter.jit import core
+
+    tgemm = tuned_gemm.tgemm
+    if (
+        hasattr(core, "AITER_CONFIGS")
+        or torch.version.hip != "6.3.26093"
+        or (getattr(tgemm, "arch", None), getattr(tgemm, "cu_count", None))
+        != ("gfx936", 80)
+        or version("aiter") != "0.1.9"
+    ):
+        pytest.skip("the shipped Hygon table targets BW1000 on DTK 26.04")
+
+    dtype = torch.bfloat16
+    x = torch.randn(50, 32, device="cuda", dtype=dtype)
+    weight = torch.randn(1024, 32, device="cuda", dtype=dtype) * 0.05
+    bias = torch.randn(1024, device="cuda", dtype=dtype)
+    tgemm.mm(x, weight, bias)
+
+    key = (50, 1024, 32, True, str(dtype), str(dtype), False)
+    existing_key = (50, 8192, 1024, False, str(dtype), str(dtype), False)
+    solutions = tgemm.solids | {existing_key: (0, 0)}
+    solutions.pop(key, None)
+    monkeypatch.setattr(tgemm, "solids", solutions)
+    tgemm.query_sol.cache_clear()
+    try:
+        assert tgemm.query_sol(50, 1024, 32, True, dtype, dtype) == (0, 0)
+        fresh.ensure_tuned_config()
+        assert tgemm.query_sol(50, 1024, 32, True, dtype, dtype) == (1, 4021)
+        assert tgemm.solids[existing_key] == (0, 0)
+        torch.testing.assert_close(
+            fresh.mm(x, weight, bias), F.linear(x, weight, bias), atol=2e-2, rtol=2e-2
+        )
+    finally:
+        tgemm.query_sol.cache_clear()
 
 
 @pytest.mark.parametrize(
