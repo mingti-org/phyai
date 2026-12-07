@@ -1,0 +1,8 @@
+planner:
+  vocabulary_append: |
+    Environment: Real xArm6 tabletop manipulator (`base` frame, gravity ON). Account for physical
+    depth camera minimum range and maintain conservative clearance margins.
+executor:
+  propose:
+    system_append: |
+      Environment: Real xArm6 tabletop robot (5 primitives only; stop_on_contact supported).

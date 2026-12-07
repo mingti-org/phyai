@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceMind · 任务回放</title>
+<style>
+:root{color-scheme:dark;--bg:#0c111b;--panel:#141c29;--line:#273346;--muted:#90a0b6;--text:#e7edf6;--accent:#80e2c4;--red:#ff9b9b;--blue:#95b8ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer;background:#1b2738;border:1px solid var(--line);border-radius:8px;padding:7px 12px}button:hover{border-color:var(--accent)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.35;cursor:default}a{color:var(--accent);text-decoration:none}header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:#101723}.brand{font-size:21px;font-weight:750;letter-spacing:-.5px}.brand b{color:var(--accent)}.brand small{font-size:12px;font-weight:500;letter-spacing:2px;margin-left:16px;color:var(--muted)}.local{font-size:12px;color:var(--accent)}.layout{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:calc(100vh - 72px)}aside{padding:25px 16px;border-right:1px solid var(--line);background:#101722}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;font-weight:700}.aside-title{display:flex;justify-content:space-between;align-items:center;margin:0 8px 20px}.aside-title h2{font-size:15px;margin:0}.run{display:block;width:100%;text-align:left;padding:14px;margin:10px 0;background:transparent;border-color:transparent}.run.active{border-color:#386c64;background:#192d30}.run strong{display:block;font-size:13px;line-height:1.6;margin:8px 0}.run small{color:var(--muted)}.badge{font-size:10px;text-transform:uppercase;padding:3px 7px;border-radius:5px;background:#2a3548;color:#c4d2e6;white-space:nowrap}.badge.bad{color:#ffb5a8;background:#4b2d2e}.badge.good{color:var(--accent);background:#233f38}main{padding:24px 28px 36px;min-width:0;max-width:1900px}.title-row{display:flex;gap:24px;justify-content:space-between;align-items:flex-start}h1{font-size:24px;line-height:1.4;letter-spacing:-.5px;margin:7px 0 8px;max-width:1000px}.meta{color:var(--muted);font-size:12px}.stats{display:flex;gap:28px;margin:23px 0}.stat strong{display:block;font-size:23px;font-weight:650;line-height:1.3}.stat span{font-size:11px;color:var(--muted)}.content{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(330px,1fr);gap:20px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}.panel-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;gap:12px}.panel-head h2{font-size:14px;margin:0}.video-box{background:#080d16;position:relative;min-height:200px}video{width:100%;max-height:510px;display:block;aspect-ratio:1.6;object-fit:contain}.notice{color:var(--muted);font-size:11px;padding:10px 18px;border-top:1px solid var(--line)}.video-tools{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;gap:10px;font-size:12px}.video-tools select{max-width:210px;font-size:12px}.cursor{font-family:ui-monospace,monospace;font-size:12px;color:var(--accent)}.step-head{display:flex;align-items:center;justify-content:space-between;margin:20px 0 10px}.step-head h2{font-size:14px;margin:0}.filters{display:flex;gap:7px;margin-bottom:10px}.filters input{width:100%;min-width:0;background:#131e2d;border:1px solid var(--line);border-radius:8px;padding:8px 12px}.filters select{font-size:12px}.timeline{max-height:470px;overflow:auto;scrollbar-color:#3b4a61 transparent}.call{display:grid;grid-template-columns:32px 1fr auto;align-items:start;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #233044;border-radius:0;background:transparent;padding:12px 14px}.call.selected{background:#203a3b;box-shadow:inset 3px 0 var(--accent)}.call:hover{background:#1d2c3c}.call .number{font-family:ui-monospace,monospace;color:var(--muted);font-size:11px;padding-top:3px}.call .sub{font-size:11px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}.call .preview{font-size:12px;color:#c6d0df;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.call .time{font-size:10px;color:var(--muted)}.role{font-size:10px;letter-spacing:.5px;text-transform:uppercase;font-weight:650}.role.planner{color:#b9a1fa}.role.executor{color:#80d5fa}.role.monitor{color:#edc781}.role.memory{color:#89d9b3}.group{padding:10px 14px 6px;color:#95a9c2;font-size:10px;letter-spacing:.5px;background:#101a28;overflow-wrap:anywhere}.detail{position:sticky;top:16px}.detail-title{font-size:18px;font-weight:650}.detail-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;padding:0 18px 13px}.tabs{display:flex;border-block:1px solid var(--line);padding:0 12px}.tabs button{border:0;background:none;border-radius:0;color:var(--muted);padding:12px 10px;font-size:12px}.tabs button.active{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}.tab-content{padding:16px 18px;max-height:790px;overflow:auto}.image-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 20px}.image-card{padding:0;background:#0c1420;overflow:hidden;border:1px solid var(--line);border-radius:8px;text-align:left}.image-card img{display:block;width:100%;aspect-ratio:1;object-fit:contain}.image-card span{display:block;font-size:10px;padding:6px 8px;color:var(--muted)}h3{font-size:12px;margin:16px 0 8px;font-weight:650}.summary-text{font-size:13px;color:#d0d9e7;overflow-wrap:anywhere;white-space:pre-wrap}.hint{font-size:11px;color:var(--muted)}pre{font:11px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#0e1724;padding:14px;border:1px solid #243249;border-radius:8px;color:#bbcee5;margin:10px 0}details{margin:12px 0}summary{cursor:pointer;font-size:12px;color:var(--muted)}.event{padding:10px 0;border-bottom:1px solid var(--line)}.empty{padding:45px 20px;text-align:center;color:var(--muted)}.error{padding:16px;border:1px solid #744343;background:#38242b;color:#ffc0b7;border-radius:10px;margin:14px 0}.foot{font-size:10px;color:#73849d;margin-top:20px;display:flex;justify-content:space-between}.loading{padding:80px 30px;color:var(--muted)}dialog{background:#111c2b;color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:94vw;max-height:94vh;padding:15px}dialog::backdrop{background:#000b}dialog img{display:block;max-width:85vw;max-height:76vh;margin:12px auto}.dialog-head{display:flex;justify-content:space-between;gap:25px;align-items:center}.hide{display:none!important}@media(min-width:1600px){.content{grid-template-columns:minmax(0,1.3fr) minmax(430px,1fr)}video{max-height:590px}}@media(max-width:1100px){.layout{grid-template-columns:190px minmax(0,1fr)}main{padding:20px}.content{grid-template-columns:1fr}.detail{position:static}.tab-content{max-height:none}}@media(max-width:650px){header{padding:0 16px}.brand small{display:none}.layout{display:block}aside{border-right:0;padding:12px}.aside-title{margin:0}.run{margin:5px 0;padding:8px}.run strong{display:none}main{padding:16px}.stats{gap:22px}.title-row{display:block}h1{font-size:20px}.foot{display:block}.video-tools{flex-wrap:wrap}}
+.execution{margin-top:16px}.execution-body{padding:16px 20px}.execution-body pre{max-height:240px;overflow:auto}.control-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0}.control-cell{background:#0c1421;border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center}.control-cell span{display:block;color:var(--muted);font-size:11px}.control-cell b{font:12px ui-monospace,monospace}.execution-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.execution-bar h3{margin:0}.execution-body .hint{margin:8px 0}.video-box video.combined{aspect-ratio:auto;max-height:420px;background:#050910}.sync-grid{display:grid;gap:8px;padding:10px;background:#080d16}.sync-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sync-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sync-tile{background:#0d1522;border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}.sync-tile video{width:100%;max-height:360px;aspect-ratio:1;object-fit:contain;background:#050910;display:block;cursor:pointer}.sync-cap{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:11px;color:#b8c8dc;border-bottom:1px solid #1d2a3d;background:#101926}.sync-cap small{color:var(--muted);font-size:10px}.sync-controls{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:#101826;flex-wrap:wrap}.sync-controls input[type=range]{flex:1;min-width:120px;accent-color:var(--accent);cursor:pointer}.sync-controls select{padding:4px 8px;font-size:12px}@media(max-width:900px){.sync-grid.cols-3{grid-template-columns:1fr}}@media(max-width:650px){.control-grid{grid-template-columns:repeat(4,1fr)}.sync-grid.cols-2{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="/catalog.css?v=20261128a">
+</head>
+<body>
+<header><div class="brand"><b>◈</b> SpaceMind <small>REPLAY STUDIO</small></div><div class="header-right"><button id="live-wall-btn" class="live-btn" title="查看所有正在运行的 UE Worker 实时画面与推理/执行状态"><span class="live-dot">●</span> 实时监控墙 <span id="live-count" class="live-count">0</span></button><div class="local">● 只读回放</div></div></header>
+<div class="layout"><aside><div class="aside-title"><h2>评测工作区</h2><button id="refresh" title="刷新记录">↻</button></div><label class="eyebrow" for="model-select">模型</label><select id="model-select" aria-label="选择模型"></select><div id="runs"></div><p class="hint" style="padding:12px 8px">原生实验记录直接读取。<br>浏览回放无需启动模型。</p></aside>
+<main><nav id="ep-nav" class="ep-nav hide" aria-label="Episode 快捷切换"><div class="ep-nav-top"><button id="back-overview">← 任务总览</button><button id="ep-prev" title="上一条 Episode (快捷键 [)">‹ 上一条</button><select id="ep-select" class="ep-nav-select" aria-label="快速切换 Episode"></select><button id="ep-next" title="下一条 Episode (快捷键 ])">下一条 ›</button><span id="ep-pos" class="ep-nav-pos"></span><button id="ep-strip-toggle" title="展开/收起编号快切条">编号条 ▾</button></div><div id="ep-strip" class="ep-strip"></div></nav><div class="main-scroll"><section id="live-wall" class="hide"></section><section id="overview" class="hide"></section><div id="loading" class="loading">正在读取任务记录…</div><div id="error" class="error hide" role="alert"></div><div id="workspace" class="hide">
+<div class="title-row"><div><div id="experiment" class="eyebrow"></div><h1 id="task"></h1><div id="meta" class="meta"></div></div><span id="result" class="badge"></span></div>
+<div class="stats"><div class="stat"><strong id="call-count"></strong><span>模型调用</span></div><div class="stat"><strong id="cycle-count"></strong><span>执行周期</span></div><div class="stat"><strong id="elapsed"></strong><span>任务耗时</span></div><div class="stat"><strong id="image-count"></strong><span>独立输入图像</span></div></div>
+<div class="content"><section><div class="panel"><div class="panel-head"><h2>视觉回放</h2><span id="video-label" class="badge">模型输入</span></div><div class="video-box"><video id="video" controls preload="metadata" playsinline></video><div id="sync-grid" class="sync-grid hide"></div><div id="sync-controls" class="sync-controls hide"><button id="sync-play" title="播放 / 暂停">▶ 播放</button><input id="sync-scrub" type="range" min="0" max="100" step="0.01" value="0" aria-label="同步进度条"><span id="sync-time" class="cursor">0.00 / 0.00s</span><select id="sync-rate" aria-label="倍速"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div><div id="no-video" class="empty hide">这条记录暂未生成视频，可在下方逐条查看输入图像。</div></div><div class="video-tools"><select id="video-select" aria-label="选择视频"></select><span><button id="frame-back" title="上一视频帧">‹ 帧</button> <button id="frame-forward" title="下一视频帧">帧 ›</button></span><span id="cursor" class="cursor"></span><a id="download" download>↓ 完整视频</a></div><div id="video-description" class="notice"></div><div id="frame-calls" class="notice"></div></div>
+<div class="panel execution"><div class="panel-head"><h2>当前画面的执行动作</h2><span id="execution-badge" class="badge">动作追踪</span></div><div id="execution" class="execution-body"></div></div>
+<div class="step-head"><h2>调用时间线 <span id="visible-count" class="hint"></span></h2><span class="hint">↑ ↓ 切换 · 点击画面放大</span></div><div class="filters"><input id="search" placeholder="搜索子目标、输入或输出…" aria-label="搜索调用"><select id="role" aria-label="筛选角色"><option value="">全部角色</option><option>planner</option><option>executor</option><option>monitor</option><option>memory</option></select><select id="errors" aria-label="筛选调用结果"><option value="">全部调用</option><option value="failed">请求失败</option></select></div><div id="timeline" class="panel timeline"></div></section>
+<section class="panel detail"><div class="panel-head"><div><span class="eyebrow">MODEL CALL</span><div id="detail-title" class="detail-title"></div></div><div><button id="previous" title="上一条调用">←</button> <button id="next" title="下一条调用">→</button></div></div><div id="detail-meta" class="detail-meta"></div><div class="tabs"><button data-tab="io" class="active">输入 / 输出</button><button data-tab="prompt">完整提示词</button><button data-tab="events">关联事件</button><button data-tab="result">任务结果</button></div><div id="detail" class="tab-content"></div></section></div>
+<div class="foot"><span id="source"></span><span>SpaceMind · 可追溯的视觉与推理记录</span></div></div></div></main></div>
+<dialog id="lightbox"><div class="dialog-head"><span id="image-title"></span><button id="close-image">关闭 ×</button></div><img id="large-image" alt="模型实际输入图像"><div id="image-description" class="hint"></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+let data=null,selected=null,activeTab='io',videoIndex=0,videoMode='0',syncPlayers=[],syncRaf=0,visible=[],loadVersion=0,pendingSeek=null,controlFrames=new Map(),executionKey='';
+const pretty=x=>JSON.stringify(x,null,2), seconds=x=>x!==null&&x!==undefined&&Number.isFinite(+x)?`${(+x).toFixed(1)} s`:'—';
+const media=path=>'/api/media?'+new URLSearchParams({run:data.id,path});
+const combinedUrl=(kind,dl=false)=>'/api/combined-video?'+new URLSearchParams({run:data.id,kind,...(dl?{download:'1'}:{})});
+const envVideos=()=>data?(data.videos||[]).filter(v=>v.kind==='environment'):[];
+const camVideos=()=>data?(data.videos||[]).filter(v=>v.kind==='camera'):[];
+const combinedSpec=()=>data?.combined||null;
+const isCombinedMode=()=>videoMode==='combined'&&!!combinedSpec();
+const isSyncMode=()=>videoMode==='sync'&&envVideos().length>=2;
+const isMultiViewMode=()=>isCombinedMode()||isSyncMode();
+const currentVideo=()=>{
+ if(isCombinedMode()){
+  const spec=combinedSpec();
+  const list=spec.kind==='environment'?envVideos():camVideos();
+  return list[0]||data?.videos[0];
+ }
+ return isSyncMode()?envVideos()[0]:data?.videos[videoIndex];
+};
+const camTitle=cam=>({scene:'scene · 全局视角',left_wrist:'left_wrist · 左腕视角',right_wrist:'right_wrist · 右腕视角',wrist:'wrist · 腕部视角',agentview:'agentview · 全局视角'}[cam]||cam);
+const preview=c=>{const r=c.reply_json||{};return c.error||r.assessment||r.rationale||r.because||r.summary||c.reply_text||'无文本输出'};
+const time=c=>Math.max(0,c.t-data.started).toFixed(1)+'s';
+function report(e){$('error').textContent='无法读取记录：'+e.message;$('error').classList.remove('hide');$('loading').classList.add('hide')}
+async function get(url){const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.json()}
+function renderRuns(){renderNavigation()}
+function stopSyncLoop(){if(syncRaf){cancelAnimationFrame(syncRaf);syncRaf=0}}
+function pausePlayers(){stopSyncLoop();$('video').pause();for(const p of syncPlayers)p.pause();$('sync-play').textContent='▶ 播放'}
+function activeTime(){return isSyncMode()?(syncPlayers[0]?.currentTime||0):($('video').currentTime||0)}
+function updateSyncHud(t,dur){const d=Number.isFinite(dur)&&dur>0?dur:(currentVideo()?.index?.at(-1)?.time||0);$('sync-scrub').max=Math.max(0.01,d);$('sync-scrub').value=Math.min(d,Math.max(0,t));$('sync-time').textContent=`${t.toFixed(2)} / ${d.toFixed(2)}s`}
+function syncTick(){
+ const master=syncPlayers[0];if(!master||master.paused||master.ended){stopSyncLoop();$('sync-play').textContent='▶ 播放';return}
+ const t=master.currentTime,rate=Number($('sync-rate').value)||1;
+ for(let i=1;i<syncPlayers.length;i++){const p=syncPlayers[i];if(p.playbackRate!==rate)p.playbackRate=rate;if(p.readyState>=1&&Math.abs(p.currentTime-t)>0.08)p.currentTime=t;if(p.paused&&!p.ended)p.play().catch(()=>{})}
+ updateSyncHud(t,master.duration);
+ const v=currentVideo();if(v?.index.length){let pt=v.index[0];for(const row of v.index){if(row.time>t)break;pt=row}cursor(pt)}
+ syncRaf=requestAnimationFrame(syncTick);
+}
+function toggleSyncPlay(){
+ if(!isSyncMode()||!syncPlayers.length)return;
+ const master=syncPlayers[0];
+ if(!master.paused&&!master.ended){pausePlayers();return}
+ const rate=Number($('sync-rate').value)||1;
+ const startAt=master.ended?0:master.currentTime;
+ for(const p of syncPlayers){p.playbackRate=rate;if(p.readyState>=1&&Math.abs(p.currentTime-startAt)>0.05)p.currentTime=startAt;p.play().catch(()=>{})}
+ $('sync-play').textContent='⏸ 暂停';stopSyncLoop();syncRaf=requestAnimationFrame(syncTick);
+}
+async function load(id,call){if(typeof closeLiveWall==='function')closeLiveWall();$('overview').classList.add('hide');$('ep-nav').classList.remove('hide');const version=++loadVersion;$('loading').classList.remove('hide');$('workspace').classList.add('hide');$('error').classList.add('hide');pausePlayers();if(typeof renderEpisodeNav==='function')renderEpisodeNav(id);try{const result=await get('/api/run?'+new URLSearchParams({run:id}));if(version!==loadVersion)return;data=result;controlFrames=new Map((data.controls||[]).filter(c=>c.frame!==null).map(c=>[c.frame,c]));executionKey='';selected=null;const envs=envVideos(),comb=combinedSpec();videoMode=comb?'combined':envs.length>=2?'sync':'0';videoIndex=0;$('search').value='';$('role').value='';$('errors').value='';renderRuns();if(typeof renderEpisodeNav==='function')renderEpisodeNav(data.id);$('experiment').textContent=data.experiment;$('task').textContent=data.task;const epLabel=data.source_episode_id?data.source_episode_id:`Task ${data.task_number??'—'} · Seed ${data.seed??'—'}`;$('meta').textContent=`${data.suite||'原生记录'} · ${epLabel} · ${data.name}`;const outcome=data.mission.mission||{};const passed=data.passed;const unverified=passed===null&&data.mission?.task_success?.available===false;$('result').textContent=passed===true?'环境判定 · 成功':passed===false?'环境判定 · 未成功':unverified?(data.status==='task_done'?'完成 · task_done':`未完成 · ${data.status}`):`任务状态 · ${stateNames[data.status]||data.status}`;$('result').className='badge '+(passed===true||(unverified&&data.status==='task_done')?'good':passed===false||(unverified&&data.status&&data.status!=='task_done')?'bad':'');$('call-count').textContent=data.calls.length;$('cycle-count').textContent=outcome.total_cycles??'—';$('elapsed').textContent=seconds(data.elapsed_s??outcome.elapsed_s??data.mission.elapsed_s);$('image-count').textContent=data.images;$('source').textContent=data.id;const opts=[];if(comb){const o=el('option','',`多视角拼接 (${comb.cameras.length} 视角 · ${comb.cameras.join(' / ')})`);o.value='combined';opts.push(o)}if(envs.length>=2){const o=el('option','',`多视角同步 (${envs.length} 视角 · ${envs.map(v=>v.camera).join(' / ')})`);o.value='sync';opts.push(o)}data.videos.forEach((v,i)=>{const o=el('option','',v.name);o.value=String(i);opts.push(o)});$('video-select').replaceChildren(...opts);$('video-select').value=videoMode;setVideo();renderTimeline();const chosen=data.calls.find(c=>c.n===call)||data.calls[0];if(chosen)select(chosen.n,true);else $('detail').textContent='暂无调用';$('loading').classList.add('hide');$('workspace').classList.remove('hide')}catch(e){if(version===loadVersion)report(e)}}
+function setVideo(){
+ const v=currentVideo(),player=$('video'),grid=$('sync-grid'),ctrl=$('sync-controls');
+ executionKey='';renderExecution(null);pausePlayers();pendingSeek=null;
+ syncPlayers=[];grid.replaceChildren();
+ player.classList.remove('combined');
+ $('no-video').classList.toggle('hide',!!v);$('video-select').disabled=!v;
+ if(!v){player.classList.add('hide');grid.classList.add('hide');ctrl.classList.add('hide');$('download').classList.add('hide');player.removeAttribute('src');player.load();$('video-description').textContent='原始调用、提示词和图像仍可查看。';$('cursor').textContent='';return}
+ if(isCombinedMode()){
+  const spec=combinedSpec();
+  grid.classList.add('hide');ctrl.classList.add('hide');player.classList.remove('hide');player.classList.add('combined');
+  $('download').classList.remove('hide');$('download').textContent='↓ 下载拼接视频';
+  $('download').href=combinedUrl(spec.kind,true);
+  player.src=combinedUrl(spec.kind,false);
+  $('video-label').textContent=`多视角拼接 · ${spec.cameras.length} 视角`;
+  $('video-description').textContent=`${spec.cameras.join(' | ')} 横向无标题拼接单视频${v.fps?` · ${v.fps} fps`:''}（后端按需生成并缓存）；点击“下载拼接视频”可直接保存完整拼接 MP4，也可通过下拉框切回任意单视角。`;
+  return;
+ }
+ if(isSyncMode()){
+  const envs=envVideos();
+  player.classList.add('hide');player.removeAttribute('src');player.load();
+  grid.className='sync-grid '+(envs.length>=3?'cols-3':'cols-2');
+  ctrl.classList.remove('hide');$('download').classList.remove('hide');
+  const spec=combinedSpec();
+  $('download').textContent=spec?'↓ 下载拼接视频':'↓ 完整视频';
+  $('download').href=spec?combinedUrl(spec.kind,true):media(envs[0].path);
+  $('video-label').textContent=`多视角同步 · ${envs.length} 视角`;
+  $('video-description').textContent=`${envs.map(x=>x.camera).join(' / ')} 帧级同步播放 · ${envs[0].fps} fps 仿真时间；点击任意画面可播放/暂停，切换调用或步进单帧时全部视角同步跳转。`;
+  envs.forEach((ev,idx)=>{
+   const tile=el('div','sync-tile');
+   const cap=el('div','sync-cap');
+   const solo=el('button','','单视角');solo.style.cssText='padding:2px 6px;font-size:10px;border-radius:5px';
+   solo.onclick=e=>{e.stopPropagation();const pos=activeTime();const targetIdx=data.videos.indexOf(ev);if(targetIdx>=0){videoMode=String(targetIdx);videoIndex=targetIdx;$('video-select').value=videoMode;setVideo();seekPoint(ev.index[Math.max(0,ev.index.findLastIndex(x=>x.time<=pos))])}};
+   cap.append(el('span','',camTitle(ev.camera)),solo);
+   const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.preload='auto';vid.src=media(ev.path);
+   vid.onclick=()=>toggleSyncPlay();
+   vid.addEventListener('loadedmetadata',()=>{if(pendingSeek!==null){vid.currentTime=pendingSeek;if(idx===0)updateSyncHud(pendingSeek,vid.duration)}else if(idx===0)updateSyncHud(0,vid.duration)});
+   if(idx===0){
+    vid.addEventListener('ended',()=>{pausePlayers();updateSyncHud(vid.duration||0,vid.duration||0)});
+    vid.addEventListener('timeupdate',()=>{if(pendingSeek!==null||vid.readyState<1)return;updateSyncHud(vid.currentTime,vid.duration);if(vid.paused){const t=vid.currentTime;let pt=ev.index[0];for(const row of ev.index){if(row.time>t)break;pt=row}cursor(pt)}});
+   }
+   tile.append(cap,vid);grid.append(tile);syncPlayers.push(vid);
+  });
+  updateSyncHud(0,envs[0].index?.at(-1)?.time||0);
+  return;
+ }
+ grid.classList.add('hide');ctrl.classList.add('hide');player.classList.remove('hide');$('download').classList.remove('hide');
+ $('download').textContent='↓ 完整视频';
+ player.src=media(v.path);$('download').href=media(v.path);$('video-label').textContent=v.kind==='inputs'?'输入图像重建':v.kind==='environment'?'连续环境录像':'采样观测';$('video-description').textContent=v.description;
+}
+function renderTimeline(){const query=$('search').value.toLowerCase(),role=$('role').value,errors=$('errors').value;visible=data.calls.filter(c=>(!role||c.role===role)&&(!errors||!c.ok)&&(!query||[c.subgoal,c.prompt,c.reply_text,c.error,pretty(c.reply_json)].join(' ').toLowerCase().includes(query)));$('visible-count').textContent=`${visible.length} / ${data.calls.length}`;const list=$('timeline');list.replaceChildren();let group=null;for(const c of visible){const sg=c.subgoal||'初始规划';if(group!==sg){list.append(el('div','group',sg));group=sg}const b=el('button','call'+(selected?.n===c.n?' selected':''));b.dataset.call=c.n;const middle=el('div');middle.append(el('span','role '+c.role,c.role+(c.ok?'':' · 请求失败')),el('div','sub',`Cycle ${c.cycle??'—'} · ${seconds(c.latency_s)} · ${c.images.length} 张输入`),el('div','preview',preview(c)));b.append(el('span','number',String(c.n).padStart(3,'0')),middle,el('span','time','+'+time(c)));b.onclick=()=>select(c.n,true);list.append(b)}if(!visible.length)list.append(el('div','empty','没有匹配的调用。'))}
+function seekPoint(point){
+ if(!point)return;
+ const target=point.time+0.001;
+ if(isSyncMode()){
+  pendingSeek=target;
+  let allReady=syncPlayers.length>0;
+  for(const p of syncPlayers){if(p.readyState>=1)p.currentTime=target;else allReady=false}
+  if(allReady)pendingSeek=null;
+  updateSyncHud(point.time,syncPlayers[0]?.duration);
+  cursor(point);
+  return;
+ }
+ pendingSeek=target;
+ if($('video').readyState>=1){$('video').currentTime=pendingSeek;pendingSeek=null}
+ cursor(point);
+}
+function seekCall(c){
+ const v=currentVideo();if(!v)return;
+ let point;
+ if(v.kind==='inputs')point=v.index.find(x=>x.call===c.n);
+ else if(v.kind==='environment'){
+  const source=isMultiViewMode()?(c.image_sources||[]).find(x=>x&&x.frame!==undefined):(c.image_sources||[]).find(x=>x?.camera===v.camera);
+  if(source)point=v.index.find(x=>x.frame===source.frame);
+ }
+ if(!point){const start=c.request_started??(c.t-(c.latency_s||0));point=v.index.reduce((best,x)=>!best||Math.abs(x.wall-start)<Math.abs(best.wall-start)?x:best,null)}
+ seekPoint(point);
+}
+function cursor(p){
+ renderExecution(p);
+ const v=currentVideo();
+ $('cursor').textContent=v?.kind==='inputs'?`调用 #${p.call} · ${p.time.toFixed(0)}s`:`帧 ${p.frame} · 视频 ${p.time.toFixed(2)}s`;
+ const related=$('frame-calls');related.replaceChildren();
+ if(v?.kind==='environment'){
+  const matches=data.calls.filter(c=>(c.image_sources||[]).some(x=>x&&x.frame===p.frame&&(isMultiViewMode()||x.camera===v.camera)));
+  related.append(el('span','hint',`采集时间 ${new Date(p.wall*1000).toLocaleTimeString()} · ${matches.length? '使用此帧的调用：':'此帧无模型调用，动作仍完整保留。'}`));
+  for(const c of matches){const b=el('button','',`#${c.n} ${c.role}`);b.style.margin='4px';b.onclick=()=>{select(c.n);pausePlayers()};related.append(b)}
+ }
+}
+function renderExecution(point){
+ const v=currentVideo(),box=$('execution');
+ const control=v?.kind==='environment'&&point?controlFrames.get(point.frame):null;
+ const segment=point&&v?.kind==='environment'?(data.executions||[]).find(s=>s.start<=point.wall&&(s.end===null||point.wall<=s.end)):null;
+ const execution=control?control.execution:segment;
+ const source=execution?.source_call;
+ const call=source?data.calls.find(c=>c.n===source):null;
+ const key=JSON.stringify([videoMode,v?.path,point?.frame,control?.n,segment?.start,source]);
+ if(key===executionKey)return;executionKey=key;box.replaceChildren();
+ if(!point||v?.kind!=='environment'){
+  $('execution-badge').textContent='选择连续录像';
+  box.append(el('p','hint','选择连续环境录像后，随视频帧显示当时的动作、执行器原始回复与控制输入。'));return;
+ }
+ $('execution-badge').textContent=control?'逐控制步实录':segment?'执行段记录':'环境状态';
+ box.append(el('div','eyebrow',`画面帧 ${point.frame} · ${point.time.toFixed(2)} s`));
+ const bar=el('div','execution-bar');bar.append(el('h3','',execution?.label||(control?'保持 / 程序控制':'当前帧没有执行段记录')));
+ if(call){const b=el('button','',`查看执行器 #${call.n} 输入 / 输出`);b.onclick=()=>{pausePlayers();select(call.n)};bar.append(b)}box.append(bar);
+ if(control){
+  box.append(el('p','hint',`控制步 #${control.n} · 此输入使环境从帧 ${control.from_frame??'—'} 变为当前帧 ${control.frame}。`));
+  const isAbs=control.action_space==='eef_pose_absolute';
+  const labels=Array.isArray(control.labels)&&control.labels.length===control.action.length?control.labels:isAbs?['x (m)','y (m)','z (m)','rx','ry','rz','gripper']:['dx','dy','dz','drx','dry','drz','gripper'];
+  const grid=el('div','control-grid');labels.forEach((label,i)=>{const cell=el('div','control-cell');cell.append(el('span','',label),el('b','',Number(control.action[i]).toFixed(5)));grid.append(cell)});box.append(grid);
+  box.append(el('p','hint',control.hint||(isAbs?'SpaceSim 50 Hz 末端绝对位姿控制输入：前 3 维位置 (m)，中 3 维旋转向量 (rad)，最后 1 维夹爪开度（0 闭合 / 1 张开）。':'env.step 实际收到的归一化控制输入：前 6 维为末端位姿增量，最后一维为夹爪（+1 闭合 / −1 张开 / 0 保持）；它不是关节角。')));
+  code(box,isAbs?'末端绝对位姿与完整控制记录':'物理增量与完整控制记录',control,true);
+ }else{
+  box.append(el('p','hint','此记录未保存该帧的 7 维输入，无法从视频或动作 JSON 精确还原。'));
+ }
+ if(segment?.association==='event_match'&&!control)box.append(el('p','hint','原始回复按执行段标签、完整回复和事件时间匹配；画面按墙钟时间关联。'));
+ if(execution?.delta)code(box,'程序转换后的动作',execution.delta,true);
+ if(call)code(box,'执行器完整原始回复',call.reply_text||'（未保存原始文本）');
+ else if(control)box.append(el('p','hint','此控制步没有直接关联的 VLM 动作提案，属于程序控制或保持动作。'));
+}
+function showImage(c,i,img){
+ const source=c.image_sources?.[i];
+ const environmentVideo=source?data.videos.findIndex(v=>v.kind==='environment'&&v.camera===source.camera):-1;
+ const inputVideo=data.videos.findIndex(v=>v.kind==='inputs');
+ if(environmentVideo>=0&&isMultiViewMode()){
+  pausePlayers();
+  seekPoint(currentVideo().index.find(x=>x.frame===source.frame));
+ }else{
+  const target=environmentVideo>=0?environmentVideo:inputVideo;
+  if(target>=0&&(isMultiViewMode()||videoIndex!==target)){videoMode=String(target);videoIndex=target;$('video-select').value=videoMode;setVideo()}
+  pausePlayers();
+  if(environmentVideo>=0)seekPoint(currentVideo().index.find(x=>x.frame===source.frame));else seekCall(c);
+ }
+ $('large-image').src=img.src;
+ $('image-title').textContent=`#${c.n} · 输入 ${i+1} · ${c.images[i]}`;
+ $('image-description').textContent=environmentVideo>=0?`${source.camera} · 帧 ${source.frame} · 视频 ${source.video_time.toFixed(2)}s · 采集 ${new Date(source.wall_s*1000).toLocaleString()}。来源状态精确对应；模型图像可能包含瞄准标记和缩放。`:inputVideo>=0?'视频已定位到同次调用的输入画面。':currentVideo()?'相机画面按时间邻近估计关联。':'此记录暂无视频。';
+ $('lightbox').showModal();
+}
+function select(n,seek=false){selected=data.calls.find(c=>c.n===n);if(!selected)return;for(const b of $('timeline').querySelectorAll('.call'))b.classList.toggle('selected',Number(b.dataset.call)===n);$('detail-title').textContent=`#${String(n).padStart(3,'0')} · ${selected.role}`;$('detail-meta').textContent=`回复 +${time(selected)} · 延迟 ${seconds(selected.latency_s)} · 输入 ${selected.prompt_tokens??'—'} / 输出 ${selected.completion_tokens??'—'} tokens`;$('previous').disabled=visible.findIndex(c=>c.n===n)<=0;$('next').disabled=visible.findIndex(c=>c.n===n)<0||visible.findIndex(c=>c.n===n)>=visible.length-1;renderDetail();history.replaceState(null,'','#'+new URLSearchParams({run:data.id,call:n}));if(seek){pausePlayers();seekCall(selected)}}
+function code(parent,title,value,fold=false){const pre=el('pre','',typeof value==='string'?value:pretty(value));if(fold){const d=el('details');d.append(el('summary','',title),pre);parent.append(d)}else{parent.append(el('h3','',title),pre)}}
+function renderDetail(){if(!selected)return;const box=$('detail');box.replaceChildren();const c=selected;if(activeTab==='io'){box.append(el('div','eyebrow',c.subgoal||'初始规划'));box.append(el('h3','',`实际输入图像 · ${c.images.length}`),el('div','hint',c.image_sources?.some(Boolean)?'点击图像：放大模型实际输入，并精确定位到来源相机的视频帧。':data.videos.some(v=>v.kind==='inputs')?'点击图像：放大原图，并定位到输入回放中的同一调用。':currentVideo()?'点击图像放大；相机视频按请求时间邻近定位，属于估计关联。':'点击图像查看保存的原图。此记录暂无视频。'));const grid=el('div','image-grid');c.images.forEach((name,i)=>{const b=el('button','image-card'),img=el('img');img.src=media('images/'+name);img.alt=`调用 ${c.n} 的输入 ${i+1}`;img.loading='lazy';const source=c.image_sources?.[i];b.append(img,el('span','',source?`${source.camera} · 帧 ${source.frame} ↗`:`输入 ${i+1} ↗`));b.onclick=()=>showImage(c,i,img);grid.append(b)});box.append(grid);if(!c.images.length)box.append(el('p','hint','这是纯文本调用，没有图像输入。'));if(c.error)box.append(el('div','error',c.error));box.append(el('h3','',c.role==='monitor'?'模型监控判断（不等同环境成功）':'模型输出摘要'),el('div','summary-text',preview(c)));code(box,'结构化输出',c.reply_json??{});code(box,'完整原始回复',c.reply_text||'',true)}else if(activeTab==='prompt'){box.append(el('p','hint','任务指令在页面顶部统一展示；以下保留本次请求的完整上下文。'));code(box,'用户提示词',c.prompt||'');code(box,'系统提示词',c.system||'（无）',true)}else if(activeTab==='events'){box.append(el('p','hint','按调用开始前 1 秒至回复后 1 秒的墙钟时间筛选；并发调用可能共享事件。'));const events=data.events.filter(e=>e.t>=c.t-c.latency_s-1&&e.t<=c.t+1);if(!events.length)box.append(el('p','hint','此时间窗口没有事件。'));events.forEach(e=>code(box,`${e.kind||e.type||e.event||'事件'} · +${(e.t-data.started).toFixed(1)}s`,e,true))}else{box.append(el('p','hint','任务结果来自原生评测文件。模型自述与仿真环境判定分别保存。'));const m=data.mission;code(box,'环境成功判定',m.task_success??'此记录没有环境判定');const {plans,subgoals,...outcome}=m.mission||{};code(box,'任务最终状态',outcome);code(box,'完整任务记录',m,true);code(box,'录制摘要',data.recording,true)}}
+function step(delta){const index=visible.findIndex(c=>c.n===selected?.n),c=visible[index+delta];if(c){select(c.n,true);$('timeline').querySelector(`[data-call="${c.n}"]`)?.scrollIntoView({block:'nearest'})}}
+$('video').addEventListener('loadedmetadata',()=>{if(pendingSeek!==null){$('video').currentTime=pendingSeek;pendingSeek=null}});
+$('video').addEventListener('timeupdate',()=>{if(pendingSeek!==null||$('video').readyState<1)return;const v=currentVideo();if(!v?.index.length)return;const t=$('video').currentTime;let p=v.index[0];for(const row of v.index){if(row.time>t)break;p=row}cursor(p);if(v.kind==='inputs'&&p.call!==selected?.n)select(p.call);});
+$('video').addEventListener('error',()=>{if(!isSyncMode()&&$('video').getAttribute('src')&&currentVideo())$('video-description').textContent='视频加载失败；可下载文件检查编码，或继续查看保存的输入图像。'});
+$('sync-play').onclick=()=>toggleSyncPlay();
+$('sync-rate').onchange=()=>{const rate=Number($('sync-rate').value)||1;for(const p of syncPlayers)p.playbackRate=rate};
+$('sync-scrub').addEventListener('input',()=>{
+ if(!isSyncMode())return;
+ pausePlayers();
+ const t=Number($('sync-scrub').value)||0,v=currentVideo();
+ if(v?.index.length){let pt=v.index[0];for(const row of v.index){if(row.time>t)break;pt=row}seekPoint(pt)}
+});
+$('video-select').onchange=()=>{
+ const previous=currentVideo(),position=activeTime();
+ videoMode=$('video-select').value;
+ if(videoMode!=='sync'&&videoMode!=='combined')videoIndex=Number(videoMode);
+ setVideo();
+ if(previous?.kind==='environment'&&currentVideo()?.kind==='environment'){
+  const v=currentVideo();seekPoint(v.index[Math.max(0,v.index.findLastIndex(x=>x.time<=position))]);
+ }else if(selected)seekCall(selected);
+};
+for(const id of ['search','role','errors'])$(id).addEventListener('input',()=>{if(data){renderTimeline();if(selected)select(selected.n)}});
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));renderDetail()};
+function frameStep(delta){const v=currentVideo();if(!v?.index.length)return;pausePlayers();const t=activeTime();const i=Math.max(0,v.index.findLastIndex(x=>x.time<=t));seekPoint(v.index[Math.max(0,Math.min(v.index.length-1,i+delta))])}
+$('frame-back').onclick=()=>frameStep(-1);$('frame-forward').onclick=()=>frameStep(1);
+$('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('refresh').onclick=()=>init();$('close-image').onclick=()=>$('lightbox').close();
+document.addEventListener('keydown',e=>{if(!data||['INPUT','SELECT','TEXTAREA','VIDEO'].includes(e.target.tagName)||$('lightbox').open)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();step(e.key==='ArrowDown'?1:-1)}else if(e.key===' '&&isSyncMode()){e.preventDefault();toggleSyncPlay()}});
+</script>
+<script src="/catalog.js?v=20261128a"></script>
+</body>
+</html>

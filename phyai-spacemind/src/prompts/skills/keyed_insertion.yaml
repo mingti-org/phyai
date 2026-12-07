@@ -1,0 +1,9 @@
+card: |
+  Use after visually positioning a held connector/peg directly above its mating socket.
+  Applies gentle spiral bore search (14 mm radius), stall-gated yaw keyway alignment, and compliant axial seating (keep defaults `max_force_n: 42.0, max_torque_nm: 6.0` unless tighter protection is needed).
+  If it stops with `bore_not_found_in_spiral`, the plug missed the bore entrance: lift slightly (`move up 25 mm`), visually re-check XY alignment over the socket opening, shift laterally, and retry cleanly.
+  Judge seating strictly from visual flange gap + `loaded_window_descent_mm` in the receipt.
+  Example:
+  ```json
+  {"actions": [{"type": "skill", "skill": "keyed_insertion", "params": {"direction": "down", "max_insertion_mm": 95, "axial_preload_n": 7.5}}]}
+  ```

@@ -1,0 +1,7 @@
+card: |
+  Use for threaded fasteners (`mode: "axial_rotate"`, pitch-adaptive with automatic zero-load ratcheting up to 2160 deg; default `direction` is `"up"` for `sense: "ccw"` unscrewing and `"down"` for `sense: "cw"` screwing; defaults `torque_limit_nm: 6.0, force_limit_n: 35.0`)
+  or hinged rods (`mode: "hinge_arc"`, radial-force compliant arc swing with endstop torque detection).
+  Example:
+  ```json
+  {"actions": [{"type": "skill", "skill": "fastener_actuation", "params": {"mode": "axial_rotate", "sense": "ccw", "angle_deg": 1440}}]}
+  ```

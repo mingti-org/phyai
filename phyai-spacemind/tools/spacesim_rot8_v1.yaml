@@ -1,0 +1,166 @@
+# SpaceMind Rotating Object Manipulation Benchmark v1 (8 single-object 5 deg/s tasks).
+# 4 diverse bright-colored spacecraft objects x 2 initial poses/rotation axes, bright sunlit orbit,
+# autonomous arm selection (no arm specified in instructions).
+#
+# Generate + verify on the SpaceSim host:
+#   python tools/spacesim_custom_suite.py \
+#     --suite tools/spacesim_rot8_v1.yaml \
+#     --out-manifest tmp/rot8-v1.tsv \
+#     --batch-id rot8-v1 \
+#     --overwrite
+
+defaults:
+  verify: scripted
+  max_attempts: 12
+  randomize_orbit_phase: false
+  reviewed_objects: false
+  drift_horizon_s: 15.0
+  max_steps: 4000
+  budget_s: 0
+
+episodes:
+  # R01: Aviation bolt (39.9x45.9x85.9 mm) - nut/end facing camera, axial spin (5 deg/s around Y), left-biased
+  - episode_id: episode-custom-rot8-01-bolt-axial
+    mode: rot8-bolt-axial
+    arm_sequence: [left]
+    left_task: floating_bolt_capture
+    left_spawn:
+      x_m: [0.18, 0.28]
+      y_m: [-0.36, -0.26]
+      z_m: [0.34, 0.44]
+    color_choices: [yellow, orange]
+    velocities:
+      left:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 5.0, 0.0]
+    seed: 201
+    instruction: "Catch the slowly rotating floating aviation bolt above the workbench, then bring it back above the workbench."
+
+  # R02: Aviation bolt (39.9x45.9x85.9 mm) - side-on shaft facing camera, Z-axis tumble (5 deg/s), right-biased
+  - episode_id: episode-custom-rot8-02-bolt-side
+    mode: rot8-bolt-side
+    arm_sequence: [right]
+    right_task: floating_bolt_capture
+    right_spawn:
+      x_m: [-0.28, -0.18]
+      y_m: [-0.36, -0.26]
+      z_m: [0.34, 0.44]
+    orientation_rpy_offset_deg:
+      right: [90.0, 0.0, 0.0]
+    color_choices: [purple, blue]
+    velocities:
+      right:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 5.0]
+    seed: 202
+    instruction: "Catch the slowly rotating floating aviation bolt above the workbench, then bring it back above the workbench."
+
+  # R03: Locking rod (35x35x142 mm) - horizontal in-plane propeller spin (5 deg/s around Y), left-biased
+  - episode_id: episode-custom-rot8-03-rod-propeller
+    mode: rot8-rod-propeller
+    arm_sequence: [left]
+    left_task: floating_locking_rod_capture
+    left_spawn:
+      x_m: [0.16, 0.26]
+      y_m: [-0.38, -0.28]
+      z_m: [0.35, 0.44]
+    orientation_rpy_offset_deg:
+      left: [0.0, 0.0, 90.0]
+    color_choices: [orange, yellow]
+    velocities:
+      left:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 5.0, 0.0]
+    seed: 203
+    instruction: "Catch the slowly rotating floating locking rod above the workbench, then bring it back above the workbench."
+
+  # R04: Locking rod (35x35x142 mm) - oblique tilted cone spin (5 deg/s around Z), near midline (autonomous arm test)
+  - episode_id: episode-custom-rot8-04-rod-oblique
+    mode: rot8-rod-oblique
+    arm_sequence: [left]
+    left_task: floating_locking_rod_capture
+    left_spawn:
+      x_m: [0.02, 0.12]
+      y_m: [-0.38, -0.28]
+      z_m: [0.35, 0.44]
+    orientation_rpy_offset_deg:
+      left: [10.0, 0.0, 45.0]
+    color_choices: [green, blue]
+    velocities:
+      left:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 5.0]
+    seed: 204
+    instruction: "Catch the slowly rotating floating locking rod above the workbench, then bring it back above the workbench."
+
+  # R05: Data transmission antenna thin plate (16.8x90x90 mm) - pitch tumble (5 deg/s around X), right-biased
+  - episode_id: episode-custom-rot8-05-plate-pitch
+    mode: rot8-plate-pitch
+    arm_sequence: [right]
+    right_task: floating_data_antenna_capture
+    right_spawn:
+      x_m: [-0.26, -0.16]
+      y_m: [-0.36, -0.26]
+      z_m: [0.35, 0.44]
+    color_choices: [blue, yellow]
+    velocities:
+      right:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [5.0, 0.0, 0.0]
+    seed: 205
+    instruction: "Catch the slowly rotating floating thin antenna plate above the workbench, then bring it back above the workbench."
+
+  # R06: Data transmission antenna thin plate (16.8x90x90 mm) - 45-deg rotated yaw spin (5 deg/s around Z), left-biased
+  - episode_id: episode-custom-rot8-06-plate-yaw
+    mode: rot8-plate-yaw
+    arm_sequence: [left]
+    left_task: floating_data_antenna_capture
+    left_spawn:
+      x_m: [0.16, 0.26]
+      y_m: [-0.36, -0.26]
+      z_m: [0.35, 0.44]
+    orientation_rpy_offset_deg:
+      left: [0.0, 0.0, 45.0]
+    color_choices: [yellow, green]
+    velocities:
+      left:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 5.0]
+    seed: 206
+    instruction: "Catch the slowly rotating floating thin antenna plate above the workbench, then bring it back above the workbench."
+
+  # R07: Hook (33x42.7x99.5 mm) - upright side-on yaw spin (5 deg/s around Z), right-biased
+  - episode_id: episode-custom-rot8-07-hook-yaw
+    mode: rot8-hook-yaw
+    arm_sequence: [right]
+    right_task: floating_hook_capture
+    right_spawn:
+      x_m: [-0.26, -0.16]
+      y_m: [-0.36, -0.26]
+      z_m: [0.35, 0.44]
+    orientation_rpy_offset_deg:
+      right: [0.0, 0.0, 15.0]
+    color_choices: [red, orange]
+    velocities:
+      right:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 5.0]
+    seed: 207
+    instruction: "Catch the slowly rotating floating hook above the workbench, then bring it back above the workbench."
+
+  # R08: Hook (33x42.7x99.5 mm) - in-plane roll spin (5 deg/s around Y), near midline (autonomous arm test)
+  - episode_id: episode-custom-rot8-08-hook-inplane
+    mode: rot8-hook-inplane
+    arm_sequence: [right]
+    right_task: floating_hook_capture
+    right_spawn:
+      x_m: [-0.12, -0.02]
+      y_m: [-0.36, -0.26]
+      z_m: [0.35, 0.44]
+    color_choices: [green, purple]
+    velocities:
+      right:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 5.0, 0.0]
+    seed: 208
+    instruction: "Catch the slowly rotating floating hook above the workbench, then bring it back above the workbench."

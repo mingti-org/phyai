@@ -1,0 +1,25 @@
+# Placeholder DAgger intervention policy for Phase 3 (27B student + Flash-Next teacher).
+mode: dagger_on_failure
+student:
+  model_id: Qwen3.8-27B
+  urls:
+    planner: http://127.0.0.1:18082/v1
+    executor: http://127.0.0.1:18082/v1
+    monitor: http://127.0.0.1:18082/v1
+    memory: http://127.0.0.1:18082/v1
+teacher:
+  model_id: Qwen3.8-Flash-Next-FP8
+  urls:
+    planner: http://127.0.0.1:18081/v1
+    executor: http://127.0.0.1:18081/v1
+    monitor: http://127.0.0.1:18081/v1
+    memory: http://127.0.0.1:18081/v1
+intervention:
+  roles:
+    - planner
+    - executor
+  on_invalid_json: true
+  on_gate_refusal_streak: 2
+  on_stall_cycles: 2
+  on_monitor_stop: true
+  probability: 0.0

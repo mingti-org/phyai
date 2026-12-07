@@ -1,0 +1,9 @@
+planner:
+  vocabulary_append: |
+    Environment: Zero-gravity dual-arm free-floating orbital servicing robot (`cubesat_bus` frame,
+    `arms: [left, right]`). Specify the active arm (`left` or `right`) on each subgoal and maintain
+    safe clearance around free-floating objects to avoid imparting unwanted drift velocity.
+executor:
+  propose:
+    system_append: |
+      Environment: Zero-gravity dual-arm free-floating robot (`cubesat_bus` frame, 5 primitives only).

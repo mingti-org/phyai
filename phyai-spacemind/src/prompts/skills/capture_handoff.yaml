@@ -1,0 +1,15 @@
+card: |
+  Use `capture_handoff` for dual-arm docking/capture AND cross-spacecraft worksurface transitions:
+  - During `active_arm == "capture"`, run strictly in sequence:
+    1. `align` (ALWAYS first when 0/4 jaws are in contact): visual-servo capture arm coaxially onto target docking interface via `capture_wrist` RGB-D.
+    2. `grasp` (only after `align` completes): close 4 capture jaws until clamped (and mechanically latched if equipped).
+    3. `pull` (only after `grasp` confirms clamp/latch): pull clamped target to working pose, park operating arm overhead, and calibrate `target_panel`.
+  - During `active_arm == "operating"` (when switching between calibrated worksurfaces in cross-spacecraft transfer):
+    4. `switch_worksurface` with `worksurface: "service_panel"` or `"target_panel"`: retract safely along current panel normal, smoothly transit the operating arm (preserving grip) to the destination worksurface's overhead ready pose, and switch the active coordinate frame (`frame_epoch` increments).
+  Examples:
+  ```json
+  {"actions": [{"type": "skill", "skill": "capture_handoff", "params": {"phase": "align"}}]}
+  ```
+  ```json
+  {"actions": [{"type": "skill", "skill": "capture_handoff", "params": {"phase": "switch_worksurface", "worksurface": "service_panel"}}]}
+  ```

@@ -1,0 +1,8 @@
+name: midlevel_ik
+action_schema: unified_v1
+control_backend: eef_pose_ik
+control_hz: 50
+max_chunk_steps: 15
+default_linear_speed_m_s: 0.10
+default_angular_speed_rad_s: 0.50
+description: Unified primitives + skills interpolated to 50 Hz IK/joint targets.

@@ -1,0 +1,10 @@
+card: |
+  Use after grasping a linear slide, drawer handle, or plug to pull or push compliantly along an axis.
+  Panel-normal frame convention (`target_panel`): `"up"` (+Z) pulls OUTWARD away from the panel surface (extracting plugs or pulling panel-mounted drawers out); `"down"` (-Z) pushes INWARD into the panel surface (closing drawers); `"forward"/"backward"/"left"/"right"` move PARALLEL to the panel face.
+  Lateral/moment compliance prevents binding; stops cleanly on target distance, workspace ceiling, force limit, stall, or jaw slip.
+  For friction-retained plugs use `axial_force_limit_n: 48.0` (up to `55.0` with `speed_mm_s: 12` if force-limited — retry straight along the pull axis, NEVER translate laterally or twist/yaw while seated); for drawers use `axial_force_limit_n: 40.0` and default `torque_limit_nm: 8.0`. For plugs, use `max_distance_mm: 150` (smoothly clamps at workspace ceiling ~165 mm without colliding with the spacecraft bus).
+  Once a plug pull shows >= 60 mm travel with `disengaged=True` and `end_force_n < 1.5` while `holding_inferred=true`, the part is free in space (do not stack another upward pull). When pushing a drawer closed (`direction: "down"`), a `hard_stop_stall` or `axial_force_limit` after >= 70 mm of downward travel with the drawer face visibly flush with the housing confirms full closure — set `done: true` and proceed to release & retract.
+  Example:
+  ```json
+  {"actions": [{"type": "skill", "skill": "linear_pull_push", "params": {"direction": "up", "max_distance_mm": 150, "axial_force_limit_n": 48.0}}]}
+  ```
