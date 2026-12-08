@@ -89,6 +89,10 @@ requires-dist = [
     "websockets>=11.0",
 ]
 
+# Keep Enactive's lockfile and environment local to this directory.
+[tool.uv.workspace]
+members = []
+
 [tool.uv.extra-build-dependencies]
 flash-attn = ["torch==2.8.0", "numpy", "ninja", "packaging"]
 

@@ -27,8 +27,6 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
   <img src="assets/phyai-demo.gif" alt="PhyAI and OpenPI deployment comparison" width="100%">
 </p>
 
-The [Enactive harness](phyai-enactive/README.md) includes the online policy server, clients, and simulator integrations.
-
 ## News
 
 - [2026/12] Day-0 support for Xiaomi Robotics U1 ScanAR. Generate robot camera views from a pose and scene description, or edit multiple views with one prompt. [Model card](https://phyai.mintlify.app/models/xiaomi-u1/inference) · [Examples and prompts](examples/xiaomi_u1/README.md)
