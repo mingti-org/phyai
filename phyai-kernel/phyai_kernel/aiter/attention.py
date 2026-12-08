@@ -43,4 +43,47 @@ def batch_prefill_paged(
     )
 
 
-__all__ = ["batch_prefill_paged"]
+def prepare_extend_paged():
+    """Prepare the Hygon Triton kernel with the validated gfx936 tile."""
+    from aiter.ops.triton.extend_attention import default_config, extend_attention_fwd
+
+    config = {**default_config, "BLOCK_M": 16, "BLOCK_N": 16, "num_stages": 1}
+
+    def extend(
+        q,
+        k,
+        v,
+        k_cache,
+        v_cache,
+        cu_q,
+        prefix_indptr,
+        prefix_indices,
+        mask,
+        mask_indptr,
+        max_seqlen_q,
+        scale,
+    ):
+        output = torch.empty_like(q, memory_format=torch.contiguous_format)
+        extend_attention_fwd(
+            q,
+            k,
+            v,
+            output,
+            k_cache.squeeze(1),
+            v_cache.squeeze(1),
+            cu_q,
+            prefix_indptr,
+            prefix_indices,
+            mask,
+            False,
+            mask_indptr,
+            max_seqlen_q,
+            sm_scale=scale,
+            config=config,
+        )
+        return output
+
+    return extend
+
+
+__all__ = ["batch_prefill_paged", "prepare_extend_paged"]

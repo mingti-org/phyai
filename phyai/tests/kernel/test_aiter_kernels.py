@@ -12,6 +12,13 @@ from phyai.kernel.selector import Selector
 from phyai.kernel.types import KernelQuery
 
 QUERIES = {
+    "aiter.gemm.bf16": KernelQuery.build(
+        "gemm",
+        dtype={"input": "bf16", "output": "bf16", "weight": "bf16"},
+        shape={"M": 50, "N": 4096, "K": 1024},
+        quant={"format": "bf16"},
+        attrs={"bias": False},
+    ),
     "aiter.attention_paged": KernelQuery.build(
         "attention_paged",
         role="prefix",
@@ -75,6 +82,22 @@ def test_amd_falls_back_without_aiter(kernel_id, monkeypatch):
     monkeypatch.setattr(selector_module, "library_facts", _libraries(aiter=False))
     amd = Selector(build_catalog(), device="amd:gfx942").explain(QUERIES[kernel_id])
     assert amd.selected and not amd.selected.startswith("aiter.")
+
+
+@pytest.mark.parametrize("available", [False, True])
+@pytest.mark.parametrize(
+    ("kernel", "reference"),
+    [
+        ("aiter.rope", "eager.rope"),
+        ("aiter.activation.gelu_and_mul", "torch.activation.gelu_and_mul"),
+        ("aiter.gemm.bf16", "torch.gemm.bf16"),
+        ("aiter.rmsnorm", "torch.rmsnorm"),
+    ],
+)
+def test_hygon_shares_aiter_registration(available, kernel, reference, monkeypatch):
+    monkeypatch.setattr(selector_module, "library_facts", _libraries(aiter=available))
+    trace = Selector(build_catalog(), device="amd:gfx936").explain(QUERIES[kernel])
+    assert trace.selected == (kernel if available else reference)
 
 
 def test_aiter_rmsnorm_rejects_fp32_weight(monkeypatch):
@@ -232,6 +255,44 @@ def test_aiter_rope_matches_eager(interleave):
         eager_row.execute(positions, q, k, cache),
     ):
         torch.testing.assert_close(actual, expected, atol=3e-2, rtol=2e-2)
+
+
+@rocm
+@pytest.mark.parametrize("head_dim", [64, 128, 256])
+@pytest.mark.parametrize("interleave", [False, True])
+def test_hygon_rope_matches_eager(head_dim, interleave):
+    from phyai.kernel.device import probe_device
+
+    if str(probe_device("cuda").arch) != "gfx936":
+        pytest.skip("Requires gfx936.")
+    pytest.importorskip("aiter")
+    selector = Selector(build_catalog(), device="amd:gfx936")
+    query = KernelQuery.build(
+        "rope",
+        dtype={"input": "bf16"},
+        shape={
+            "tokens": 11,
+            "head_dim": head_dim,
+            "rotary_dim": head_dim,
+            "heads_q": 6,
+            "heads_k": 2,
+        },
+        attrs={"rope_type": "default", "interleave": interleave},
+    )
+    tuned = selector.select(query)
+    eager = selector.select(query, prefer=["eager.rope"])
+    assert tuned.kernel_id == "aiter.rope"
+    q = torch.randn(11, 6, head_dim, device="cuda", dtype=torch.bfloat16)
+    k = torch.randn(11, 2, head_dim, device="cuda", dtype=torch.bfloat16)
+    angles = torch.randn(32, head_dim // 2, device="cuda")
+    cache = torch.cat([angles.cos(), angles.sin()], dim=-1)
+    positions = torch.arange(9, 20, device="cuda", dtype=torch.int32)
+    torch.testing.assert_close(
+        tuned.execute(positions, q, k, cache),
+        eager.execute(positions, q, k, cache),
+        atol=0.02,
+        rtol=0.02,
+    )
 
 
 @rocm

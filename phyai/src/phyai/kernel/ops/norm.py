@@ -17,7 +17,11 @@ from phyai.kernel.predicate import all_of, any_of, implies
 NVIDIA = device.vendor == "nvidia"
 NVIDIA_FLASHINFER = lib.has("flashinfer") & NVIDIA
 NVIDIA_TRITON = lib.has("phyai_kernel") & NVIDIA
-AMD_AITER = all_of(device.vendor == "amd", lib.has("phyai_kernel"), lib.has("aiter"))
+AMD_AITER = all_of(
+    device.vendor == "amd",
+    lib.has("phyai_kernel"),
+    lib.has("aiter"),
+)
 AMD_TRITON = lib.has("phyai_kernel") & (device.vendor == "amd")
 
 #: The dtypes the Triton norm entry points accept.

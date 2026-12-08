@@ -1,0 +1,7 @@
+M,N,K,bias,dtype,outdtype,scaleAB,libtype,solidx,soltimes,kernelName,arch
+50,8192,1024,False,torch.bfloat16,torch.bfloat16,False,rocblas,20982,19.5178,,gfx936
+624,2048,16384,False,torch.bfloat16,torch.bfloat16,False,rocblas,20887,305.2719,,gfx936
+50,1024,32,True,torch.bfloat16,torch.bfloat16,False,hipblaslt,4021,4.7585,Cijk_Alik_Bljk_BBS_BH_Bias_AS_SAV_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_DTL0_EPS1_GRVWA8_GRVWB8_GSU1_GSUAMB_IU1_K1_LRVW4_MIWT1_1_PGR1_PLR1_SIA1_SU0_SUS0_TLDS0_ULDSWM0_USFGRO0_USSB0_WSS0_WG16_4_1_WGM15,gfx936
+712,2048,2048,False,torch.bfloat16,torch.bfloat16,False,rocblas,20976,55.2259,,gfx936
+560,2048,16384,False,torch.bfloat16,torch.bfloat16,False,rocblas,20887,303.543,,gfx936
+528,2048,16384,False,torch.bfloat16,torch.bfloat16,False,rocblas,20887,302.6807,,gfx936

@@ -1,0 +1,127 @@
+---
+title: "Hygon BW1000 (experimental)"
+description: "Install PhyAI on Hygon BW1000 and validate PI0.5 eager and graph inference."
+---
+
+This guide targets Linux x86-64 on Hygon BW1000 (gfx936) with DTK 26.04.
+PhyAI uses the Hygon PyTorch build through its CUDA-compatible device API.
+The PI0.5 path uses PhyAI's Triton AdaRMSNorm. With Hygon aiter installed,
+supported BF16 token-paged prefill uses Extend Attention. The math SDPA
+path supports graph replay when Extend Attention is unavailable.
+
+## Prepare the environment
+
+Use a DTK 26.04 environment with access to a BW1000 device, Python 3.12,
+Git, CMake, and a C++20 compiler. The DTK wheels require glibc 2.28 or newer.
+
+```bash
+hy-smi
+python3.12 --version
+git clone --recurse-submodules https://github.com/mingti-org/phyai.git
+cd phyai
+python3.12 -m venv .venv-hygon
+source .venv-hygon/bin/activate
+```
+
+## Install the Hygon packages and PhyAI
+
+The [DAS package index](https://pypi.sourcefind.cn/) provides the DTK builds.
+The pinned versions in `requirements-hygon.txt` pair Hygon Torch 2.9 and
+TorchVision 0.24 with Triton 3.3. PhyAI's standard workspace lockfile resolves
+the default platform packages, so install the selected manifests with pip.
+
+```bash
+python -m pip install -r requirements-hygon.txt
+cp phyai/pyproject_hygon.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_hygon.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_hygon.toml phyai-utils-tools/pyproject.toml
+python -m pip install -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
+  -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+For an offline node, prepare wheels on an online Linux x86-64 machine with
+the same DTK and Python versions. Apply the three manifests there, then run the
+following commands from the checkout.
+
+```bash
+python -m pip download --dest wheelhouse -r requirements-hygon.txt
+python -m pip wheel --wheel-dir wheelhouse --find-links wheelhouse \
+  ./phyai ./phyai-kernel ./phyai-ext ./phyai-gateway \
+  ./phyai-utils-tools ./phyai-model-optimizer
+```
+
+Copy the wheelhouse and the matching PhyAI checkout to the node. Install the
+packages into the activated environment.
+
+```bash
+python -m pip install --no-index --find-links /path/to/wheelhouse phyai
+```
+
+## Check the installation and run PI0.5
+
+```bash
+python - <<'PY'
+import torch
+import triton
+import phyai
+import phyai_ext
+
+assert torch.cuda.is_available()
+print(torch.__version__, torch.version.hip, triton.__version__)
+print(torch.cuda.get_device_properties(0).gcnArchName)
+PY
+phyai-kernel show-env
+```
+
+Run the PI0.5 example with a local checkpoint. The `--raw` flag supplies
+synthetic inputs and the example uses graph replay by default.
+
+```bash
+python examples/pi05/run_pi05.py --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+## Install Flash Attention and aiter
+
+Install the matching Hygon Flash Attention wheel in the PhyAI environment.
+PhyAI finds its shared library and prefers Flash Attention for supported
+non-paged inputs. Set `FA_SO_PATH` to the absolute path of the shared
+library if it is installed outside the Python environment. PhyAI uses
+math SDPA when the library or a compatible fused kernel is unavailable.
+
+```bash
+python -m pip install \
+  --extra-index-url https://pypi.sourcefind.cn/das_release/dtk2604-rc1/+simple/ \
+  'flash-attn==2.6.1+das.opt1.dtk2604.torch290'
+```
+
+For offline installation, use the same index and version with `pip download`
+on the wheelhouse machine, then install from the wheelhouse on the node.
+For paged prefill, RoPE, RMSNorm, gated activations, and BF16 GEMM, build Hygon aiter 0.1.9
+on a DTK 26.04 machine with the same Python version. The first call to each
+module compiles its kernels when you build with `PREBUILD_KERNELS=0`.
+Install the wheel in the PhyAI environment so supported calls select it
+automatically. On the validated BW1000 configuration with 80 compute units,
+PhyAI also loads the bundled BF16 GEMM tuning table. Other shapes use
+aiter's default dispatch.
+
+```bash
+git clone https://github.com/HYGON-AI/aiter-das.git
+cd aiter-das
+git checkout 1de16f138218f3d4bfa8fc1d2a10c201078b7ed9
+git submodule update --init --recursive
+python -m pip install 'setuptools==79.0.1' 'setuptools_scm[toml]==10.2.1' \
+  'ninja==1.11.1' wheel packaging psutil 'pandas==2.1.4'
+GPU_ARCHS=gfx936 PREBUILD_KERNELS=0 \
+  python -m pip wheel --no-build-isolation --wheel-dir wheelhouse 'pandas==2.1.4' .
+python -m pip install --no-index --find-links wheelhouse 'aiter==0.1.9' 'pandas==2.1.4'
+```
+
+For an offline node, copy the aiter wheelhouse and run the last command
+there. Return to the PhyAI checkout and run the installation check and the
+PI0.5 example above to exercise the installed backends.
+
+The BW1000 graph validation was run in a Python 3.11 DTK image with Torch 2.9
+and Triton 3.3. The commands above follow the repository's Python 3.12
+package requirements. Check the installation and run the validation script
+before deploying a new environment.
