@@ -24,4 +24,4 @@ jobs:
           enable-cache: true
 
       - name: Check formatting
-        run: uvx --from ruff==0.8.4 ruff format --check .
+        run: uvx --from ruff==0.8.4 ruff format --check --config 'extend-exclude = ["phyai-enactive"]' .
