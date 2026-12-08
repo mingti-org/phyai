@@ -1,0 +1,6 @@
+debug: false
+distributed_type: MULTI_GPU
+num_machines: 1
+num_processes: 2
+rdzv_backend: static
+same_network: true

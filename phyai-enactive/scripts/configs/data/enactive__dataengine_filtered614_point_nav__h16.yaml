@@ -1,0 +1,77 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+# DataEngine filtered6.14 point-navigation data only, front RGB view.
+#
+# Source sizes are per-scene frame counts from meta/info.json:
+# - filtered6.14_fps10_480x640: 107,225 frames
+# - filtered6.14_fps30_480x640: 1,392,815 frames
+# - exhaustive epoch samples: sum of enabled source sizes
+#
+action_horizon: 16
+
+understander_image_resolution: 480
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+datasets:
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0001
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0002
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0003
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0016
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0017
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0018
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0020
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps10_480x640/scene_0023
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0001
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0002
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0003
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0005
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0006
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0016
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0017
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0018
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0019
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0020
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/filtered6.14_fps30_480x640/scene_0023
+  navigation_task: vln

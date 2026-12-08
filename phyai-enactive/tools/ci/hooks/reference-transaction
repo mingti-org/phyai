@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} != prepared ]]; then
+    exit 0
+fi
+while read -r old new ref; do
+    if [[ "$ref" != refs/heads/master || "$old" == "$new" ]]; then
+        continue
+    fi
+    if [[ "$new" =~ ^0+$ ]]; then
+        echo "The RLinf gate requires a candidate commit for master." >&2
+        exit 1
+    fi
+    base=$(git rev-parse --verify "$ref^{commit}")
+    if [[ "$base" == "$new" ]]; then
+        continue
+    fi
+    driver=$(git show "$base:phyai-enactive/tools/ci/run_rlinf_cpu_slurm.sh")
+    bash -c "$driver" run_rlinf_cpu_slurm.sh "$new" "$base" </dev/null
+done

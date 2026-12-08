@@ -1,0 +1,19 @@
+action_horizon: 16
+
+understander_image_resolution: 480
+
+vqa:
+  # JSON manifests under processed usually store relative image paths.
+  # Add the raw image roots that make those paths resolvable.
+  image_roots:
+  - ./datasets/VQA
+  index_cache_dir: ./output/cache/vqa_dataset
+  max_images: 10
+  allow_missing_images: false
+
+datasets:
+- adapter: vqa_jsonl
+  path: ./datasets/VQA/processed
+  include:
+  - "**/*.json"
+  - "**/*.jsonl"

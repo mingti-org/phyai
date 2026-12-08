@@ -1,0 +1,29 @@
+# Official ARX_X5 ROS2 joint_control_v1; dual X5 2025, 6 joints + gripper per arm.
+# Edit overlay path, camera topics and timing for this installation.
+# Joint angles AND gripper motor positions are raw radians, NOT gripper width in metres.
+# Topics match official double_arm.yaml; 2025 drivers require arm_end_type=2.
+# Drivers/cameras must be started separately; this backend does not auto-enable hardware.
+schema: enactive_arx_v1
+robot_model: x5_2025
+ros:
+  setup_script: /opt/ros/humble/setup.bash
+  overlay_setup_scripts: []  # Add the installed ARX workspace setup.bash for this robot.
+  worker_python: /usr/bin/python3
+  domain_id: 0
+  localhost_only: false
+  node_name: enactive_arx_x5_2025
+  image_topics:
+    base: /camera_f/color/image_raw
+    left_wrist: /camera_l/color/image_raw
+    right_wrist: /camera_r/color/image_raw
+  joint_state_topics:
+    left: /joint_information
+    right: /joint_information2
+  joint_command_topics:
+    left: /joint_control
+    right: /joint_control2
+  observation_timeout_s: 15.0
+control:
+  model_hz: 30.0
+  publish_hz: 200.0
+  enabled_arms: [left, right]

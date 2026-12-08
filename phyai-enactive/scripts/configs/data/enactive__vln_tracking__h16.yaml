@@ -1,0 +1,23 @@
+# H16 navigation with task-scoped normalization.
+# Statistics overrides: navigation_normalization.stats_paths.<task>.
+
+action_horizon: 16
+trajectory_representation: step_delta
+traj_align_length_m: 1.5
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+sampling:
+  mode: exhaustive
+
+# Exhaustive shares follow actual sample counts. Set sample_fraction in the
+# experiment Data YAML after confirming the intended ~1:1 training recipe.
+datasets:
+- adapter: habitat_discrete_pose
+  navigation_task: vln
+  path: "${ENACTIVE_VLN_RAW_PATH:-datasets/upload/60cm_15deg/VLN-CE-r2r}"
+  key_action_horizon: 8
+- adapter: continuous_pose
+  navigation_task: tracking
+  path: "${ENACTIVE_TRACKING_RAW_PATH:-datasets/tracking/raw}"

@@ -1,0 +1,18 @@
+BrainCo Revo2 kinematic transform notice
+
+The Revo2 left/right link transforms, five-finger topology, controlled joint
+order, and mimic multipliers used by kinematics.py were derived from the
+official BrainCoTech repositories at these revisions:
+
+revo2_description, revision 8ca54d21e6a299182586c54a42e05ed4520fc67f
+https://github.com/BrainCoTech/revo2_description
+
+brainco_hand_ros2, revision c0f0ed2db3c342a3463a61e9c8dffd4413488953
+https://github.com/BrainCoTech/brainco_hand_ros2
+
+The hardware motor order [Thumb, ThumbAux, Index, Middle, Ring, Pinky] was
+also verified against BrainCoTech's official brainco-hand-sdk examples.
+
+The source repositories are licensed under the Apache License 2.0. Enactive
+is distributed under the same license; see the repository-root LICENSE file
+and the wheel's license metadata for the complete terms.

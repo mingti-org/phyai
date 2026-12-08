@@ -1,0 +1,217 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NO_ALBUMENTATIONS_UPDATE: "1"
+
+jobs:
+  architecture-contracts:
+    name: Architecture ownership contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+      - name: Install architecture-test dependencies
+        run: |
+          uv venv --python 3.10
+          uv pip install "pytest>=8,<9" "pyyaml>=6.0" tomli
+      - name: Enforce ownership and dependency boundaries
+        run: >-
+          .venv/bin/python -m pytest -q
+          tools/ci/test_architecture_ownership_contract.py
+          tools/ci/test_dependency_boundaries.py
+
+  cpu-smoke:
+    name: CPU contracts (camera views, wheel and CLI)
+    runs-on: ubuntu-latest
+    # The full CPU contract suite includes wheel, checkpoint, and simulator
+    # subprocess checks; leave enough room for the final cleanup/reporting
+    # phase on a shared GitHub runner.
+    timeout-minutes: 35
+    env:
+      MASTER_ADDR: 127.0.0.1
+      MASTER_PORT: "29501"
+      # Keep CPU checkpoint/gradient contracts on one BLAS thread.  The
+      # contracts compare gradients bit-for-bit after save/load; a shared
+      # runner's parallel reductions can otherwise change the adarms path.
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      BLIS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      # All CPU distributed contracts use local Gloo ranks.  Pin the
+      # transport to loopback so hosted-runner hostname/interface discovery
+      # cannot leave one rank waiting for its peer.
+      GLOO_SOCKET_IFNAME: "lo"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Initialize public Habitat contract dependency
+        run: uv run --no-project --python 3.11 scripts/fetch_deps.py habitat
+      - name: Initialize private NavBench contract dependency when authorized
+        env:
+          NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com/mingti-org/NavBench.git.helper
+          GIT_CONFIG_VALUE_0: >-
+            !f() { test "$1" != get || printf '%s\n' username=x-access-token "password=$NAVBENCH_READ_TOKEN"; }; f
+        run: |
+          if [[ -z "$NAVBENCH_READ_TOKEN" ]]; then
+            echo "::notice::NAVBENCH_READ_TOKEN is not configured; private NavBench source contract tests will skip."
+            exit 0
+          fi
+          uv run --no-project --python 3.11 scripts/fetch_deps.py navbench
+      - name: Build wheel
+        run: uv build --wheel
+      - name: Install minimal CPU runtime and wheel
+        run: |
+          bash tools/ci/install_cpu_runtime.sh
+          uv pip install --no-deps dist/*.whl
+      - name: Verify packaged fixture
+        run: >-
+          .venv/bin/python -c "import glob, zipfile;
+          names=set(zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist());
+          required={'cli/main.py','cli/core/golden_path.py','enactive/runtime/client/dashboard_trajectory.js','enactive/core/common/config_loading.py','enactive/core/common/model_serialization.py','enactive/runtime/inference/common/openai_responses.py','enactive/data/adapters.py','enactive/data/vla.py','enactive/data/trajectory/builder.py','enactive/data/trajectory/map/builder.py','enactive/data/trajectory/sharded/builder.py','enactive/data/trajectory/libero.py','enactive/data/vqa.py','enactive/data/common/norm_stats.py','enactive/data/trajectory/map/dataset.py','enactive/data/trajectory/sharded/dataset.py','enactive/data/trajectory/sharded/factory.py','enactive/training/sft/objectives.py','enactive/evaluation/diagnostics/smoke.py','enactive/evaluation/online/birdview_snapshots.py','enactive/runtime/inference/server.py','enactive/runtime/inference/service.py','enactive/runtime/inference/common/checkpoint.py','enactive/runtime/inference/common/precision.py','enactive/runtime/inference/manipulation/handler.py','enactive/runtime/inference/manipulation/server_config.py','enactive/runtime/inference/manipulation/high_policy/__init__.py','enactive/runtime/inference/manipulation/high_policy/config.py','enactive/runtime/inference/manipulation/high_policy/contract.py','enactive/runtime/inference/manipulation/high_policy/registry.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/_constants.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/execution.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/memory.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/perception.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/policy.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/prompt.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/session.py','enactive/runtime/inference/manipulation/high_policy/codex_harness/tools.py','enactive/runtime/inference/navigation/handler.py','enactive/runtime/inference/navigation/checkpoint_runtime.py','enactive/runtime/inference/navigation/high_policy/contract.py','enactive/runtime/inference/navigation/high_policy/config.py','enactive/runtime/inference/navigation/high_policy/registry.py','enactive/runtime/inference/navigation/high_policy/schedule.py','enactive/runtime/inference/navigation/high_policy/mrr/policy.py','enactive/runtime/inference/navigation/high_policy/codex_agent/policy.py','enactive/runtime/simulator/agx_cobot/client.py','enactive/runtime/simulator/agx_cobot/worker.py','enactive/runtime/simulator/mujoco/libero_profile.py','enactive/runtime/simulator/mujoco/libero_worker.py','enactive/runtime/simulator/mujoco/client.py','enactive/modeling/models/common/action_encoding.py','enactive/modeling/models/common/attention.py','enactive/modeling/models/common/flow_matching_state.py','enactive/modeling/models/common/training_policy.py','enactive/modeling/models/layerwise/video_action_flow/init_export.py','enactive/modeling/models/layerwise/video_action_flow/video_generation.py','enactive/modeling/models/tiny/model.py','enactive/core/prompt/adapters.py','enactive/core/prompt/layout.py','enactive/evaluation/diagnostics/fixtures/smoke/episodes.jsonl','enactive/evaluation/diagnostics/fixtures/smoke/checkpoint/config.json','enactive/evaluation/diagnostics/fixtures/smoke/checkpoint/model.safetensors'};
+          required.update({'enactive/core/common/video_codec.py','enactive/data/common/understander_multiview.py','enactive/data/common/data_inspect.py','enactive/data/trajectory/map/video.py','enactive/data/trajectory/post_transform_stats.py','enactive/modeling/models/conditioned/q_former.py','enactive/modeling/models/common/operator_config.py','enactive/modeling/ops/config.py'});
+          required.update({'enactive/runtime/simulator/behavior/client.py','enactive/runtime/simulator/behavior/geometry.py','enactive/runtime/simulator/mujoco/robocasa_worker.py','enactive/runtime/simulator/agx_cobot/gateway.py'});
+          required.update({'enactive/core/checkpoint/policy_contract.py','enactive/core/checkpoint/policy_tokenizer.py'});
+          required.update({'enactive/runtime/simulator/arx.py','enactive/runtime/simulator/arx_worker.py','enactive/core/common/ros.py','enactive/core/common/framed_pickle.py'});
+          required.update({'enactive/runtime/simulator/arx_rlt.py','enactive/training/rl/backends/arx.py','enactive/training/rl/env_workers/arx.py','enactive/training/rl/common/rlt_arx_replay.py'});
+          required.update({'enactive/modeling/models/understander/__init__.py','enactive/modeling/models/understander/config.py','enactive/modeling/models/understander/model.py','enactive/modeling/models/understander/runtime.py','enactive/modeling/models/understander/init_export.py'});
+          required.update({'enactive/data/trajectory/studio/BRAINCO_KINEMATICS_NOTICE.txt','enactive/data/trajectory/studio/COBOT_MAGIC_KINEMATICS_NOTICE.txt','enactive/data/trajectory/studio/camera.py','enactive/data/trajectory/studio/contract.py','enactive/data/trajectory/studio/formatting.py','enactive/data/trajectory/studio/kinematics.py','enactive/data/common/lerobot_metadata.py','enactive/core/geometry/robot_description.py','enactive/data/trajectory/studio/semantics.py','enactive/data/trajectory/studio/UNITREE_KINEMATICS_LICENSE.txt','enactive/data/trajectory/studio/source.py','enactive/data/trajectory/studio/server.py','enactive/data/trajectory/studio/static/index.html','enactive/data/trajectory/studio/static/studio.css','enactive/data/trajectory/studio/static/studio.js','enactive/data/trajectory/studio/static/vendor/three.module.min.js','enactive/data/trajectory/studio/static/vendor/three.core.min.js','enactive/data/trajectory/studio/static/vendor/OrbitControls.js','enactive/data/trajectory/studio/static/vendor/THREE-LICENSE.txt'});
+          missing=required-names; assert not missing, f'missing wheel files: {sorted(missing)}';
+          packaged_tests=sorted(n for n in names if '/tests/' in n); assert not packaged_tests, f'tests leaked into wheel: {packaged_tests}'"
+      - name: Validate recorded OpenPI pi0.5 20-step goldens
+        run: .venv/bin/python -m tools.openpi.pi05_ci_golden check
+      - name: Run repository contract tests (including glx/gzq core)
+        run: >-
+          .venv/bin/python -m pytest -q tools/ci
+          --ignore=tools/ci/test_inductor_autotune_contract.py
+          --ignore=tools/ci/test_rlt_actor_weight_schedule.py
+          --ignore=tools/ci/test_matched_stage1_fsdp_contract.py
+          --ignore=tools/ci/test_matched_stage1_inactive_fsdp.py
+          --ignore=tools/ci/test_matched_stage1_view_setter.py
+      - name: Install optional Orbax checkpoint import SDK
+        run: uv pip install --group checkpoint-import
+      - name: Verify official FAST checkpoint import with the real SDK
+        env:
+          CUDA_VISIBLE_DEVICES: ""
+          JAX_PLATFORMS: cpu
+        run: |
+          .venv/bin/python -c "import jax, orbax.checkpoint; print('JAX', jax.__version__, 'Orbax', orbax.checkpoint.__version__)"
+          .venv/bin/python -m pytest -q tools/ci/test_openpi_fast_conversion.py
+      - name: Validate every data config
+        run: |
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+
+          from enactive.core.config.validation import validate_data_config
+          from enactive.core.config.yaml_io import read_yaml_mapping
+
+          root = Path.cwd()
+          configs = sorted(Path("scripts/configs/data").glob("*.yaml"))
+          assert configs, "No data configs found"
+          reports = {
+              str(path): validate_data_config(read_yaml_mapping(path), repo=root)
+              for path in configs
+          }
+          failures = {path: report.to_dict() for path, report in reports.items() if not report.ok}
+          assert not failures, failures
+          print(f"validated {len(reports)} data configs")
+          PY
+      - name: Check public Golden Path CLI without downloading weights
+        run: |
+          .venv/bin/enactive model golden-path list
+          .venv/bin/enactive model golden-path setup --workspace "${{ runner.temp }}/enactive-golden-plan" --dry-run
+          .venv/bin/enactive openpi parity --help
+      - name: Run setup command
+        run: .venv/bin/enactive doctor smoke setup --workspace "${{ runner.temp }}/enactive-smoke"
+      - name: Validate smoke presets
+        run: |
+          .venv/bin/enactive config validate \
+            --model smoke-tiny --data smoke-tiny --runtime smoke-tiny --strict-paths
+          .venv/bin/enactive data validate smoke-tiny --strict-paths
+      - name: Load checkpoint and call get_action from the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: '"$GITHUB_WORKSPACE/.venv/bin/enactive" --repo "$GITHUB_WORKSPACE" doctor smoke run --workspace "$RUNNER_TEMP/enactive-smoke"'
+
+  rlinf-cpu:
+    name: Pinned RLinf routing, PPO/GRPO and RLT contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Initialize the recorded RLinf revision
+        run: uv run --no-project --python 3.11 scripts/fetch_deps.py rlinf
+      - name: Set up the hosted runner repository environment
+        run: |
+          bash tools/ci/install_cpu_runtime.sh \
+              "ray[default]>=2.47.0" lz4 zstandard timm nvitop torchdata pybind11 ninja gymnasium \
+              icmplib sortedcontainers swanlab tensorboard "wandb<0.25.1"
+          uv pip install --no-deps -e third_party/RLinf
+      - name: Run the pinned RLinf CPU contracts
+        run: bash tools/ci/run_rlinf_cpu.sh
+
+  static:
+    name: Ruff, YAML, and docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Install static-check dependencies only
+        run: |
+          uv sync --only-group docs --no-install-project --frozen
+          uv pip install "ruff>=0.12" "pyyaml>=6.0"
+      - name: Ruff
+        run: uv run --no-sync ruff check enactive cli scripts tools
+      - name: Parse repository YAML
+        run: >-
+          uv run --no-sync python -c "from pathlib import Path; import yaml;
+          roots=[Path('scripts/configs'),Path('cli/presets'),Path('.github/workflows')];
+          files=sorted(p for root in roots for p in root.rglob('*') if p.suffix in {'.yaml','.yml'});
+          [yaml.safe_load(p.read_text(encoding='utf-8')) for p in files]; print(f'parsed {len(files)} YAML files')"
+      - name: Build docs strictly
+        run: >-
+          uv run --no-sync python docs/serve.py build --strict
+          --site-dir "${{ runner.temp }}/enactive-docs-site"

@@ -1,0 +1,23 @@
+provider: codex_harness
+
+codex_harness:
+  model: gpt-5.6-sol
+  reasoning_effort: xhigh
+  progress_timeout_s: 300
+  summary_stall_timeout_s: 120
+  response_retries: 2
+  response_retry_base_delay_s: 5
+  response_retry_max_delay_s: 30
+  max_output_tokens: 4096
+  max_stalled_tool_rounds: 3
+  max_images: 2
+  response_path: ""
+  task_memory_dir: outputs/eval/harness-vla/interactive-memory/tasks
+  global_memory_path: outputs/eval/harness-vla/interactive-memory/global.jsonl
+  reference_memory_dir: ""
+  artifact_dir: outputs/eval/harness-vla/agent-artifacts
+  sam3_checkpoint: checkpoints/sam3/sam3.pt
+  sam3_device: cuda
+  vla_pick_contract: grasp_only
+  learn_memory: false
+  strict: true

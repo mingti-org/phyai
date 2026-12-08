@@ -1,0 +1,381 @@
+{
+  "source": "/data/yrj/Enactive/outputs/training_analysis/pi05_manufacet_20261126/fixture/inputs.safetensors",
+  "source_sha256": "b707e83c6f76666dec41dfcb1e6053d28d8933da805242b46a507a4838b2d08a",
+  "steps": [
+    {
+      "step": 1,
+      "filename": "step-001.npz",
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "sha256": "ab17a8fe303c08ee45410040944197b8a9a53a151055bb92f375fcf20be4106d"
+    },
+    {
+      "step": 2,
+      "filename": "step-002.npz",
+      "rows": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "sha256": "07d1f09975f448977dd7bed53128dc678ca7d1f816ecec92b98c4f0248ced4eb"
+    },
+    {
+      "step": 3,
+      "filename": "step-003.npz",
+      "rows": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "sha256": "8ce2b3adcfbec2fe0469e7e01dd2d4480704faed25d66980420d305749f79613"
+    },
+    {
+      "step": 4,
+      "filename": "step-004.npz",
+      "rows": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "68ee9b34515833da631e11a3802f1cffc1c929d32de97dfb6be194ab6eb921f5"
+    },
+    {
+      "step": 5,
+      "filename": "step-005.npz",
+      "rows": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "sha256": "fa61b3462c2127dca8795e4f87dbf6f95e0bf568b1f14f3aa01adb6a5ff7fe7d"
+    },
+    {
+      "step": 6,
+      "filename": "step-006.npz",
+      "rows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "sha256": "9ed3072913f41381e206341f5fa92675e37369e32c3fc4265f50ff2a3cab0202"
+    },
+    {
+      "step": 7,
+      "filename": "step-007.npz",
+      "rows": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55
+      ],
+      "sha256": "1644b475198a66c30fc6a6c10147ae0c54cc11d3f907d311c4cff20142c7d3a1"
+    },
+    {
+      "step": 8,
+      "filename": "step-008.npz",
+      "rows": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63
+      ],
+      "sha256": "d07f472009fc09b49c3ceee813797f053d3adce1b92c13be43727c3e2114df6d"
+    },
+    {
+      "step": 9,
+      "filename": "step-009.npz",
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "sha256": "ab17a8fe303c08ee45410040944197b8a9a53a151055bb92f375fcf20be4106d"
+    },
+    {
+      "step": 10,
+      "filename": "step-010.npz",
+      "rows": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "sha256": "07d1f09975f448977dd7bed53128dc678ca7d1f816ecec92b98c4f0248ced4eb"
+    },
+    {
+      "step": 11,
+      "filename": "step-011.npz",
+      "rows": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "sha256": "8ce2b3adcfbec2fe0469e7e01dd2d4480704faed25d66980420d305749f79613"
+    },
+    {
+      "step": 12,
+      "filename": "step-012.npz",
+      "rows": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "68ee9b34515833da631e11a3802f1cffc1c929d32de97dfb6be194ab6eb921f5"
+    },
+    {
+      "step": 13,
+      "filename": "step-013.npz",
+      "rows": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "sha256": "fa61b3462c2127dca8795e4f87dbf6f95e0bf568b1f14f3aa01adb6a5ff7fe7d"
+    },
+    {
+      "step": 14,
+      "filename": "step-014.npz",
+      "rows": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "sha256": "9ed3072913f41381e206341f5fa92675e37369e32c3fc4265f50ff2a3cab0202"
+    },
+    {
+      "step": 15,
+      "filename": "step-015.npz",
+      "rows": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55
+      ],
+      "sha256": "1644b475198a66c30fc6a6c10147ae0c54cc11d3f907d311c4cff20142c7d3a1"
+    },
+    {
+      "step": 16,
+      "filename": "step-016.npz",
+      "rows": [
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63
+      ],
+      "sha256": "d07f472009fc09b49c3ceee813797f053d3adce1b92c13be43727c3e2114df6d"
+    },
+    {
+      "step": 17,
+      "filename": "step-017.npz",
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "sha256": "ab17a8fe303c08ee45410040944197b8a9a53a151055bb92f375fcf20be4106d"
+    },
+    {
+      "step": 18,
+      "filename": "step-018.npz",
+      "rows": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "sha256": "07d1f09975f448977dd7bed53128dc678ca7d1f816ecec92b98c4f0248ced4eb"
+    },
+    {
+      "step": 19,
+      "filename": "step-019.npz",
+      "rows": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "sha256": "8ce2b3adcfbec2fe0469e7e01dd2d4480704faed25d66980420d305749f79613"
+    },
+    {
+      "step": 20,
+      "filename": "step-020.npz",
+      "rows": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "68ee9b34515833da631e11a3802f1cffc1c929d32de97dfb6be194ab6eb921f5"
+    }
+  ],
+  "fields": {
+    "input_ids": {
+      "shape": [
+        8,
+        968
+      ],
+      "dtype": "int64"
+    },
+    "attention_mask": {
+      "shape": [
+        8,
+        968
+      ],
+      "dtype": "int64"
+    },
+    "position_ids": {
+      "shape": [
+        8,
+        968
+      ],
+      "dtype": "int64"
+    },
+    "pixel_values": {
+      "shape": [
+        8,
+        3,
+        3,
+        224,
+        224
+      ],
+      "dtype": "float32"
+    },
+    "state": {
+      "shape": [
+        8,
+        1,
+        32
+      ],
+      "dtype": "float32"
+    },
+    "actions": {
+      "shape": [
+        8,
+        50,
+        32
+      ],
+      "dtype": "float32"
+    },
+    "action_mask": {
+      "shape": [
+        8,
+        50,
+        32
+      ],
+      "dtype": "bool"
+    },
+    "noise": {
+      "shape": [
+        8,
+        50,
+        32
+      ],
+      "dtype": "float32"
+    },
+    "time": {
+      "shape": [
+        8
+      ],
+      "dtype": "float32"
+    }
+  },
+  "sampling": "Fixed preprocessed normalized current frames, no stochastic image augmentation. Explicit noise and time from fixture rows.",
+  "objective": "Native OpenPI: mean over all 32 velocity channels, then mean over global batch and horizon. action_mask is used only for the separate 7-channel diagnostic.",
+  "target": "noise - actions",
+  "optimizer": "AdamW 1e-5, betas=(0.9,0.95), eps=1e-8, wd=0, global norm clip=1"
+}

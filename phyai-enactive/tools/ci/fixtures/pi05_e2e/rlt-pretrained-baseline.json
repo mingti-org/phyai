@@ -1,0 +1,81 @@
+{
+  "measurements": {
+    "initializer_sha256": "afcd1a11807daba6d20bf9e033f3c6d2f08092fefe659e754b0abcd0cf3b5b64",
+    "seed": 20261020,
+    "environment": {
+      "torch": "2.8.0",
+      "transformers": "4.57.1",
+      "accelerate": "1.12.0",
+      "safetensors": "0.6.2",
+      "ray": "2.55.1"
+    },
+    "dataset_files": {
+      "meta/info.json": "77c0da93c67960bac803a8ea25dabf380d752c26c1d91c54151121dd10e7d82f",
+      "meta/stats.json": "1fe6c2d548a7998394488ae68bc2be46a51c8cd3798af6ab74fff79f8b20e293",
+      "meta/tasks.jsonl": "e72ef3cf7ca7a3abe70b3e142a0d1acf2719d2a3f27598869092cc4f1762bb99",
+      "meta/episodes.jsonl": "0479a2ced6117700e4638a1da54dccd9f60ae5f47485ea6d91390c869befcf08",
+      "meta/openpi_norm_stats.json": "b3a44bb2810436fb62917decaea58bd4d9110255df527dea21e8fd40c960bd84",
+      "paligemma_tokenizer.model": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+      "data/chunk-001/episode_001272.parquet": "ca13795f554eacaeea1e60e2407a4402bf37af937757781609ae1ec66d86354f",
+      "data/chunk-001/episode_001273.parquet": "2b94ec65e0780d34c91b86527736485373eed53315809a5f2a04942a04f9619f"
+    },
+    "gpu": "NVIDIA H800",
+    "loss": [
+      1.97034752368927,
+      1.9652719497680664,
+      1.9636940956115723,
+      1.9211946725845337,
+      0.022583050653338432,
+      1.2890055179595947,
+      0.5061668157577515,
+      0.09390920400619507,
+      0.013598649762570858,
+      0.08992834389209747,
+      1.2199046611785889,
+      0.08104178309440613,
+      0.03771538287401199,
+      0.008104627020657063
+    ],
+    "grad_norm": [
+      2.1463634967803955,
+      2.491379499435425,
+      2.1463634967803955,
+      2.491379499435425,
+      2.670696496963501,
+      4.695962905883789,
+      11.52060317993164,
+      4.891669750213623,
+      1.8180561065673828,
+      4.610808372497559,
+      4.047163963317871,
+      4.328075408935547,
+      2.9320504665374756,
+      1.3536547422409058
+    ],
+    "open_loop": {
+      "mae": 0.3785023788814821,
+      "rmse": 0.5628046712341745,
+      "normalized_mae": 0.48492644977776683,
+      "normalized_rmse": 0.6307655404253332
+    },
+    "closed_loop": {
+      "libero_spatial:task-00:trial-00": false,
+      "libero_spatial:task-00:trial-01": false
+    }
+  },
+  "source_sha256": "519cdeda9ce130212462b5de17da913a998781474f836f081fe9d7d5d28f6448",
+  "tolerances": {
+    "loss": {
+      "abs_tol": 1e-05,
+      "rel_tol": 0.0001
+    },
+    "grad_norm": {
+      "abs_tol": 1e-05,
+      "rel_tol": 0.0001
+    },
+    "open_loop": {
+      "abs_tol": 0.0001,
+      "rel_tol": 0.001
+    }
+  }
+}

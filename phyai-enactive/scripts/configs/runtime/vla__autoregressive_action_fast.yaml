@@ -1,0 +1,48 @@
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: fp32
+  optimizer_precision: fp32
+  expected_global_batch_size: 32
+  prompt_path: scripts/configs/prompts/openpi_pi05_state_instruction.py
+  enable_summary: false
+  context_mix:
+    none: 1.0
+  fast_tokenizer_type: pi_fast
+  fast_bpe_dir: enactive/modeling/components/fast_tokenizer/bpe_assets_pi_native
+  tune_vlm: true
+  tune_dit: false
+  tune_bridge: false
+  tune_understander_lora: false
+  freeze_vlm_visual_encoder: false
+  enable_knowledge_insulation: false
+  objectives:
+    action: 1.0
+    language:
+      weight: 0.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+
+artifact:
+  online_policy_contract: manipulation
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 5.0e-5
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  num_train_epochs: 1
+  warmup_steps: 100
+  max_grad_norm: 1.0
+  seed: 42
+  dataloader_num_workers: 4
+  dataloader_pin_memory: true
+  dataloader_persistent_workers: true
+  ddp_timeout: 7200
+  logging_steps: 10
+  eval_strategy: "no"
+  save_steps: 1000
+  report_to: none

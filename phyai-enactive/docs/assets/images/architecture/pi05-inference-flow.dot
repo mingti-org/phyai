@@ -1,0 +1,19 @@
+digraph Pi05Inference {
+  graph [bgcolor="white", fontname="Arial", rankdir=LR, nodesep=0.35, ranksep=0.45, pad=0.16, splines=polyline]
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, color="#CBD5E1", penwidth=1.2, margin="0.17,0.11"]
+  edge [color="#64748B", penwidth=1.35, arrowsize=0.7, fontname="Arial", fontsize=10]
+  label="ONLINE EXAMPLE  |  same checkpoint contract / causal temporal attention / synchronous action chunks"; labelloc=t; labeljust=l; fontname="Arial Bold"; fontsize=17; fontcolor="#0F172A";
+  obs [label=<<B>Observation at step k</B><BR/><FONT POINT-SIZE="10">base · left_wrist · right_wrist</FONT><BR/><FONT POINT-SIZE="10">proprio state + instruction</FONT>>, fillcolor="#F0FDF4"];
+  append [label=<<B>Stage current observation</B><BR/><FONT POINT-SIZE="10">committed episode history + current</FONT><BR/><FONT POINT-SIZE="10">timestamp · selected views</FONT>>, fillcolor="#DCFCE7"];
+  select [label=<<B>Sample aligned time slots</B><BR/><FONT POINT-SIZE="10">history.interval_seconds · last = current</FONT><BR/><FONT POINT-SIZE="10">same indices for selected camera views</FONT><BR/><FONT POINT-SIZE="10">early slots may repeat the first frame</FONT>>, fillcolor="#DCFCE7", color="#16A34A"];
+  inputs [label=<<B>Build physical inputs</B><BR/><FONT POINT-SIZE="10">same image/state preprocessing as training</FONT><BR/><FONT POINT-SIZE="10">current [Vc,C,H,W] (batch = 1)</FONT><BR/><FONT POINT-SIZE="10">memory [1,Vm,T,C,H,W]</FONT>>, fillcolor="#E0F2FE"];
+  vit [label=<<B>ViT visual memory</B><BR/><FONT POINT-SIZE="10">spatial + causal temporal attention</FONT><BR/><FONT POINT-SIZE="10">last-frame features → current image tokens</FONT>>, fillcolor="#FEF3C7", color="#F59E0B"];
+  context [label=<<B>PaliGemma context</B><BR/><FONT POINT-SIZE="10">visual + instruction + current-state text</FONT>>, fillcolor="#FEF3C7", color="#F59E0B"];
+  action [label=<<B>Action-flow stream</B><BR/><FONT POINT-SIZE="10">iterative denoising → action chunk</FONT><BR/><FONT POINT-SIZE="10">decode to physical actions</FONT>>, fillcolor="#FCE7F3", color="#DB2777"];
+  commit [label=<<B>Build successful response</B><BR/><FONT POINT-SIZE="10">commit pending observation history</FONT>>, fillcolor="#DCFCE7"];
+  execute [label=<<B>Client executes prefix</B><BR/><FONT POINT-SIZE="10">execute_horizon controls the length</FONT><BR/><FONT POINT-SIZE="10">next observation closes loop</FONT>>, fillcolor="#F0FDF4"];
+  obs -> append -> select -> inputs -> vit -> context -> action -> commit -> execute;
+  obs -> inputs [style=dashed, label="current state", color="#0284C7", fontcolor="#0284C7"];
+  inputs -> context [style=dashed, label="instruction + current-state text", color="#0284C7", fontcolor="#0284C7"];
+  execute -> obs [label=" next step", color="#16A34A", fontcolor="#16A34A"];
+}

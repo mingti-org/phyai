@@ -1,0 +1,22 @@
+digraph Pi05Training {
+  graph [bgcolor="white", fontname="Arial", rankdir=LR, nodesep=0.35, ranksep=0.45, pad=0.16, splines=polyline]
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, color="#CBD5E1", penwidth=1.2, margin="0.17,0.11"]
+  edge [color="#64748B", penwidth=1.35, arrowsize=0.7, fontname="Arial", fontsize=10]
+  label="TRAINING EXAMPLE  |  Pi0.5 initialization / layerwise action-flow / video_vit / current_only / state_input_mode=und"; labelloc=t; labeljust=l; fontname="Arial Bold"; fontsize=17; fontcolor="#0F172A";
+  data [label=<<B>LeRobot v3 episodes</B><BR/><FONT POINT-SIZE="10">images · state · action · language</FONT>>, fillcolor="#EFF6FF"];
+  sample [label=<<B>Sample construction</B><BR/><FONT POINT-SIZE="10">anchor t → one sample</FONT><BR/><FONT POINT-SIZE="10">timestamp-sampled history</FONT>>, fillcolor="#EFF6FF"];
+  subgraph cluster_collator {
+    label="Inside the shared collator"; fontsize=12; fontcolor="#475569"; color="#CBD5E1"; style=rounded;
+    adapter [label=<<B>Feature adaptation</B><BR/><FONT POINT-SIZE="10">image preprocessing</FONT><BR/><FONT POINT-SIZE="10">state/action normalization + masks</FONT>>, fillcolor="#DBEAFE"];
+    batch [label=<<B>Tokenization + batch assembly</B><BR/><FONT POINT-SIZE="10">current [B,Vc,C,H,W]</FONT><BR/><FONT POINT-SIZE="10">memory [B,Vm,T,C,H,W]</FONT><BR/><FONT POINT-SIZE="10">current-image placeholders</FONT>>, fillcolor="#E0F2FE"];
+    adapter -> batch;
+  }
+  vit [label=<<B>SigLIP visual memory</B><BR/><FONT POINT-SIZE="10">spatial + configured temporal attention</FONT><BR/><FONT POINT-SIZE="10">select last frame → project features</FONT>>, fillcolor="#FEF3C7", color="#F59E0B"];
+  context [label=<<B>PaliGemma context</B><BR/><FONT POINT-SIZE="10">replace selected current-image tokens</FONT><BR/><FONT POINT-SIZE="10">other views keep native features</FONT>>, fillcolor="#FEF3C7", color="#F59E0B"];
+  model [label=<<B>Layerwise action stream</B><BR/><FONT POINT-SIZE="10">context + noisy action + diffusion time</FONT><BR/><FONT POINT-SIZE="10">predict flow velocity</FONT>>, fillcolor="#FCE7F3", color="#DB2777"];
+  loss [label=<<B>Flow-matching loss</B><BR/><FONT POINT-SIZE="10">velocity target: noise − normalized action</FONT><BR/><FONT POINT-SIZE="10">action masks apply to supervision</FONT>>, fillcolor="#FDF2F8", color="#DB2777"];
+  data -> sample -> adapter;
+  batch -> vit -> context -> model -> loss;
+  batch -> context [style=dashed, label="instruction + current-state text", color="#0284C7", fontcolor="#0284C7"];
+  batch -> model [style=dashed, label="action target → noise/time sampling", color="#DB2777", fontcolor="#DB2777"];
+}

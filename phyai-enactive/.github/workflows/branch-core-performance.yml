@@ -1,0 +1,80 @@
+name: Branch core GPU performance
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      device:
+        description: CUDA device used for the fixed attention benchmark
+        required: true
+        default: cuda:0
+        type: string
+      iterations:
+        description: Timed iterations after warmup
+        required: true
+        default: "30"
+        type: string
+      max_regression:
+        description: Allowed median latency regression versus the runner baseline
+        required: true
+        default: "0.20"
+        type: string
+      baseline:
+        description: Optional runner-local JSON baseline; otherwise use the repository variable
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-core-performance
+  cancel-in-progress: false
+
+jobs:
+  attention:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENACTIVE_BRANCH_CORE_PERF_RUNNER == 'true' }}
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ inputs.device || 'cuda:0' }}
+      ITERATIONS: ${{ inputs.iterations || '30' }}
+      MAX_REGRESSION: ${{ inputs.max_regression || '0.20' }}
+      BASELINE: ${{ inputs.baseline || vars.ENACTIVE_BRANCH_CORE_PERF_BASELINE }}
+      OUTPUT: outputs/ci/branch-core-performance/${{ github.run_id }}/attention.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Sync GPU environment
+        run: uv sync --group train --frozen
+      - name: Verify fixed attention performance contract
+        shell: bash
+        run: |
+          args=(
+            uv run --no-sync python tools/ci/measure_branch_core_performance.py
+            --device "$DEVICE"
+            --iterations "$ITERATIONS"
+            --warmup 10
+            --output "$OUTPUT"
+            --require-flash-attention-2
+            --max-regression "$MAX_REGRESSION"
+          )
+          if [[ -n "$BASELINE" ]]; then
+            args+=(--baseline "$BASELINE")
+          else
+            echo "::notice::ENACTIVE_BRANCH_CORE_PERF_BASELINE is not configured; recording measurements only."
+          fi
+          "${args[@]}"
+      - name: Upload performance report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: branch-core-performance-${{ github.run_id }}
+          path: ${{ env.OUTPUT }}
+          if-no-files-found: warn
+          retention-days: 30

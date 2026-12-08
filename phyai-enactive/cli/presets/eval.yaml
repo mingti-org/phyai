@@ -1,0 +1,4 @@
+# 评测 preset 第一版只保留命名空间，后续可扩展为固定 checkpoint/prompt/context 组合。
+aliases: {}
+entries: {}
+

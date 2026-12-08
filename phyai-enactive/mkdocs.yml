@@ -1,0 +1,174 @@
+site_name: Enactive
+site_description: Enactive 具身智能训练、推理与评估文档
+docs_dir: docs
+site_dir: outputs/docs/site
+use_directory_urls: true
+
+nav:
+  - Enactive 文档: index.md
+  - 快速开始:
+      - 快速开始: quickstart.md
+      - 安装自检: model_composition.md
+      - 公开模型: golden_path.md
+  - 配置体系:
+      - 配置体系: configuration/index.md
+      - YAML 选用与组合: configuration/yaml-guide.md
+      - 模型 YAML 逐文件索引: configuration/yaml-models.md
+      - 数据 YAML 逐文件索引: configuration/yaml-data.md
+      - 训练 YAML 逐文件索引: configuration/yaml-training.md
+      - 部署、采集与项目工具 YAML 逐文件索引: configuration/yaml-deployment.md
+  - CLI 参考: cli.md
+  - 架构设计:
+      - 架构设计: architecture/index.md
+      - 模型架构:
+          - 模型架构: architecture/models/index.md
+          - Layerwise（逐层双流）:
+              - Layerwise · Action Flow: architecture/models/layerwise_action_flow.md
+              - Layerwise · Video Action Flow: architecture/models/layerwise_video_action_flow.md
+              - 表征 Token（Representation Tokens）: architecture/models/representation_tokens.md
+              - Layerwise · 生成器记忆: architecture/models/layerwise_generator_memory.md
+          - Conditioned: architecture/models/conditioned.md
+          - Generator: architecture/models/generator.md
+          - Understander: architecture/models/understander.md
+          - Enactive-Tiny: architecture/models/enactive_tiny.md
+      - 通用能力与组件:
+          - 通用能力与组件: architecture/components/index.md
+          - VLM 后端: architecture/components/vlm.md
+          - 视觉记忆: architecture/visual_memory.md
+          - 几何记忆: architecture/geometry_memory.md
+          - 认知地图: architecture/components/cognitive_map.md
+          - 状态输入: architecture/state_input.md
+          - 动作头: architecture/components/action_heads.md
+          - 动作分词器: architecture/components/action_tokenizer.md
+      - 模型输入、动作与上下文:
+          - 模型输入、动作与上下文: action_context/index.md
+          - Prompt 与上下文: action_context/prompt.md
+          - Summary 状态: action_context/summary.md
+      - Agent 与高层策略:
+          - Agent 与高层策略: architecture/high_policy/index.md
+          - 导航策略:
+              - 导航策略: architecture/high_policy/navigation/index.md
+              - MRR: architecture/high_policy/navigation_mrr.md
+              - Codex Agent: architecture/codex_agent_high_policy.md
+          - 操控策略:
+              - 操控策略: architecture/high_policy/manipulation/index.md
+              - Codex Harness: architecture/harness_vla.md
+  - 数据体系:
+      - 数据体系: data/index.md
+      - Data YAML 配置合同: data/configuration.md
+      - 轨迹数据工作台: data/studio.md
+      - SFT 跨数据源装载实测: experiments/sft-input-pipeline-2026-11-28.md
+  - 训练与评估:
+      - 训练与评估: training/index.md
+      - 通用训练主链:
+          - 训练运行时: training/runtime.md
+          - 损失与日志: training/losses.md
+          - 训练诊断: training/diagnostics.md
+          - 分布式训练: training/distributed.md
+      - Pi0.5 微调与基准:
+          - Pi0.5 微调: training/pi05_finetuning.md
+          - π₀.₅ 在 ManuFacet 上的训练速度与数值对齐: experiments/pi05-manufacet-2026-11-28/index.md
+          - ManuFacet π0.5 训练吞吐、显存与输入长度: experiments/pi05-manufacet-2026-11-28/throughput.md
+          - π₀.₅ 优化消融、并行策略与算子归因: experiments/pi05-manufacet-2026-11-28/optimization_ablations.md
+          - ManuFacet H50 上的 20 次 GPU 配对更新: experiments/pi05-manufacet-2026-11-28/alignment.md
+          - π₀.₅ 在 ManuFacet 固定窗口上的开环动作与五步训练稳定性: experiments/pi05-manufacet-2026-11-28/open_loop.md
+          - π₀.₅ 三视角 FSDP 断点续训对照: experiments/pi05-manufacet-2026-11-28/resume_parity.md
+      - 离线与闭环评估:
+          - 评估体系: training/evaluation.md
+          - Habitat 闭环评估: training/habitat_eval.md
+          - DROID 闭环仿真: training/droid_sim.md
+      - 在线强化学习:
+          - 在线强化学习: training/online_rl.md
+          - 表征学习与 Actor-Critic 训练: training/rlt.md
+          - Stage 2 在线 RL / RLT 耗时分解: experiments/stage2-rlt-speed-breakdown-2026-11-13/index.md
+  - 仿真与闭环数据:
+      - 仿真与闭环数据: closed_loop/index.md
+      - 部署与闭环采集:
+          - 在线部署: closed_loop/deployment.md
+          - DAgger 数据采集: closed_loop/dagger.md
+          - 人工接管与 Rollout 采集: closed_loop/human_intervention.md
+      - 仿真环境与后端:
+          - 仿真接入: closed_loop/simulator.md
+          - 安装 EVTBench 仿真环境: closed_loop/evtbench.md
+          - 原生操控环境: closed_loop/manipulation_environments.md
+          - HM3D ObjectNav v2：单环境与动态并行评测: closed_loop/hm3d.md
+      - 真机部署:
+          - ARX X5 与 AC One: closed_loop/arx.md
+  - 开发指南:
+      - 开发指南: development/index.md
+      - 规范与工程基线:
+          - 文档组织与视觉规范: development/documentation.md
+          - 目录规范: development/directory_layout.md
+          - CI 分层: development/ci.md
+          - 代码地图: development/code_map.md
+      - 扩展模块指南:
+          - 新增模型: development/add_model.md
+          - 新增通用组件: development/add_component.md
+          - 新增数据 Adapter: development/add_data.md
+          - 新增 Prompt: development/add_prompt.md
+          - 新增 High Policy: development/add_high_policy.md
+          - 新增仿真后端: development/add_simulator.md
+          - 新增 CLI 命令: development/add_cli.md
+
+theme:
+  name: material
+  language: zh
+  font: false
+  features:
+    - navigation.expand
+    - navigation.indexes
+    - navigation.path
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - search.suggest
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: 切换至深色模式
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: 切换至浅色模式
+
+extra_css:
+  - assets/stylesheets/fonts.css
+  - assets/stylesheets/mission-control.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search:
+      lang:
+        - en
+        - zh
+
+exclude_docs: |
+  serve.py

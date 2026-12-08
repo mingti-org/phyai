@@ -1,0 +1,10 @@
+action_horizon: 16
+
+# Visual history sampling belongs to Model visual_memory.history.
+datasets:
+- adapter: enactive_ce
+  path: ./datasets/InternData-N1/rotation_primitives_v1/VLN-CE-r2r
+  key_action_horizon: 8
+- adapter: enactive_ce
+  path: ./datasets/InternData-N1/rotation_primitives_v1/VLN-CE-rxr
+  key_action_horizon: 8

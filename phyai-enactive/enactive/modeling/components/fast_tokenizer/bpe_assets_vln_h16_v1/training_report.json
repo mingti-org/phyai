@@ -1,0 +1,66 @@
+{
+  "metadata": {
+    "source": "fast_ce_parquet",
+    "data_config": "scripts/configs/data/gr00t__seg_ce_r2r_rxr__h16.yaml",
+    "dataset_paths": [
+      "datasets/InternData-N1/seg-reannotated/r2r",
+      "datasets/InternData-N1/seg-reannotated/rxr"
+    ],
+    "trajectory_representation": "relative",
+    "action_horizon": 16,
+    "valid_action_dim": 4,
+    "action_dim": 4,
+    "normalization": "post_transform_action_stats action.delta_pose q01/q99 min/max across datasets",
+    "num_sequences": 50000,
+    "include_history": false,
+    "scale": 10.0,
+    "min_token": -354,
+    "vocab_size": 2048,
+    "min_frequency": 2,
+    "coeff_min_after_scale_round": -40.0,
+    "coeff_max_after_scale_round": 40.0,
+    "preclip_out_of_range_fraction": 0.0
+  },
+  "trained_tokenizer": {
+    "token_length": {
+      "mean": 16.50244140625,
+      "std": 6.769899335166331,
+      "min": 1.0,
+      "p50": 17.0,
+      "p90": 25.0,
+      "p95": 28.0,
+      "p99": 33.0,
+      "max": 39.0
+    },
+    "roundtrip_mae_norm": {
+      "mean": 0.013547786872436518,
+      "std": 0.0035628506091415105,
+      "min": 0.002475196961313486,
+      "p50": 0.012705444823950529,
+      "p90": 0.018518428318202496,
+      "p95": 0.020389464683830738,
+      "p99": 0.023106399923563007,
+      "max": 0.027921635657548904
+    },
+    "roundtrip_max_abs_norm": {
+      "mean": 0.06713222761072757,
+      "std": 0.014188678738970712,
+      "min": 0.009928787127137184,
+      "p50": 0.0663309097290039,
+      "p90": 0.08274293690919876,
+      "p95": 0.0895882099866867,
+      "p99": 0.10721943229436875,
+      "max": 0.1292506456375122
+    },
+    "roundtrip_yaw_mae_norm": {
+      "mean": 0.022258833989326376,
+      "std": 0.00495537804822486,
+      "min": 0.0,
+      "p50": 0.02295445278286934,
+      "p90": 0.0265487814322114,
+      "p95": 0.028549585957080126,
+      "p99": 0.02985381539911032,
+      "max": 0.03375004976987839
+    }
+  }
+}

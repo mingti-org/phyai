@@ -1,0 +1,23 @@
+model:
+  # Runtime identity: model_type=layerwise + generator_core=action_flow; Gemma3 is the understander backend.
+  # Import a composite OpenDM source with tools/opendm/ first when needed.
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: gemma3
+  # Default pair preserves backend-native activations; it does not override GELU.
+  # This backend does not support non-default GELU/GLU implementations.
+  action_dim: 32
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  state_input_mode: gen
+  visual_memory: {type: native}

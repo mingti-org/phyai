@@ -1,0 +1,73 @@
+name: Public Golden Path
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_dir:
+        description: Optional self-hosted runner path to the pinned Cosmos3-Nano HF snapshot
+        required: false
+        type: string
+      device:
+        description: PyTorch device for the 16B BF16 model
+        required: true
+        default: cuda:0
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golden-path-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cosmos3-nano-video:
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 240
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      SOURCE_DIR: ${{ inputs.source_dir }}
+      DEVICE: ${{ inputs.device }}
+      WORKSPACE: outputs/ci/golden-path/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Sync full GPU environment
+        run: uv sync --group train --frozen
+      - name: Setup pinned public checkpoint
+        shell: bash
+        run: |
+          source_args=()
+          if [[ -n "$SOURCE_DIR" ]]; then
+            source_args=(--source-dir "$SOURCE_DIR")
+          fi
+          uv run --no-sync enactive model golden-path setup \
+            --workspace "$WORKSPACE" \
+            "${source_args[@]}"
+      - name: Run public task
+        run: >-
+          uv run --no-sync enactive model golden-path run
+          --workspace "$WORKSPACE"
+          --device "$DEVICE"
+      - name: Verify artifacts independently
+        run: >-
+          uv run --no-sync enactive model golden-path verify
+          --workspace "$WORKSPACE"
+      - name: Upload task artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cosmos3-golden-path-${{ github.run_id }}
+          path: |
+            ${{ env.WORKSPACE }}/golden_path.json
+            ${{ env.WORKSPACE }}/results/run.json
+            ${{ env.WORKSPACE }}/results/enactive_demo.mp4
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Clean workflow-owned checkpoint and source
+        if: always()
+        run: rm -rf "$WORKSPACE"

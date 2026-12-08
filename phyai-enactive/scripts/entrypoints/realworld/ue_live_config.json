@@ -1,0 +1,22 @@
+{
+  "task_type": "goal-free-exploration",
+  "description": "Interactive UE live deployment without simulator ground truth.",
+  "embodiment": "go2",
+  "supported_embodiments": ["go2"],
+  "tasks": [
+    {
+      "task_id": "ue_live_interactive",
+      "interactive": true,
+      "instruction": "",
+      "scene_ref": "scenes/scene_0001",
+      "start": {
+        "x": 50.0,
+        "y": 0.0,
+        "z": 100.0,
+        "yaw_deg": -100.0
+      },
+      "model_max_chunks": 100000,
+      "inference_timeout_sec": 3600.0
+    }
+  ]
+}

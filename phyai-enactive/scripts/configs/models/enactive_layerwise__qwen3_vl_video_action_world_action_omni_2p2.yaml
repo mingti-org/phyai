@@ -1,0 +1,24 @@
+model:
+  # layerwise/video_action_flow keeps its component-owned MLP implementations.
+  # Layerwise video-action-flow world-action variant keeps the same Qwen3-VL understander +
+  # packed MoT backbone as enactive_layerwise__qwen3_vl_video_action_omni_2p2. Latent-action bridge and
+  # mobility/manipulation factorization are independent mechanisms.
+  model_type: layerwise
+  generator_core: video_action_flow
+  understander_backend: qwen3_vl
+  generator_attention_layout: full
+  understander_vit_enabled: true
+  generator_visibility_mode: world_action_cascade
+  generator_vision_frames_per_block: 1
+  action_dim: 48
+  compute_dtype: bfloat16
+  latent_action:
+    enabled: true
+    dim: 64
+    source: visual_transition
+    dream_forcing: true
+  action_factorization:
+    enabled: true
+    mobility_dim: 16
+    manipulation_dim: 32
+  visual_memory: {type: native}

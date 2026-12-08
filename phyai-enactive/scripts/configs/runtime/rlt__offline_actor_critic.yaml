@@ -1,0 +1,28 @@
+runtime:
+  recipe: offline_actor_critic
+  device: cuda
+  feature_compute_precision: bf16
+  feature_parameter_precision: bf16
+  chunk_size: 25
+  objectives:
+    behavior_cloning:
+      weight: 30.6
+      weight_schedule:
+        enable: true
+        update_unit: critic_updates
+        warmup_updates: 3000
+        ramp_updates: 8000
+        online_bc_weight: 12.25
+      reference_dropout_prob: 0.5
+    monte_carlo_return:
+      weight: 1.0
+      gamma: 0.99
+training:
+  max_steps: 20000
+  per_device_train_batch_size: 256
+  logging_steps: 100
+  learning_rate: 0.0001
+  max_grad_norm: 10.0
+  critic_actor_ratio: 2
+  critic_lr_schedule:
+    type: constant

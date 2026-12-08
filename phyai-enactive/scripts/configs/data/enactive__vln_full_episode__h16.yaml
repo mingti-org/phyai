@@ -1,0 +1,20 @@
+# Full episodes for a model with recurrent sequence training capability.
+action_horizon: 16
+trajectory_representation: step_delta
+traj_align_length_m: 1.5
+sequence:
+  mode: full_episode
+shard_size: 1
+group_by_length: true
+understander_multiview:
+  view_keys:
+    front: video.front
+    left: video.left
+    right: video.right
+    rear: video.rear
+  view_order: [front, left, right, rear]
+  missing_view_strategy: error
+datasets:
+- adapter: habitat_discrete_pose
+  navigation_task: vln
+  path: "${ENACTIVE_VLN_DATASET:-datasets/upload/VLN-CE-r2r}"

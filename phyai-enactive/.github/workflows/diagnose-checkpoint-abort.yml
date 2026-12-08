@@ -1,0 +1,258 @@
+name: Diagnose CPU checkpoint abort
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        default: checkpoint
+        options: [checkpoint, rlt]
+        description: Distributed contract to replay
+      runner_image:
+        type: choice
+        default: ubuntu-24.04
+        options: [ubuntu-24.04, ubuntu-26.04]
+        description: Hosted image for the reproduction
+      phase_trace:
+        type: boolean
+        default: true
+        description: Log each phase (disable to check timing effects)
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  replay:
+    name: ${{ inputs.runner_image }} / ${{ matrix.replay }}
+    runs-on: ${{ inputs.runner_image }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        replay: ${{ fromJSON(inputs.target == 'rlt' && '["rlt-repeat"]' || '["full-suite","focused-repeat"]') }}
+    env:
+      MASTER_ADDR: 127.0.0.1
+      MASTER_PORT: "29501"
+      GLOO_SOCKET_IFNAME: lo
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      BLIS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      NO_ALBUMENTATIONS_UPDATE: "1"
+      PYTHONFAULTHANDLER: "1"
+    steps:
+      - name: Prepare diagnostics directories
+        run: |
+          mkdir -p "$RUNNER_TEMP/checkpoint-replay" "$RUNNER_TEMP/checkpoint-cores"
+          {
+            echo "REPLAY_LOGS=$RUNNER_TEMP/checkpoint-replay"
+            echo "REPLAY_CORES=$RUNNER_TEMP/checkpoint-cores"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10.22"
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Fetch full-suite contract dependencies
+        if: matrix.replay == 'full-suite'
+        env:
+          NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com/mingti-org/NavBench.git.helper
+          GIT_CONFIG_VALUE_0: >-
+            !f() { test "$1" != get || printf '%s\n' username=x-access-token "password=$NAVBENCH_READ_TOKEN"; }; f
+        run: |
+          uv run --no-project --python 3.11 scripts/fetch_deps.py habitat
+          if [[ -n "$NAVBENCH_READ_TOKEN" ]]; then
+            uv run --no-project --python 3.11 scripts/fetch_deps.py navbench
+          fi
+      - name: Install the CPU CI environment
+        run: |
+          uv build --wheel
+          bash tools/ci/install_cpu_runtime.sh
+          uv pip install --no-deps dist/*.whl
+      - name: Enable core dumps on the disposable runner
+        run: |
+          {
+            git rev-parse HEAD
+            printf 'ImageOS=%s ImageVersion=%s\n' "$ImageOS" "$ImageVersion"
+            cat /etc/os-release
+            uname -a
+            getconf GNU_LIBC_VERSION
+            .venv/bin/python -c 'import sys, torch; print(sys.version); print(torch.__version__, torch.version.cuda)'
+            .venv/bin/python -c 'import importlib.metadata as m, os; print({p: m.version(p) for p in ("safetensors", "transformers", "huggingface-hub")}); print({k: os.environ.get(k) for k in ("HF_ENABLE_PARALLEL_LOADING", "HF_PARALLEL_LOADING_WORKERS", "FSDP_CPU_RAM_EFFICIENT_LOADING", "ACCELERATE_USE_FSDP", "GLOO_SOCKET_IFNAME")})'
+          } | tee "$REPLAY_LOGS/environment.txt"
+          if ! command -v gdb >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y gdb
+          fi
+          sudo sysctl -w "kernel.core_pattern=$REPLAY_CORES/core.%p.%s"
+      - name: Replay the full CPU contract suite
+        if: matrix.replay == 'full-suite'
+        run: |
+          ulimit -c unlimited
+          .venv/bin/python -m tools.openpi.pi05_ci_golden check
+          .venv/bin/python -m pytest -q tools/ci \
+            --ignore=tools/ci/test_inductor_autotune_contract.py \
+            --ignore=tools/ci/test_rlt_actor_weight_schedule.py \
+            --ignore=tools/ci/test_matched_stage1_fsdp_contract.py \
+            --ignore=tools/ci/test_matched_stage1_inactive_fsdp.py \
+            --ignore=tools/ci/test_matched_stage1_view_setter.py \
+            2>&1 | tee "$REPLAY_LOGS/full-suite.log"
+      - name: Trace both ranks in 30 fresh pytest processes
+        if: matrix.replay == 'focused-repeat'
+        run: |
+          ulimit -c unlimited
+          test_file=tools/ci/test_checkpoint_callback_distributed.py
+          .venv/bin/python - "$test_file" <<'PY'
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          source = path.read_text().replace("import json\n", "import json\nimport os\n", 1)
+          source = source.replace(
+              "    torch.distributed.init_process_group(",
+              "    threads_before_gloo = set(os.listdir('/proc/self/task'))\n"
+              "    torch.distributed.init_process_group(",
+              1,
+          )
+          source = source.replace(
+              "    try:\n        _exercise_checkpoint_callbacks",
+              "    gloo_threads = set(os.listdir('/proc/self/task')) - threads_before_gloo\n"
+              "    try:\n        _exercise_checkpoint_callbacks",
+              1,
+          )
+          probes = {
+              '    root = Path(root)': 'worker entered',
+              '    torch.distributed.init_process_group(': 'Gloo init',
+              '        _exercise_checkpoint_callbacks(rank, root)': 'Gloo ready',
+              '            callback.on_save(args, state, object())': 'expected failure {type(callback).__name__}',
+              '        assert callback.on_save(args, state, control)': 'node-local {type(callback).__name__}',
+              '    model = DistributedDataParallel(model)': 'DDP constructor',
+              '    consistency = DDPCheckpointConsistencyCallback()': 'DDP constructed',
+              '        if fsdp_version == 1:': 'FSDP{fsdp_version} constructor',
+              '        assert local.numel() == 8': 'FSDP{fsdp_version} constructed',
+              '        assert consistency.on_save(args, state, control, model=sharded)': 'FSDP{fsdp_version} on_save',
+              '        gc.collect()': 'collect model wrappers',
+              '        torch.distributed.destroy_process_group()': 'destroy process group',
+              '\n\ndef _exercise_checkpoint_callbacks': "worker returning; initial Gloo threads still alive: {sorted(gloo_threads & set(os.listdir('/proc/self/task')))}",
+          }
+          for anchor, phase in probes.items():
+              if source.count(anchor) != 1:
+                  raise ValueError(f"Expected exactly one diagnostic anchor: {anchor!r}")
+              indent = anchor[:len(anchor) - len(anchor.lstrip(" "))]
+              if anchor.startswith("\n"):
+                  indent = "    "
+              trace = indent + f'print(f"rank={{rank}} pid={{os.getpid()}}: {phase}", flush=True)\n'
+              source = source.replace(anchor, trace + anchor)
+          path.write_text(source)
+          PY
+          result=0
+          for ((attempt = 1; attempt <= 30; attempt++)); do
+            if .venv/bin/python -m pytest -q -s "$test_file" 2>&1 | tee "$REPLAY_LOGS/focused-$attempt.log"; then
+              continue
+            else
+              result=$?
+              # Keep trying after a Python exception/timeout, but stop once
+              # an abort leaves a native stack to collect.
+              if compgen -G "$REPLAY_CORES/core.*.6" >/dev/null; then
+                break
+              fi
+            fi
+          done
+          exit "$result"
+      - name: Preserve original RLT timing
+        if: inputs.target == 'rlt' && !inputs.phase_trace
+        run: |
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          path = Path("tools/ci/fixtures/rlt_distributed.py")
+          lines = path.read_text().splitlines(keepends=True)
+          source = "".join(line for line in lines if not line.lstrip().startswith("_trace("))
+          source = source.replace(
+              "    faulthandler.dump_traceback_later(",
+              "    _trace('worker entered')\n    faulthandler.dump_traceback_later(",
+              1,
+          )
+          path.write_text(source)
+          PY
+      - name: Repeat the RLT exact-resume contract
+        if: matrix.replay == 'rlt-repeat'
+        run: |
+          ulimit -c unlimited
+          for ((attempt = 1; attempt <= 30; attempt++)); do
+            replay_log="$REPLAY_LOGS/rlt-$attempt.log"
+            replay_tmp="$RUNNER_TEMP/rlt-$attempt"
+            .venv/bin/python -m pytest -q -s \
+              --basetemp "$replay_tmp" \
+              'tools/ci/test_rlt_representation.py::test_two_rank_representation_update_and_exact_resume[0.3]' \
+              > "$replay_log" 2>&1 &
+            replay_pid=$!
+            (
+              child_pid=
+              trap '
+                while IFS= read -r child_pid; do
+                  kill "$child_pid" 2>/dev/null || true
+                  wait "$child_pid" 2>/dev/null || true
+                done < <(jobs -pr)
+                exit 0
+              ' TERM
+              while kill -0 "$replay_pid" 2>/dev/null; do
+                sleep 60 &
+                wait "$!"
+                if ! kill -0 "$replay_pid" 2>/dev/null; then
+                  break
+                fi
+                while IFS= read -r rank_pid; do
+                  timeout --kill-after=5 20 sudo gdb -nx -batch \
+                    -iex 'set auto-load off' -iex 'set debuginfod enabled off' \
+                    -ex 'thread apply all bt' -p "$rank_pid" \
+                    >> "$REPLAY_LOGS/rlt-$attempt-rank-$rank_pid.bt.txt" 2>&1 &
+                  wait "$!" || true
+                done < <(sed -nE 's/.*RLT rank=[01] pid=([0-9]+).*/\1/p' "$replay_log" | sort -u)
+              done
+            ) &
+            monitor_pid=$!
+            result=0
+            wait "$replay_pid" || result=$?
+            kill "$monitor_pid" 2>/dev/null || true
+            wait "$monitor_pid" 2>/dev/null || true
+            cat "$replay_log"
+            for summary in "$replay_tmp"/test_two_rank_representation*/rank-?.json; do
+              if [[ -f "$summary" ]]; then
+                cp -- "$summary" "$REPLAY_LOGS/rlt-$attempt-$(basename "$summary")"
+              fi
+            done
+            if ((result != 0)); then
+              exit "$result"
+            fi
+          done
+      - name: Extract native stacks
+        if: always()
+        run: |
+          shopt -s nullglob
+          for core in "$REPLAY_CORES"/core.*; do
+            # Only upload the textual stacks; cores can contain process memory.
+            timeout 120 gdb -nx -batch \
+              -iex 'set auto-load off' -iex 'set debuginfod enabled off' \
+              -ex 'info threads' -ex 'thread apply all bt' \
+              "$GITHUB_WORKSPACE/.venv/bin/python" "$core" \
+              > "$REPLAY_LOGS/$(basename "$core").bt.txt" 2>&1 || true
+            rm -- "$core"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: checkpoint-abort-${{ matrix.replay }}
+          path: ${{ runner.temp }}/checkpoint-replay
+          retention-days: 7

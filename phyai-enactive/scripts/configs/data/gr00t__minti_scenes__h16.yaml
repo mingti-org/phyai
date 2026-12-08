@@ -1,0 +1,9 @@
+action_horizon: 16
+
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 0  # auto: infer target from per-dataset h-path median
+datasets:
+- adapter: enactive_n1_minti
+  path: ./datasets/DataEngine/output/minti-yrj_scene_0002
+- adapter: enactive_n1_minti
+  path: ./datasets/DataEngine/output/minti-yrj_scene_0003

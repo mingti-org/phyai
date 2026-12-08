@@ -1,0 +1,172 @@
+name: Native camera geometry
+
+on:
+  push:
+    paths:
+      - .github/workflows/camera-native.yml
+      - dependencies.toml
+      - scripts/fetch_deps.py
+      - enactive/core/common/source_dependencies.py
+      - pyproject.toml
+      - enactive/runtime/simulator/**
+      - enactive/runtime/protocol.py
+      - enactive/core/common/artifacts.py
+      - enactive/core/common/policy_protocol.py
+      - enactive/core/common/wire_io.py
+      - enactive/core/geometry/**
+      - scripts/configs/simulators/**
+      - tools/ci/conftest.py
+      - tools/ci/test_hm3d_camera_geometry.py
+      - tools/ci/test_native_velocity_integration.py
+      - tools/ci/test_habitat_geometry_contract.py
+      - tools/ci/test_habitat_farm_native.py
+      - tools/ci/test_evtbench_native_camera_geometry.py
+  pull_request:
+    paths:
+      - .github/workflows/camera-native.yml
+      - dependencies.toml
+      - scripts/fetch_deps.py
+      - enactive/core/common/source_dependencies.py
+      - pyproject.toml
+      - enactive/runtime/simulator/**
+      - enactive/runtime/protocol.py
+      - enactive/core/common/artifacts.py
+      - enactive/core/common/policy_protocol.py
+      - enactive/core/common/wire_io.py
+      - enactive/core/geometry/**
+      - scripts/configs/simulators/**
+      - tools/ci/conftest.py
+      - tools/ci/test_hm3d_camera_geometry.py
+      - tools/ci/test_native_velocity_integration.py
+      - tools/ci/test_habitat_geometry_contract.py
+      - tools/ci/test_habitat_farm_native.py
+      - tools/ci/test_evtbench_native_camera_geometry.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-camera-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  habitat-and-evtbench:
+    if: ${{ vars.ENACTIVE_CANARY_HABITAT_PYTHON != '' }}
+    runs-on: [self-hosted, linux, x64, gpu, habitat]
+    timeout-minutes: 20
+    env:
+      HABITAT_PYTHON: ${{ vars.ENACTIVE_CANARY_HABITAT_PYTHON }}
+      HABITAT_CAMERA_TEST_CONFIG: ${{ vars.ENACTIVE_CAMERA_TEST_CONFIG }}
+      PYTEST_ADDOPTS: ''
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Initialize public Habitat camera producer
+        run: python3 scripts/fetch_deps.py habitat
+      - name: Initialize private EVTBench camera producer when authorized
+        id: evtbench
+        env:
+          NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com/mingti-org/EVTBench.git.helper
+          GIT_CONFIG_VALUE_0: >-
+            !f() { test "$1" != get || printf '%s\n' username=x-access-token "password=$NAVBENCH_READ_TOKEN"; }; f
+        run: |
+          if [[ -z "$NAVBENCH_READ_TOKEN" ]]; then
+            echo "::notice::NAVBENCH_READ_TOKEN is unset; private EVTBench native geometry will not run."
+            exit 0
+          fi
+          python3 scripts/fetch_deps.py evtbench
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: Require a working native SDK and camera binding
+        run: |
+          ulimit -c 0
+          if ! "$HABITAT_PYTHON" -X faulthandler - <<'PY'
+          import habitat_sim, json_numpy, magnum, numpy, omegaconf, pytest, quaternion, scipy
+
+          print(f"Habitat-Sim {habitat_sim.__version__}, NumPy {numpy.__version__}", flush=True)
+          sensor = habitat_sim.CameraSensorSpec()
+          sensor.orientation = [0.0, 0.25, 0.0]
+          assert list(sensor.orientation) == [0.0, 0.25, 0.0]
+          PY
+          then
+            echo "::error::Habitat native SDK preflight failed. Check the installed camera binding and NumPy ABI in docs/training/habitat_eval.md."
+            exit 1
+          fi
+      - name: Check production Habitat sensors against native turns
+        run: >-
+          "$HABITAT_PYTHON" -m pytest -q
+          tools/ci/test_habitat_geometry_contract.py
+          tools/ci/test_hm3d_camera_geometry.py
+          tools/ci/test_native_velocity_integration.py
+          benchmarks/Habitat-Navigation-Benchmark/tests/integration/test_native_half_turn.py
+          --junitxml=outputs/ci/cameras/habitat.xml
+      - name: Check actual EVTBench Spot camera transforms
+        if: ${{ steps.evtbench.outputs.available == 'true' }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}/benchmarks/EVTBench/habitat-lab
+        run: >-
+          "$HABITAT_PYTHON" -m pytest -q
+          tools/ci/test_evtbench_native_camera_geometry.py
+          --junitxml=outputs/ci/cameras/evtbench.xml
+      - name: Check benchmark camera pixels in a real scene
+        if: ${{ env.HABITAT_CAMERA_TEST_CONFIG != '' }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/benchmarks/Habitat-Navigation-Benchmark:${{ github.workspace }}/benchmarks/Habitat-Navigation-Benchmark/habitat-lab/habitat-lab
+        run: |
+          if [[ ! -f "$HABITAT_CAMERA_TEST_CONFIG" || ! -r "$HABITAT_CAMERA_TEST_CONFIG" ]]; then
+            echo "::error::ENACTIVE_CAMERA_TEST_CONFIG must point to a readable Habitat scene YAML."
+            exit 1
+          fi
+          HABITAT_CAMERA_TEST_CONFIG="$(realpath -- "$HABITAT_CAMERA_TEST_CONFIG")"
+          export HABITAT_CAMERA_TEST_CONFIG
+          habitat_python="$(command -v "$HABITAT_PYTHON")"
+          if [[ "$habitat_python" != /* ]]; then
+            habitat_python="$GITHUB_WORKSPACE/$habitat_python"
+          fi
+          cd "$GITHUB_WORKSPACE/benchmarks/Habitat-Navigation-Benchmark"
+          export PYTHONPATH="$PYTHONPATH:$PWD/habitat-lab/habitat-baselines:$PWD/depth_camera_filtering-main"
+          "$habitat_python" -m pytest -q \
+            tests/integration/test_habitat_camera_directions.py \
+            "$GITHUB_WORKSPACE/tools/ci/test_habitat_farm_native.py" \
+            --junitxml="$GITHUB_WORKSPACE/outputs/ci/cameras/benchmark.xml"
+      - name: Report unconfigured scene test
+        if: ${{ env.HABITAT_CAMERA_TEST_CONFIG == '' }}
+        run: echo "::notice::ENACTIVE_CAMERA_TEST_CONFIG is unset; real scene pixel tests did not run."
+      - name: Verify that every enabled camera suite ran
+        env:
+          EVTBENCH_AVAILABLE: ${{ steps.evtbench.outputs.available }}
+        run: |
+          "$HABITAT_PYTHON" - <<'PY'
+          import os
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          reports = ["habitat"]
+          if os.environ["EVTBENCH_AVAILABLE"] == "true":
+              reports.append("evtbench")
+          if os.environ["HABITAT_CAMERA_TEST_CONFIG"]:
+              reports.append("benchmark")
+          for suite in reports:
+              path = Path("outputs/ci/cameras") / f"{suite}.xml"
+              cases = ElementTree.parse(path).findall(".//testcase")
+              if not cases:
+                  raise SystemExit(f"{path}: no test cases recorded")
+              skipped = [case.attrib["name"] for case in cases if case.find("skipped") is not None]
+              if skipped:
+                  raise SystemExit(f"{path}: {len(skipped)} skipped cases: {', '.join(skipped)}")
+              print(f"{path}: {len(cases)} cases, none skipped")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-camera-results
+          path: outputs/ci/cameras/*.xml
+          if-no-files-found: warn

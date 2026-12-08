@@ -1,0 +1,53 @@
+action_horizon: 16
+trajectory_representation: chunk_anchor
+understander_image_resolution: 224
+sampling:
+  mode: exhaustive
+datasets:
+- &single_arm
+  adapter: joint_position_7d
+  path: "${ENACTIVE_SIM_DATA_ROOT}/aviation_bolt_insert/batch-20261111-000001/lerobot"
+  delta_action_mask: [true, true, true, true, true, true, false]
+  image_views:
+    base: observation.images.teleop_camera_spacecraft_overview
+    left_wrist: observation.images.teleop_camera_sarm_wrist_cam
+  require_all_episodes: true
+  data_file_cache_size: 1
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/aviation_bolt_insert/batch-20261125-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/aviation_plug_insert/batch-20261111-000002/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/aviation_plug_insert/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/cylindrical_plug_insert/batch-20261111-000003/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/cylindrical_plug_insert/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/guide_plug_insert/batch-20261111-000007/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/guide_plug_insert/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_open/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_open/batch-20261125-000002/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_close/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_close/batch-20261125-000002/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_cycle/batch-20261116-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/drawer_cycle/batch-20261125-000002/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_fold/batch-20261111-000009/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_fold/batch-20261123-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_restore/batch-20261111-000010/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_restore/batch-20261123-000001/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_cycle/batch-20261111-000008/lerobot"
+- <<: *single_arm
+  path: "${ENACTIVE_SIM_DATA_ROOT}/locking_rod_cycle/batch-20261123-000001/lerobot"

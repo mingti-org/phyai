@@ -1,0 +1,16 @@
+action_horizon: 10
+trajectory_representation: chunk_anchor
+
+understander_image_resolution: 224
+distributed_sampler_seed: 0
+datasets:
+- adapter: joint_position
+  path: datasets/red_cube_on_green_20260813
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1

@@ -1,0 +1,113 @@
+runtime:
+  use_gradient_checkpointing: true
+  gradient_checkpointing_understander: true
+  gradient_checkpointing_generator: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  checkpoint_export_safetensors: true
+  checkpoint_export_max_shard_size: 5GB
+  prompt_path: scripts/configs/prompts/cot_10img_current4view.py
+  enable_summary: false
+  group_by_vla_length: true
+  expected_global_batch_size: 128
+
+  context_mix:
+    cot_only: 0.15
+    cot_fut: 0.35
+    fut_only: 0.35
+    none: 0.15
+  fast_tokenizer_type: pi_fast
+  fast_num_bins: 1000
+  fast_bpe_dir: enactive/modeling/components/fast_tokenizer/bpe_assets_vln_h16_v1
+
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: true
+  tune_understander_lora: false
+  lora_r: 128
+  lora_alpha: 256
+  lora_dropout: 0.05
+  freeze_vlm_visual_encoder: false
+  understander_action_grad_last_n_layers: -1
+
+  objectives:
+    action: 10.0
+    language:
+      weight: 1.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  relative_aux_abs_loss_apply_above_t_min: false
+  relative_aux_abs_loss_t_min: 0.4
+  relative_aux_abs_loss_use_timestep_reweight: false
+  relative_aux_abs_loss_use_circular_yaw: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  loss_yaw_weight: 1.0
+  relative_aux_endpoint_loss_weight: 0.0
+  relative_aux_heading_loss_weight: 0.0
+  relative_aux_yaw_range_loss_weight: 0.0
+  relative_loss_small_action_boost: 0.0
+  enable_knowledge_insulation: true
+  vlm_und_causal: true
+  bridge_diversity_loss_weight: 0.0
+  bridge_branch_consistency_loss_weight: 0.0
+
+  long_sample_policy: drop
+  long_sample_max_tokens: 200000
+  long_sample_max_image_grid_tokens: 0
+  long_sample_dump_decoded_chars: 512
+
+  batch_memory_budget_policy: drop
+  batch_memory_budget_max_cost: 0
+  batch_memory_budget_max_padded_input_tokens: 700
+  batch_memory_budget_min_samples: 1
+  batch_memory_budget_min_action_samples: 0
+  batch_memory_budget_allow_action_drop: false
+  batch_memory_budget_dump_decoded_chars: 512
+
+  train_diagnostics_enabled: true
+  train_diagnostics_layer_metrics_enabled: true
+  train_diagnostics_layer_metrics_interval: 100
+  train_diagnostics_layer_metrics_max_modules: 64
+  train_diagnostics_layer_rank_max_dim: 256
+  train_diagnostics_layer_rank_max_params: 32
+  train_diagnostics_interval: 10
+  train_diagnostics_norm_interval: 100
+  train_diagnostics_max_source_metrics: 12
+  train_diagnostics_spike_dump: true
+  train_diagnostics_spike_threshold: 50.0
+  train_diagnostics_spike_mad_k: 6.0
+  train_diagnostics_clip_dump_threshold: 0.1
+  train_diagnostics_max_spike_dumps: 50
+  train_diagnostics_spike_dump_all_ranks: false
+  train_diagnostics_update_sample_tensors_per_group: 4
+  train_diagnostics_update_sample_elements: 2048
+  train_diagnostics_log_mode: compact
+  train_diagnostics_write_full_metrics: true
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 2
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  num_train_epochs: 1
+  warmup_steps: 1250
+  max_grad_norm: 5.0
+  seed: 42
+  dataloader_num_workers: 2
+  dataloader_pin_memory: true
+  dataloader_persistent_workers: false
+  dataloader_prefetch_factor: 1
+  ddp_timeout: 7200
+  ddp_bucket_cap_mb: 200
+  ddp_broadcast_buffers: false
+  memory_step: 4
+  goal_step: 60
+  logging_steps: 10
+  eval_strategy: "no"
+  eval_steps: -1
+  save_steps: 5000
+  save_total_limit: 5
+  save_on_each_node: true
+  report_to: wandb

@@ -1,0 +1,30 @@
+{
+  "action_dim": 4,
+  "min_token": -354,
+  "processor_class": "UniversalActionProcessor",
+  "scale": 10.0,
+  "time_horizon": 16,
+  "vocab_size": 2048,
+  "enactive_metadata": {
+    "source": "fast_ce_parquet",
+    "data_config": "scripts/configs/data/gr00t__seg_ce_r2r_rxr__h16.yaml",
+    "dataset_paths": [
+      "datasets/InternData-N1/seg-reannotated/r2r",
+      "datasets/InternData-N1/seg-reannotated/rxr"
+    ],
+    "trajectory_representation": "relative",
+    "action_horizon": 16,
+    "valid_action_dim": 4,
+    "action_dim": 4,
+    "normalization": "post_transform_action_stats action.delta_pose q01/q99 min/max across datasets",
+    "num_sequences": 50000,
+    "include_history": false,
+    "scale": 10.0,
+    "min_token": -354,
+    "vocab_size": 2048,
+    "min_frequency": 2,
+    "coeff_min_after_scale_round": -40.0,
+    "coeff_max_after_scale_round": 40.0,
+    "preclip_out_of_range_fraction": 0.0
+  }
+}

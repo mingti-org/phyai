@@ -1,0 +1,71 @@
+schema: enactive_agx_cobot_v1
+
+ros:
+  setup_script: /opt/ros/humble/setup.bash
+  overlay_setup_scripts:
+    - ~/camera_ros/install/setup.bash
+    - ~/piper_ros/install/setup.bash
+  worker_python: /usr/bin/python3
+  domain_id: 0
+  localhost_only: false
+  node_name: enactive_agx_cobot
+  image_topics:
+    base: /camera_f/color/image_raw
+    left_wrist: /camera_l/color/image_raw
+    right_wrist: /camera_r/color/image_raw
+  joint_state_topics:
+    left: /puppet/joint_left
+    right: /puppet/joint_right
+  joint_command_topics:
+    left: /joint_left_states
+    right: /joint_right_states
+  joint_names: [joint0, joint1, joint2, joint3, joint4, joint5, joint6]
+  observation_timeout_s: 15.0
+  max_sensor_age_s: 1.0
+  max_sensor_skew_s: 0.5
+
+bringup:
+  probe_timeout_s: 2.0
+  startup_timeout_s: 45.0
+  camera_command:
+    - ros2
+    - launch
+    - orbbec_camera
+    - multi_camera.launch.py
+    - front_serial:=CC1N16200JV
+    - left_serial:=CC1N162014D
+    - right_serial:=CC1N16201L1
+  joint_command:
+    - ros2
+    - launch
+    - piper
+    - start_two_piper.launch.py
+    - auto_enable:={motion_enabled}
+
+control:
+  model_hz: 30.0
+  publish_hz: 200.0
+  # Restrict this list for a single-arm policy or dataset. Disabled arms are
+  # held at live feedback and receive no ROS command messages.
+  enabled_arms: [left, right]
+  # Policy targets remain in the training data's physical joint units. Any
+  # machine-specific driver offset must be explicit here after hardware audit.
+  command_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+safety:
+  # The external joint0..joint5 fields map to Piper driver joint_1..joint_6.
+  # These limits follow the Piper URDF, with small feedback quantization margins.
+  # Policy targets are clamped to these absolute limits, then to the per-request
+  # envelope around live feedback before max_step_delta rate limiting.
+  position_min: [-2.65, -0.05, -3.00, -1.78, -1.25, -2.12, -0.01, -2.65, -0.05, -3.00, -1.78, -1.25, -2.12, -0.01]
+  position_max: [2.65, 3.18, 0.05, 1.78, 1.25, 2.12, 0.12, 2.65, 3.18, 0.05, 1.78, 1.25, 2.12, 0.12]
+  position_limit_mask: [true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+  initial_delta_mode: chunk_envelope_clip
+  max_initial_delta: [0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.04, 0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.04]
+  max_step_delta: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.01, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.01]
+  max_tracking_error: [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.05, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.05]
+  tracking_error_mask: [true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+  # Maximum command-to-convergence window. Fresh feedback is consumed until
+  # the joint enters max_tracking_error or this deadline expires.
+  tracking_timeout_s: 0.25
+  wait_for_tracking_convergence: true

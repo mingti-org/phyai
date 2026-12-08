@@ -1,0 +1,19 @@
+debug: false
+distributed_type: DEEPSPEED
+num_machines: 1
+num_processes: 4
+rdzv_backend: static
+same_network: true
+deepspeed_config:
+  deepspeed_multinode_launcher: standard
+  offload_optimizer_device: none
+  offload_param_device: none
+  zero3_init_flag: false
+  zero_stage: 2
+  reduce_bucket_size: 50000000
+  allgather_bucket_size: 50000000
+  contiguous_gradients: true
+  overlap_comm: false
+  timers:
+    throughput:
+      enabled: false

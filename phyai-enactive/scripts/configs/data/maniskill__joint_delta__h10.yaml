@@ -1,0 +1,15 @@
+# Original ManiSkill joint-controller demonstrations. No extra delta conversion.
+action_horizon: 10
+trajectory_representation: step_delta
+understander_image_resolution: 224
+seed: 0
+distributed_sampler_seed: 0
+shuffle: true
+
+datasets:
+- adapter: maniskill_joint_action
+  path: "${ENACTIVE_MANISKILL_DATASET:-datasets/maniskill_peginsertionside_joint}"
+  require_all_episodes: true
+  episode_cache_size: 2
+  normalization_arithmetic: float64
+  supervise_repeated_action_tail: true

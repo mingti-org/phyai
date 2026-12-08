@@ -1,0 +1,143 @@
+name: OpenPI pi0.5 GPU lockstep
+
+on:
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      num_steps:
+        description: Number of lockstep training steps (20 matches CI golden contract)
+        required: true
+        default: "20"
+        type: string
+      execution_mode:
+        description: Replay a saved OpenPI reference or run both trainers live
+        required: true
+        default: sequential
+        type: choice
+        options:
+          - replay
+          - sequential
+          - concurrent
+      replay_baseline:
+        description: Optional path to a saved profile directory (defaults to ENACTIVE_OPENPI_REPLAY_BASELINE)
+        required: false
+        type: string
+      official_gpus:
+        description: CUDA_VISIBLE_DEVICES for official JAX OpenPI (4 GPUs)
+        required: true
+        default: "0,1,2,3"
+        type: string
+      enactive_gpus:
+        description: Enactive GPU IDs (defaults to 0,1,2,3 for replay or 4,5,6,7 for live runs)
+        required: false
+        type: string
+      openpi_root:
+        description: Optional override for ENACTIVE_OPENPI_ROOT
+        required: false
+        type: string
+      openpi_python:
+        description: Optional override for ENACTIVE_OPENPI_PYTHON (defaults to <openpi_root>/.venv/bin/python)
+        required: false
+        type: string
+      jax_checkpoint:
+        description: Optional override for ENACTIVE_OPENPI_JAX_CHECKPOINT (official pi05_base JAX checkpoint)
+        required: false
+        type: string
+      assets_dir:
+        description: Optional override for ENACTIVE_OPENPI_ASSETS_DIR (defaults to <jax_checkpoint>/assets)
+        required: false
+        type: string
+      lerobot_home:
+        description: Optional override for ENACTIVE_OPENPI_LEROBOT_HOME
+        required: false
+        type: string
+      openpi_data_home:
+        description: Optional override for ENACTIVE_OPENPI_DATA_HOME
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openpi-pi05-lockstep-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lockstep-parity:
+    if: ${{ inputs.execution_mode == 'replay' || (github.event_name == 'schedule' && vars.ENACTIVE_OPENPI_REPLAY_BASELINE != '') || inputs.jax_checkpoint != '' || vars.ENACTIVE_OPENPI_JAX_CHECKPOINT != '' }}
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 180
+    env:
+      NUM_STEPS: ${{ inputs.num_steps || '20' }}
+      EXECUTION_MODE: ${{ inputs.execution_mode || (vars.ENACTIVE_OPENPI_REPLAY_BASELINE != '' && 'replay') || 'sequential' }}
+      REPLAY_BASELINE: ${{ inputs.replay_baseline || vars.ENACTIVE_OPENPI_REPLAY_BASELINE }}
+      OFFICIAL_GPUS: ${{ inputs.official_gpus || '0,1,2,3' }}
+      ENACTIVE_GPUS: ${{ inputs.enactive_gpus }}
+      OPENPI_ROOT: ${{ inputs.openpi_root || vars.ENACTIVE_OPENPI_ROOT }}
+      OPENPI_PYTHON: ${{ inputs.openpi_python || vars.ENACTIVE_OPENPI_PYTHON }}
+      JAX_CHECKPOINT: ${{ inputs.jax_checkpoint || vars.ENACTIVE_OPENPI_JAX_CHECKPOINT }}
+      ASSETS_DIR: ${{ inputs.assets_dir || vars.ENACTIVE_OPENPI_ASSETS_DIR }}
+      LEROBOT_HOME: ${{ inputs.lerobot_home || vars.ENACTIVE_OPENPI_LEROBOT_HOME }}
+      OPENPI_DATA_HOME: ${{ inputs.openpi_data_home || vars.ENACTIVE_OPENPI_DATA_HOME }}
+      WORKSPACE: outputs/ci/openpi-pi05-lockstep/${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+      - name: Sync GPU environment
+        run: uv sync --group ci-gpu --frozen
+      - name: Compare SDPA updates with official OpenPI
+        run: |
+          args=(
+            -m tools.openpi.pi05_ci_golden verify-gpu
+            --workspace "$WORKSPACE"
+            --num-steps "$NUM_STEPS"
+          )
+          if [[ "$EXECUTION_MODE" == replay ]]; then
+            : "${REPLAY_BASELINE:?Set replay_baseline or ENACTIVE_OPENPI_REPLAY_BASELINE}"
+            args+=(--replay-baseline "$REPLAY_BASELINE" --enactive-gpus "${ENACTIVE_GPUS:-0,1,2,3}")
+          else
+            : "${JAX_CHECKPOINT:?Set jax_checkpoint or ENACTIVE_OPENPI_JAX_CHECKPOINT}"
+            args+=(
+              --execution-mode "$EXECUTION_MODE"
+              --official-gpus "$OFFICIAL_GPUS"
+              --enactive-gpus "${ENACTIVE_GPUS:-4,5,6,7}"
+              --jax-checkpoint "$JAX_CHECKPOINT"
+            )
+            if [[ -n "$OPENPI_ROOT" ]]; then
+              args+=(--openpi-root "$OPENPI_ROOT")
+            fi
+            if [[ -n "$ASSETS_DIR" ]]; then
+              args+=(--assets-dir "$ASSETS_DIR")
+            fi
+            if [[ -n "$OPENPI_PYTHON" ]]; then
+              args+=(--openpi-python "$OPENPI_PYTHON")
+            fi
+            if [[ -n "$LEROBOT_HOME" ]]; then
+              args+=(--lerobot-home "$LEROBOT_HOME")
+            fi
+            if [[ -n "$OPENPI_DATA_HOME" ]]; then
+              args+=(--openpi-data-home "$OPENPI_DATA_HOME")
+            fi
+          fi
+          .venv/bin/python "${args[@]}"
+      - name: Upload lockstep parity report and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: openpi-pi05-lockstep-sdpa-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ env.WORKSPACE }}/summary.json
+            ${{ env.WORKSPACE }}/sdpa/lockstep/comparison.json
+            ${{ env.WORKSPACE }}/sdpa/lockstep/launch_provenance.json
+            ${{ env.WORKSPACE }}/sdpa/lockstep/enactive.log
+            ${{ env.WORKSPACE }}/sdpa/lockstep/official.log
+      - name: Clean temporary lockstep workspace
+        if: always()
+        run: rm -rf "$WORKSPACE"

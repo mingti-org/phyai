@@ -1,0 +1,88 @@
+{
+  "job_id": 15480,
+  "arm": "native",
+  "node": "H800-node15",
+  "source": "/workspace/yrj/Enactive/.venv/eval-runs/stage2-formal-two-arm-20261113/config/native-control/results/tensorboard/events.out.tfevents.1794538653.H800-node15.3980494.0",
+  "cutoff_round": 47,
+  "window": [
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47
+  ],
+  "measurement_last_utc": "2026-11-13T06:02:12.544315+00:00",
+  "mean_seconds": {
+    "time/sync_weights": 0.6231175661087036,
+    "time/generate_rollouts": 197.2148468017578,
+    "time/cal_adv_and_returns": 0.002477145195007324,
+    "time/actor_training": 36.68055610656738,
+    "time/step": 234.52203216552735,
+    "time/env/env/bootstrap_step": 0.27142345905303955,
+    "time/env/compute_bootstrap_rewards": 0.0038128446438349785,
+    "time/env/env_interact_step": 163.29015655517577,
+    "time/env/env/send_rollout_trajectories": 0.27867636233568194,
+    "time/env/run_interact_once": 196.59026031494142,
+    "time/env/interact": 196.5903793334961,
+    "time/rollout/sync_model_from_actor": 0.6213297486305237,
+    "time/rollout/generate_one_epoch": 196.22960739135743,
+    "time/rollout/rollout/generate": 196.23043975830078,
+    "time/actor/actor/sync_model_to_rollout": 0.05306673403829336,
+    "time/actor/actor/recv_traj": 197.00299606323242,
+    "time/actor/actor/compute_adv": 5.506289307959378e-05,
+    "time/actor/sample": 6.179876685142517,
+    "time/actor/forward_critic": 18.430097389221192,
+    "time/actor/forward_actor": 4.002558505535125,
+    "time/actor/update_one_epoch": 36.23861179351807
+  },
+  "regular_seconds": 234.52203216552735,
+  "regular_min_seconds": 232.54197692871094,
+  "regular_max_seconds": 241.5191650390625,
+  "evaluations": [
+    {
+      "round": 25,
+      "seconds": 644.3306274414062
+    }
+  ],
+  "eval_cadence": 25,
+  "eval_amortized_seconds": 25.77322509765625,
+  "amortized_total_seconds": 260.2952572631836,
+  "training_subparts_seconds": {
+    "critic": 18.430097389221192,
+    "replay": 6.179876685142517,
+    "actor": 4.002558505535125,
+    "other": 8.068023526668547
+  },
+  "regular_percent": {
+    "sampling": 84.0922471039148,
+    "training": 15.640558700548004,
+    "sync_and_other": 0.2671941955371975
+  },
+  "amortized_percent": {
+    "sampling": 75.76582411655491,
+    "training": 14.091903360912875,
+    "sync_and_other": 0.24073786967566055,
+    "evaluation": 9.901534652856558
+  },
+  "notes": [
+    "Current native warmup phase only; Enactive has not run.",
+    "Worker timing metrics overlap and use max across ranks; do not add to main wall clock.",
+    "CPU-observable call/wait durations, not GPU utilization or isolated CUDA kernel time.",
+    "Evaluation extrapolation uses one measured evaluation; checkpoint, startup and final independent evaluation not included."
+  ]
+}

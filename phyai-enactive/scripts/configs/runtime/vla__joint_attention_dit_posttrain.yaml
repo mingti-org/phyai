@@ -1,0 +1,62 @@
+runtime:
+  use_gradient_checkpointing: false
+  compute_precision: bf16
+  parameter_precision: fp32
+  parameter_precision_overrides:
+    understander: bf16
+    generator: fp32
+  optimizer_precision: fp32
+  prompt_path: scripts/configs/prompts/images_then_instruction.py
+  enable_summary: false
+  group_by_vla_length: false
+  expected_global_batch_size: 128
+  optimizer_contract: adamw_all_parameters
+  enable_ddp_gradient_as_bucket_view: true
+
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: false
+  tune_understander_lora: false
+  freeze_vlm_visual_encoder: false
+  understander_action_grad_last_n_layers: -1
+
+  objectives:
+    action: 1.0
+    language: 0.0
+  enable_relative_aux_abs_loss: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  enable_knowledge_insulation: false
+  vlm_und_causal: false
+  rtc_training_max_delay_steps: 7
+  training_noise_std: 1.0
+
+artifact:
+  online_policy_contract: manipulation
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-4
+  weight_decay: 0.0
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1.0e-8
+  lr_scheduler_type: constant
+  max_steps: 1000000
+  warmup_steps: 1000
+  max_grad_norm: 1.0
+  seed: 292285
+  dataloader_num_workers: 1
+  dataloader_pin_memory: false
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 2
+  dataloader_drop_last: true
+  ddp_timeout: 7200
+  memory_step: 1
+  goal_step: 1
+  logging_steps: 100
+  eval_strategy: "no"
+  save_steps: 100
+  save_total_limit: 5
+  report_to: none

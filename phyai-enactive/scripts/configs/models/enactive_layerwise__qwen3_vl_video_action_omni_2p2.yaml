@@ -1,0 +1,14 @@
+model:
+  model_type: layerwise
+  generator_core: video_action_flow
+  understander_backend: qwen3_vl
+  generator_attention_layout: full
+  understander_vit_enabled: true
+  # Experimental condition-aware block-causal generator visibility. Default in code is
+  # all-visible; this omni_2p2 experiment constrains packed [vision][action]
+  # tokens by condition-aware temporal block without introducing state blocks.
+  generator_visibility_mode: condition_block_causal
+  generator_vision_frames_per_block: 1
+  action_dim: 16
+  compute_dtype: bfloat16
+  visual_memory: {type: native}

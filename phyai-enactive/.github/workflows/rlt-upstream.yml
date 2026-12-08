@@ -1,0 +1,119 @@
+name: RLT upstream workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: Absolute runner path to the JSON spec in docs/development/ci.md
+        type: string
+        required: true
+      output:
+        description: New persistent runner output directory
+        type: string
+        required: true
+      mode:
+        description: Verify pre-recorded Enactive evidence or run a standalone diagnostic stage
+        type: choice
+        required: true
+        default: golden-verify
+        options: [golden-verify, stage2-verify, stage-run]
+      arm:
+        description: Implementation for stage-run
+        type: choice
+        default: original
+        options: [original, enactive]
+      stage:
+        description: Operation for stage-run
+        type: choice
+        default: stage1
+        options: [stage1, stage2, evaluate]
+      dry_run:
+        description: Plan a training command without starting workers. Applies to stage-run.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rlt-upstream-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.arm }}
+  cancel-in-progress: false
+
+jobs:
+  alignment:
+    if: inputs.mode != 'stage-run'
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 30
+    env:
+      RLT_SPEC: ${{ inputs.spec }}
+      RLT_OUTPUT: ${{ inputs.output }}
+      RLT_MODE: ${{ inputs.mode }}
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+      - name: Prepare CPU evidence reader
+        run: |
+          uv venv --python 3.10
+          uv pip install --torch-backend=cpu 'torch==2.8.0' 'tensorboard==2.20.0' 'pyyaml>=6,<7'
+      - name: Verify training evidence already on the runner
+        run: |
+          args=(--spec "$RLT_SPEC" --output "$RLT_OUTPUT")
+          if [[ "$RLT_MODE" == 'stage2-verify' ]]; then
+            args+=(--verify-stage2)
+          fi
+          .venv/bin/python -m tools.ci.rlt_upstream_workflow "${args[@]}"
+      - name: Preserve verification report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: rlt-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: ${{ env.RLT_OUTPUT }}/complete.json
+
+  training:
+    if: inputs.mode == 'stage-run'
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 4320
+    env:
+      RLT_SPEC: ${{ inputs.spec }}
+      RLT_OUTPUT: ${{ inputs.output }}
+      RLT_ARM: ${{ inputs.arm }}
+      RLT_STAGE: ${{ inputs.stage }}
+      RLT_DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+      - name: Prepare repository-owned ManiSkill dependencies
+        run: |
+          uv run --no-project --python 3.11 scripts/fetch_deps.py rlinf
+          uv sync --group ci-gpu --group maniskill --frozen
+      - name: Execute the requested training or evaluation entry
+        run: |
+          args=(--spec "$RLT_SPEC" --output "$RLT_OUTPUT" --arm "$RLT_ARM" --stage "$RLT_STAGE")
+          if [[ "$RLT_DRY_RUN" == 'true' ]]; then
+            args+=(--dry-run)
+          fi
+          .venv/bin/python -m tools.ci.rlt_upstream_workflow "${args[@]}"
+      - name: Preserve measurements, configuration and evaluation videos
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: rlt-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ env.RLT_OUTPUT }}/**/*.json
+            ${{ env.RLT_OUTPUT }}/**/*.jsonl
+            ${{ env.RLT_OUTPUT }}/**/*.yaml
+            ${{ env.RLT_OUTPUT }}/**/*.log
+            ${{ env.RLT_OUTPUT }}/**/*.mp4
+            ${{ env.RLT_OUTPUT }}/**/events.out.tfevents.*

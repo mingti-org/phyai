@@ -1,0 +1,64 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+action_horizon: 16
+
+# Dataset mix summary (sample counts determine exhaustive epoch shares).
+#
+# | group           | datasets | samples    | share  |
+# |-----------------|---------:|-----------:|-------:|
+# | VLN-CE r2r      |        5 |  3,651,265 |  8.26% |
+# | VLN-CE rxr      |        5 | 10,069,095 | 22.77% |
+# | VLN-CE scalevln |        3 | 13,758,006 | 31.11% |
+# | OVON            |        1 | 16,745,791 | 37.87% |
+# | total           |       14 | 44,224,157 | 100.00% |
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5  # align every dataset's 16-horizon to ~1.5m (<0 off, 0 auto, >0 explicit)
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+datasets:
+
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-r2r
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-rxr
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-scalevln
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-r2r
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-rxr
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-scalevln
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_45deg/VLN-CE-r2r
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_45deg/VLN-CE-rxr
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_15deg/VLN-CE-r2r
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_15deg/VLN-CE-rxr
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-r2r
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-rxr
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-scalevln
+  navigation_task: vln
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/ovon-habitat-lerobot-dataset
+  navigation_task: objectnav

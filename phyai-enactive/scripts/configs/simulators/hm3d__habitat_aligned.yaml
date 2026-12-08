@@ -1,0 +1,13 @@
+# Sensor parameters and available orientations; the loaded prompt selects views.
+name: habitat_aligned
+width: 640
+height: 480
+hfov: 120.0
+camera_height: 1.5
+min_depth: 0.0
+max_depth: 10.0
+views:
+  front: [0.0, 0.0, 0.0]
+  left: [0.0, 1.5707963267948966, 0.0]
+  right: [0.0, -1.5707963267948966, 0.0]
+  rear: [0.0, 3.141592653589793, 0.0]

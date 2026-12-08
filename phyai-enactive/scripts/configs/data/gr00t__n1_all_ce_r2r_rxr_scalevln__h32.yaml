@@ -1,0 +1,37 @@
+action_horizon: 32
+
+# Visual history sampling belongs to Model visual_memory.history.
+datasets:
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-hssd_d435i
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-hssd_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-matterport3d_d435i
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-matterport3d_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-replica_d435i
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-replica_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-3dfront_d435i
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-3dfront_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-hm3d_d435i
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-hm3d_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-gibson_zed
+- adapter: enactive_n1
+  path: ./datasets/InternData-N1/exp/VLN-N1-gibson_d435i
+- adapter: enactive_ce
+  path: ./datasets/InternData-N1/exp/VLN-CE-r2r
+  key_action_horizon: 8
+- adapter: enactive_ce
+  path: ./datasets/InternData-N1/exp/VLN-CE-rxr
+  key_action_horizon: 8
+- adapter: enactive_ce
+  path: ./datasets/InternData-N1/exp/VLN-CE-scalevln
+  key_action_horizon: 8

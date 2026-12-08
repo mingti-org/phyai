@@ -1,0 +1,27 @@
+runtime:
+  use_gradient_checkpointing: false
+  expected_global_batch_size: 8
+  compute_precision: bf16
+  parameter_precision: fp32
+  optimizer_precision: fp32
+  prompt_path: scripts/configs/prompts/openpi_pi05_instruction_3view.py
+  context_mix:
+    none: 1.0
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: true
+  objectives:
+    action: 1.0
+    representation: 1.0
+    language: 0.0
+  enable_summary: false
+artifact:
+  online_policy_contract: manipulation
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-5
+  num_train_epochs: 1
+  eval_strategy: "no"
+  save_steps: 500
+  report_to: none

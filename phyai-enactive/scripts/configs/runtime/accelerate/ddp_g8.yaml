@@ -1,0 +1,7 @@
+debug: false
+distributed_type: MULTI_GPU
+# Compute precision is selected by runtime.compute_precision.
+num_machines: 1
+num_processes: 8
+rdzv_backend: static
+same_network: true

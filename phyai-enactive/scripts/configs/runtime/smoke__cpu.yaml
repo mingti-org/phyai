@@ -1,0 +1,16 @@
+runtime:
+  compute_precision: fp32
+  parameter_precision: fp32
+  expected_global_batch_size: 1
+  objectives:
+    action: 1.0
+    language: 0.0
+  context_mix:
+    none: 1.0
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 0.0
+  max_steps: 1
+  report_to: none

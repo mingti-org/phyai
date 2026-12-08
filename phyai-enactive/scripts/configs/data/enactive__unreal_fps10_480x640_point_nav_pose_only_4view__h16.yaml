@@ -1,0 +1,65 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+# Backup config for Unreal-converted point-navigation datasets.
+#
+# Source conversion:
+#   /mnt/datasets/Saved -> /mnt/datasets/translated/fps10_480x640
+# Repo symlink:
+#   ./datasets/DataEngine/fps10_480x640 -> /mnt/datasets/translated/fps10_480x640
+#
+# The listed scene directories are expected after conversion finishes. Sampling
+# weights use raw episode counts as a first-pass approximation; rerun with final
+# meta/info.json total_frames if frame-proportional sampling is required.
+action_horizon: 16
+
+understander_image_resolution: 480
+understander_multiview:
+  view_keys:
+    front: video.front
+    left: video.left
+    right: video.right
+    rear: video.rear
+  view_order: [front, left, right, rear]
+  missing_view_strategy: error
+# Match the weighted-mixed h16 checkpoint's visual-history training contract.
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5  # keep action scale aligned with the current h16 checkpoint
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+datasets:
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0001
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0002
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0003
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0005
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0006
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0016
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0017
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0018
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0019
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0020
+  navigation_task: vln
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/fps10_480x640/scene_0023
+  navigation_task: vln

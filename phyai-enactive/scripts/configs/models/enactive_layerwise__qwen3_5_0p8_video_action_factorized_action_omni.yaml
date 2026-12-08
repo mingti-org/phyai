@@ -1,0 +1,23 @@
+model:
+  # layerwise/video_action_flow keeps its component-owned MLP implementations.
+  # Filename order: understander backend, then factorized video/action generator variant.
+  # Video/action factorized-action variant with the native Qwen3.5-0.8B hybrid
+  # understander (linear attention + full attention) and compatible ViT.
+  # Full-attention generator projections and all generator FFNs are initialized
+  # from Qwen3.5; generator attention on linear-attention layers stays scratch.
+  model_type: layerwise
+  generator_core: video_action_flow
+  generator_attention_layout: full
+  understander_backend: qwen3_5
+  understander_vit_enabled: true
+  generator_visibility_mode: world_action_cascade
+  generator_vision_frames_per_block: 1
+  action_dim: 48
+  compute_dtype: bfloat16
+  latent_action:
+    enabled: false
+  action_factorization:
+    enabled: true
+    mobility_dim: 16
+    manipulation_dim: 32
+  visual_memory: {type: native}

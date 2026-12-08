@@ -1,0 +1,4 @@
+interface:
+  display_name: "Enactive Eval"
+  short_description: "Compare checkpoints, serve artifacts, and repair episode videos"
+  default_prompt: "Use $enactive-eval to repair and serve this evaluation artifact path."

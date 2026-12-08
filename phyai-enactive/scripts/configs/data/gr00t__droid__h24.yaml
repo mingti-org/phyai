@@ -1,0 +1,16 @@
+action_horizon: 24
+trajectory_representation: chunk_anchor
+
+# Generator training on DROID through Enactive's unified map execution pipeline.
+# Dataset output is the shared Enactive batch shape
+# (`understander_images`, `generator_images`, `action_input`, `instruction`);
+# Model-specific prompt/tokenization/video-grid projection happens inside
+# GeneratorModel at the model boundary.
+#
+# Required env vars:
+#   DROID_DATA_ROOT — DROID LeRobot v2 dataset dir
+#     (huggingface-cli download GEAR-Dreams/DreamZero-DROID-Data --repo-type dataset --local-dir $DROID_DATA_ROOT)
+
+datasets:
+- adapter: droid
+  path: ${DROID_DATA_ROOT}

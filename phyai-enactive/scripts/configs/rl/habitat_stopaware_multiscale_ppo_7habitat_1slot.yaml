@@ -1,0 +1,164 @@
+cluster:
+  component_placement:
+    actor: 0-0
+    rollout: 1-7
+    env:
+      node_group: node
+      placement: 0:1-7
+algorithm:
+  name: ppo
+  reward_type: chunk_level
+  logprob_type: token_level
+  entropy_type: token_level
+  group_size: 1
+  rollout_epoch: 1
+  update_epoch: 1
+  gamma: 0.99
+  gae_lambda: 0.95
+  normalize_advantages: true
+  policy_advantage_filter: none
+  policy_advantage_min: 0.0
+  policy_skip_if_no_active_advantage: false
+  advantage_clip: 1.5
+  calculate_entropy: true
+  entropy_bonus: 0.0
+  kl_beta: 0.3
+  kl_penalty_type: kl
+  clip_ratio_high: 0.005
+  clip_ratio_low: 0.005
+  clip_log_ratio_min: -0.02
+  clip_log_ratio_max: 0.02
+  policy_skip_max_abs_kl: 0.05
+  policy_skip_max_clip_fraction: 0.35
+  policy_skip_max_ratio_abs: 0.04
+  value_clip: 0.1
+  huber_delta: 2.0
+reward:
+  type: navigation_progress
+  progress_scale: 1.0
+  max_progress_reward: 1.5
+  success_bonus: 4.0
+  wide_goal_radius_m: 3.0
+  wide_goal_bonus: 1.0
+  collision_penalty: 0.05
+  negative_progress_penalty: 0.5
+  step_penalty: 0.005
+  truncation_penalty: 1.0
+  terminal_failure_penalty: 0.5
+  off_path_penalty: 0.1
+  off_path_margin_m: 1.0
+  final_distance_penalty: 0.08
+  final_distance_margin_m: 3.0
+  near_goal_radius_m: 1.0
+  near_goal_stop_bonus: 0.75
+  near_goal_no_stop_penalty: 0.25
+  near_goal_overshoot_penalty: 0.25
+  false_stop_radius_m: 3.0
+  false_stop_penalty: 3.0
+  false_stop_distance_scale: 0.2
+model:
+  compute_precision: bf16
+  history_buffer_len: 10
+  visual_memory_history_override:
+    num_frames: 10
+    views: [front]
+    sampling:
+      mode: arc_eqfar
+      k: 2.5
+      recent_m: 3.0
+      include_start: true
+      include_current: true
+  disable_past_actions: false
+  trainable_scope: expert
+  value_after_vlm: true
+  value_pooling: masked_mean
+  detach_critic_input: true
+  model_path: ${ENACTIVE_RL_MODEL_PATH}
+  encoder_seq_length: 512
+rollout:
+  num_inference_steps: 4
+  noise_method: flow_ode_noise
+  noise_level: 0.04
+env:
+  backend: habitat
+  auto_reset: true
+  max_steps_per_rollout_epoch: 256
+  max_episode_steps: 256
+  eval_video_cfg:
+    save_video: true
+    fps: 6
+  no_progress_truncation:
+    enabled: true
+    min_steps: 64
+    patience_chunks: 6
+    min_delta_m: 0.02
+  stop_gate:
+    mode: guarded
+    min_step: 12
+    confirm_steps: 2
+    max_endpoint_dist_m: 0.25
+    progress_stop_gate: false
+    require_near_goal: true
+    near_goal_distance_m: 3.0
+  habitat:
+    mode: remote
+    episode_pool_size: 512
+    task_limit: 256
+    task_offset: 0
+    shuffle_tasks: true
+    task_seed: 20260709
+    exclude_episode_ids_path: ${ENACTIVE_RL_EXCLUDE_EPISODE_IDS_PATH:-}
+    chunk_execute_horizon: 8
+    root: ${ENACTIVE_HABITAT_ROOT:-benchmarks/Habitat-Navigation-Benchmark}
+    config_path: ${ENACTIVE_HABITAT_CONFIG:-scripts/eval/configs/vln_r2r_no_oracle.yaml}
+    eval_split: val_unseen
+    success_distance: 1.0
+    max_act_calls: 256
+    outcome_log_layout: flat_jsonl
+    outcome_log_scope: all
+    outcome_log_detail: compact
+    outcome_log_shard_by_rank: true
+    timeout: 180
+    worker_supervisor:
+      url: ${ENACTIVE_HABITAT_SUPERVISOR_URL:-http://127.0.0.1:5899}
+      start_services: true
+      stop_services_on_close: true
+      service_ready_timeout: 60
+      worker_ready_timeout: 180
+      ready_poll_interval: 1.0
+training:
+  learning_rate: 2.0e-08
+  value_lr: 2.0e-07
+  micro_batch_size: 7
+  global_batch_size: 56
+  max_epochs: 32
+  max_steps: 32
+  save_interval: 4
+  output_dir: ${ENACTIVE_RL_OUTPUT_DIR:-outputs/rl/habitat}
+  experiment_name: stopaware_multiscale_ppo_7habitat_1slot
+  log_processor_lengths: true
+  fsdp_use_orig_params: true
+data:
+  rollout_batch_size: 7
+workers:
+  - env_id: habitat_0
+    url: ${ENACTIVE_HABITAT_WORKER0_URL:-http://127.0.0.1:5901}
+    slots_per_worker: 1
+  - env_id: habitat_1
+    url: ${ENACTIVE_HABITAT_WORKER1_URL:-http://127.0.0.1:5902}
+    slots_per_worker: 1
+  - env_id: habitat_2
+    url: ${ENACTIVE_HABITAT_WORKER2_URL:-http://127.0.0.1:5903}
+    slots_per_worker: 1
+  - env_id: habitat_3
+    url: ${ENACTIVE_HABITAT_WORKER3_URL:-http://127.0.0.1:5904}
+    slots_per_worker: 1
+  - env_id: habitat_4
+    url: ${ENACTIVE_HABITAT_WORKER4_URL:-http://127.0.0.1:5905}
+    slots_per_worker: 1
+  - env_id: habitat_5
+    url: ${ENACTIVE_HABITAT_WORKER5_URL:-http://127.0.0.1:5906}
+    slots_per_worker: 1
+  - env_id: habitat_6
+    url: ${ENACTIVE_HABITAT_WORKER6_URL:-http://127.0.0.1:5907}
+    slots_per_worker: 1

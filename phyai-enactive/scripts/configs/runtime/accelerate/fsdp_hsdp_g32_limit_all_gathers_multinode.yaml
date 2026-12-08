@@ -1,0 +1,19 @@
+# Four-node 32 GPU FSDP HYBRID_SHARD_ZERO2 topology.
+# Runtime config owns precision and batch size; model-specific FSDP auto-wrap is injected at launch.
+
+debug: false
+distributed_type: FSDP
+num_machines: 4
+num_processes: 32
+rdzv_backend: static
+same_network: true
+fsdp_config:
+  fsdp_version: 1
+  fsdp_sharding_strategy: HYBRID_SHARD_ZERO2
+  fsdp_backward_prefetch: BACKWARD_PRE
+  fsdp_forward_prefetch: false
+  fsdp_state_dict_type: SHARDED_STATE_DICT
+  fsdp_offload_params: false
+  fsdp_cpu_ram_efficient_loading: false
+  fsdp_sync_module_states: true
+  fsdp_use_orig_params: true

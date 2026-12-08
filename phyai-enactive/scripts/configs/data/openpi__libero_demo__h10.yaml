@@ -1,0 +1,10 @@
+action_horizon: 10
+
+understander_image_resolution: 224
+shuffle: false
+datasets:
+- adapter: libero_joint_action
+  path: datasets/openpi/libero
+  norm_stats_path: datasets/openpi/libero/meta/openpi_norm_stats.json
+  require_all_episodes: false
+  episode_cache_size: 1

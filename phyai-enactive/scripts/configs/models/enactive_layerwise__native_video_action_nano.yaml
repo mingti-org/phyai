@@ -1,0 +1,12 @@
+model:
+  model_type: layerwise
+  generator_core: video_action_flow
+  generator_attention_layout: full
+  generator_visibility_mode: all_visible
+  # The source video model has no numeric generator-state projection.
+  state_input_mode: und
+  understander_vit_enabled: false
+  # Cosmos3-Nano's unified action representation: 64-wide actions, horizon 1.
+  action_dim: 64
+  compute_dtype: bfloat16
+  visual_memory: {type: native}

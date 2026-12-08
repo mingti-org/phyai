@@ -1,0 +1,4 @@
+model:
+  # tiny keeps its component-owned MLP implementations.
+  model_type: tiny
+  action_dim: 4

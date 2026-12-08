@@ -1,0 +1,44 @@
+# DataEngine A* 7.09 three-task mix with weighted history layouts.
+#
+# Source sizes are frame counts from each task's meta/info.json:
+#
+# | task      | frames    | ratio    |
+# |-----------|----------:|---------:|
+# | pointnav  |     1,270 |  0.0504% |
+# | objectnav |   241,346 |  9.5859% |
+# | vln       | 2,275,100 | 90.3636% |
+# | total     | 2,517,716 | 100.0000% |
+#
+# POINT_NAV_POSE_ONLY converts pointnav's graph task IDs into coordinate-goal
+# instructions. HABITAT_POSE_ONLY preserves and parses objectnav/VLN language.
+action_horizon: 16
+
+understander_image_resolution: 480
+understander_multiview:
+  view_keys:
+    front: video.front
+    left: video.left
+    right: video.right
+    rear: video.rear
+  view_order: [front, left, right, rear]
+  missing_view_strategy: omit
+cot_source_key: extra.cot2
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+datasets:
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/astar_test7.09/pointnav
+  navigation_task: vln
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/DataEngine/astar_test7.09/objectnav
+  navigation_task: objectnav
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/DataEngine/astar_test7.09/vln
+  navigation_task: vln
+  key_action_horizon: 8

@@ -1,0 +1,77 @@
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  optimizer_precision: fp32
+  prompt_path: scripts/configs/prompts/openpi_pi05_subtask_context_3view.py
+  enable_summary: false
+  group_by_vla_length: false
+  parameter_ema_decay: 0.999
+  expected_global_batch_size: 128
+  optimizer_contract: adamw_all_parameters
+  enable_ddp_gradient_as_bucket_view: true
+  context_mix:
+    cot_fut_gen: 1.0
+  fast_tokenizer_type: pi_fast
+  fast_num_bins: 1000
+  fast_bpe_dir: enactive/modeling/components/fast_tokenizer/bpe_assets_pi_native
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: true
+  tune_understander_lora: false
+  freeze_vlm_visual_encoder: false
+  understander_action_grad_last_n_layers: -1
+  objectives:
+    action: 1.0
+    language:
+      weight: 1.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  loss_yaw_weight: 1.0
+  enable_knowledge_insulation: false
+  vlm_und_causal: false
+  train_diagnostics_enabled: true
+  train_diagnostics_layer_metrics_enabled: true
+  train_diagnostics_layer_metrics_interval: 100
+  train_diagnostics_layer_metrics_max_modules: 64
+  train_diagnostics_layer_rank_max_dim: 256
+  train_diagnostics_layer_rank_max_params: 32
+  train_diagnostics_interval: 10
+  train_diagnostics_norm_interval: 100
+  train_diagnostics_spike_dump: true
+  train_diagnostics_clip_dump_threshold: 0.1
+  train_diagnostics_log_mode: minimal
+  train_diagnostics_write_full_metrics: true
+
+artifact:
+  online_policy_contract: manipulation
+
+training:
+  # The CLI derives the local batch from global batch 128 and the selected topology.
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 5.0e-5
+  weight_decay: 1.0e-10
+  adam_beta1: 0.9
+  adam_beta2: 0.95
+  adam_epsilon: 1.0e-8
+  lr_scheduler_type: cosine
+  num_train_epochs: 3
+  max_steps: -1
+  warmup_steps: 100
+  max_grad_norm: 1.0
+  seed: 42
+  dataloader_num_workers: 2
+  dataloader_pin_memory: true
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 2
+  ddp_timeout: 7200
+  memory_step: 1
+  goal_step: 1
+  logging_steps: 10
+  eval_strategy: "no"
+  save_strategy: epoch
+  save_total_limit: 2
+  report_to: none

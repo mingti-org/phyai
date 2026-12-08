@@ -1,0 +1,8 @@
+action_horizon: 32
+
+# Visual history sampling belongs to Model visual_memory.history.
+shard_size: 1024
+datasets:
+- adapter: vln_ce_pose
+  path: "${ENACTIVE_VLN_CE_R2R_DATASET}"
+  key_action_horizon: 8

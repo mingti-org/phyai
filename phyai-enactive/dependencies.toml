@@ -1,0 +1,39 @@
+[habitat]
+path = "benchmarks/Habitat-Navigation-Benchmark"
+url = "https://github.com/mingti-org/Habitat-Navigation-Benchmark.git"
+commit = "03ce1deafe0d6f1e3ae5e031d15e524fc2b06d41"
+
+[navbench]
+path = "benchmarks/UE-Navigation-Benchmark"
+url = "https://github.com/mingti-org/NavBench.git"
+commit = "05ed9c347f9996febd4fcd7e599a93ac7c2366ab"
+
+[libero]
+path = "benchmarks/LIBERO"
+url = "https://github.com/Lifelong-Robot-Learning/LIBERO.git"
+commit = "f78abd68ee283de9f9be3c8f7e2a9ad60246e95c"
+
+[rlinf]
+path = "third_party/RLinf"
+url = "https://github.com/RLinf/RLinf.git"
+commit = "db66ac56d1aa4a9c8441c4026e4212b21811970d"
+
+[evtbench]
+path = "benchmarks/EVTBench"
+url = "https://github.com/mingti-org/EVTBench.git"
+commit = "993b2ceaf972f9b4ae79fefd38f94bb7f608d1d2"
+
+[insight]
+path = "benchmarks/Light-INSIGHT-Bench"
+url = "https://github.com/mingti-org/Light-INSIGHT-Bench.git"
+commit = "1314d07886377b915a71ba5bcc8abd5eecea6d10"
+
+[hm3d]
+path = "benchmarks/HM3D-ObjectNav"
+url = "https://github.com/mingti-org/HM3D-v2-Benchmark.git"
+commit = "a6ff1ca95d61a59b1c46952a55e7e5ebf1ba1e81"
+
+[ovon]
+path = "benchmarks/HM3D-OVON"
+url = "https://github.com/mingti-org/HM3D-OVON-Benchmark.git"
+commit = "8300fcc9fcd820637ac202cb43db080229f53410"

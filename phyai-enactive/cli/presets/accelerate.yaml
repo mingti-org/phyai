@@ -1,0 +1,95 @@
+# Launch presets own only process topology and the distributed backend.
+# Batch size, gradient accumulation, clipping, and precision come from runtime.
+aliases:
+  default: ds-zero2-g8
+  g2: ds-zero2-g2
+  g3: ds-zero2-g3
+  g4: ds-zero2-g4
+  g6: ds-zero2-g6
+  g7: ds-zero2-g7
+  g8: ds-zero2-g8
+  g16: ds-zero2-g16-multinode
+  g24: ds-zero2-g24-multinode
+  ddp-g16: ddp-g16-multinode
+  fsdp-g8: fsdp-full-shard-g8
+  fsdp-hsdp-g16: fsdp-hsdp-g16-multinode
+  fsdp-openpi-pi05-g2: fsdp-limit-all-gathers-g2
+  fsdp-openpi-pi05-g3: fsdp-limit-all-gathers-g3
+  fsdp-openpi-pi05-g4: fsdp-limit-all-gathers-g4
+  fsdp-openpi-pi05-g8: fsdp-limit-all-gathers-g8
+  fsdp-openpi-pi05-g16: fsdp-limit-all-gathers-g16
+  fsdp-openpi-pi05-g32: fsdp-limit-all-gathers-g32
+  fsdp-shard-grad-g8-qwen: fsdp-shard-grad-g8
+  fsdp-full-shard-g8-qwen: fsdp-full-shard-g8
+  fsdp-hsdp-g16-qwen-multinode: fsdp-hsdp-g16-multinode
+
+entries:
+  ddp-g2:
+    path: scripts/configs/runtime/accelerate/ddp_g2.yaml
+    description: single-node 2 GPU DDP
+  fsdp-limit-all-gathers-g2:
+    path: scripts/configs/runtime/accelerate/fsdp_full_shard_g2_limit_all_gathers.yaml
+    description: single-node 2 GPU FSDP FULL_SHARD with original parameters
+  fsdp-limit-all-gathers-g3:
+    path: scripts/configs/runtime/accelerate/fsdp_full_shard_g3_limit_all_gathers.yaml
+    description: single-node 3 GPU FSDP FULL_SHARD with original parameters
+  fsdp-limit-all-gathers-g4:
+    path: scripts/configs/runtime/accelerate/fsdp_full_shard_g4_limit_all_gathers.yaml
+    description: single-node 4 GPU FSDP FULL_SHARD with original parameters
+  fsdp-limit-all-gathers-g8:
+    path: scripts/configs/runtime/accelerate/fsdp_full_shard_g8_limit_all_gathers.yaml
+    description: single-node 8 GPU FSDP FULL_SHARD with original parameters
+  fsdp-limit-all-gathers-g16:
+    path: scripts/configs/runtime/accelerate/fsdp_hsdp_g16_limit_all_gathers_multinode.yaml
+    description: two-node 16 GPU FSDP HYBRID_SHARD_ZERO2 with original parameters
+  fsdp-limit-all-gathers-g32:
+    path: scripts/configs/runtime/accelerate/fsdp_hsdp_g32_limit_all_gathers_multinode.yaml
+    description: four-node 32 GPU FSDP HYBRID_SHARD_ZERO2 with original parameters
+
+  ddp-g4:
+    path: scripts/configs/runtime/accelerate/ddp_g4.yaml
+    description: single-node 4 GPU DDP
+  ddp-g8:
+    path: scripts/configs/runtime/accelerate/ddp_g8.yaml
+    description: single-node 8 GPU DDP
+  ddp-g16-multinode:
+    path: scripts/configs/runtime/accelerate/ddp_g16_multinode.yaml
+    description: two-node 16 GPU DDP
+
+  ds-zero2-g2:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g2.yaml
+    description: single-node 2 GPU DeepSpeed ZeRO-2
+  ds-zero2-g3:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g3.yaml
+    description: single-node 3 GPU DeepSpeed ZeRO-2
+  ds-zero2-g4:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g4.yaml
+    description: single-node 4 GPU DeepSpeed ZeRO-2
+  ds-zero2-g6:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g6.yaml
+    description: single-node 6 GPU DeepSpeed ZeRO-2
+  ds-zero2-g7:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g7.yaml
+    description: single-node 7 GPU DeepSpeed ZeRO-2
+  ds-zero2-g8:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g8.yaml
+    description: single-node 8 GPU DeepSpeed ZeRO-2
+  ds-zero2-g16-multinode:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g16_multinode.yaml
+    description: two-node 16 GPU DeepSpeed ZeRO-2
+  ds-zero2-g24-multinode:
+    path: scripts/configs/runtime/accelerate/ds_zero2_g24_multinode.yaml
+    description: three-node 24 GPU DeepSpeed ZeRO-2
+  ds-zero2-offload-g8:
+    path: scripts/configs/runtime/accelerate/ds_zero2_offload_g8.yaml
+    description: single-node 8 GPU DeepSpeed ZeRO-2 with optimizer CPU offload
+
+  fsdp-shard-grad-g8:
+    path: scripts/configs/runtime/accelerate/fsdp_shard_grad_g8.yaml
+    description: single-node 8 GPU FSDP SHARD_GRAD_OP
+  fsdp-full-shard-g8:
+    path: scripts/configs/runtime/accelerate/fsdp_full_shard_g8.yaml
+    description: single-node 8 GPU FSDP FULL_SHARD
+  fsdp-hsdp-g16-multinode:
+    path: scripts/configs/runtime/accelerate/fsdp_hsdp_g16_multinode.yaml
+    description: two-node 16 GPU FSDP HYBRID_SHARD_ZERO2

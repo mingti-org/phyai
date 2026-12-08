@@ -1,0 +1,45 @@
+# Attach to an operator-managed cobot-dagger stack. Match ros.domain_id and
+# ros.localhost_only to that deployment. Enactive only publishes policy targets;
+# it never launches, enables, resets, or holds the shared hardware in this mode.
+# Echoes prove forwarding by sync; joint feedback verifies tracking separately.
+schema: enactive_agx_cobot_v1
+ros:
+  setup_script: /opt/ros/humble/setup.bash
+  overlay_setup_scripts: []
+  worker_python: /usr/bin/python3
+  domain_id: 0
+  localhost_only: false
+  node_name: enactive_agx_cobot_rlt_sync
+  image_topics: {base: /camera_f/color/image_raw, left_wrist: /camera_l/color/image_raw,
+    right_wrist: /camera_r/color/image_raw}
+  joint_state_topics: {left: /puppet/joint_left, right: /puppet/joint_right}
+  joint_names: [joint0, joint1, joint2, joint3, joint4, joint5, joint6]
+  observation_timeout_s: 15.0
+  max_sensor_age_s: 1.0
+  max_sensor_skew_s: 0.5
+control:
+  model_hz: 30.0
+  publish_hz: 200.0
+  enabled_arms: [left, right]
+  command_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    0.0]
+safety:
+  position_min: [-2.65, -0.05, -3.0, -1.78, -1.25, -2.12, -0.01, -2.65, -0.05, -3.0,
+    -1.78, -1.25, -2.12, -0.01]
+  position_max: [2.65, 3.18, 0.05, 1.78, 1.25, 2.12, 0.12, 2.65, 3.18, 0.05, 1.78,
+    1.25, 2.12, 0.12]
+  position_limit_mask: [true, true, true, true, true, true, true, true, true, true,
+    true, true, true, true]
+  initial_delta_mode: chunk_envelope_clip
+  max_initial_delta: [0.65, 0.65, 0.65, 0.65, 0.65, 0.65, 0.04, 0.65, 0.65, 0.65,
+    0.65, 0.65, 0.65, 0.04]
+  max_step_delta: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.01, 0.05, 0.05, 0.05, 0.05,
+    0.05, 0.05, 0.01]
+  max_tracking_error: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.05, 0.5, 0.5, 0.5, 0.5, 0.5,
+    0.5, 0.05]
+  tracking_error_mask: [true, true, true, true, true, true, true, true, true, true,
+    true, true, true, true]
+  tracking_timeout_s: 0.25
+  wait_for_tracking_convergence: true
+controller: {kind: cobot_sync, sync_node_name: cobot_dagger_sync, echo_timeout_s: 0.25,
+  segment_stale_s: 2.5, resync_quiet_s: 1.0}

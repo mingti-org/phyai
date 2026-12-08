@@ -1,0 +1,68 @@
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: fp32
+  optimizer_precision: fp32
+  prompt_path: scripts/configs/prompts/openpi_pi05_instruction.py
+  enable_summary: false
+  group_by_vla_length: false
+  # Official OpenPI publishes ema_decay=0.999 parameters for inference.
+  parameter_ema_decay: 0.999
+  expected_global_batch_size: 256
+  optimizer_contract: adamw_all_parameters
+  enable_ddp_gradient_as_bucket_view: true
+
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: true
+  tune_understander_lora: false
+  freeze_vlm_visual_encoder: false
+  understander_action_grad_last_n_layers: -1
+
+  objectives:
+    action: 1.0
+    language:
+      weight: 1.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  loss_yaw_weight: 1.0
+  enable_knowledge_insulation: false
+  vlm_und_causal: false
+
+artifact:
+  online_policy_contract: manipulation
+
+training:
+  # The CLI derives the local batch from the official global batch contract.
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 5.0e-5
+  weight_decay: 1.0e-10
+  adam_beta1: 0.9
+  adam_beta2: 0.95
+  adam_epsilon: 1.0e-8
+  # Official OpenPI uses peak_lr == decay_lr. WSD expresses the same
+  # non-zero-first-step warmup followed by a numerically constant phase.
+  lr_scheduler_type: warmup_stable_decay
+  lr_scheduler_kwargs:
+    num_decay_steps: 0
+    min_lr_ratio: 9.99900009999e-5
+    warmup_type: linear
+  max_steps: 30000
+  warmup_steps: 10000
+  max_grad_norm: 1.0
+  seed: 42
+  dataloader_num_workers: 2
+  dataloader_pin_memory: true
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 2
+  ddp_timeout: 7200
+  memory_step: 1
+  goal_step: 1
+  logging_steps: 100
+  eval_strategy: "no"
+  save_steps: 1000
+  save_total_limit: 2
+  report_to: none
