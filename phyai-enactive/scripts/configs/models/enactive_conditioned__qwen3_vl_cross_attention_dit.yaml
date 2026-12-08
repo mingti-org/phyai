@@ -1,0 +1,17 @@
+model:
+  # conditioned keeps its component-owned MLP implementations.
+  # Full conditioned policy names both the Qwen understander and generator component stack.
+  model_type: conditioned
+
+  understander_backend: qwen3_vl
+
+  conditioned_action_core: cross_attention_dit
+  conditioned_condition_source: understander_hidden_states
+  conditioned_condition_layer_index: -1
+  conditioned_condition_visual_layer_index: 14
+  conditioned_condition_projector: qformer
+
+
+  action_dim: 32
+  bridge_use_two_stream: false
+  bridge_use_per_token_output_proj: true

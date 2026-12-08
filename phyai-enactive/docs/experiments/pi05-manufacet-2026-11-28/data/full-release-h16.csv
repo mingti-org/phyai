@@ -1,0 +1,12 @@
+measurement,run,local_batch,workers_per_rank,method,samples_per_second
+cpu_loader,20-batch-windows,32,4,numpy,103.58
+cpu_loader,20-batch-windows,32,4,shared_rgb,105.27
+cpu_loader,40-batch-windows,32,4,numpy,93.00
+cpu_loader,40-batch-windows,32,4,shared_rgb,106.15
+cpu_loader,pooled,32,4,numpy,96.28
+cpu_loader,pooled,32,4,shared_rgb,105.86
+node14_training,20896,64,8,numpy,147.58
+node14_training,20896,96,8,numpy,149.23
+node14_training,20906,144,8,shared_rgb,172.96
+node14_training_verified,20920,144,8,shared_rgb,172.40
+node14_formal_steps_20_to_120,20927,144,8,shared_rgb,172.46

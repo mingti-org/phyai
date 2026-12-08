@@ -22,6 +22,7 @@ length-sort = true
 package = false
 
 [tool.uv.workspace]
+exclude = ["phyai-enactive"]
 members = ["phyai", "phyai-kernel", "phyai-ext", "phyai-model-optimizer", "phyai-utils-tools", "phyai-gateway"]
 
 [tool.uv.sources]

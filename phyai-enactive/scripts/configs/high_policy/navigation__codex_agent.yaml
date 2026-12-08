@@ -1,0 +1,23 @@
+provider: codex_agent
+
+strict: true
+segment_max_action_calls: 20
+segment_stagnation_action_calls: 3
+instruction_mode: replace
+prompt_style: mrr_instruction
+
+codex_agent:
+  max_images: 13
+  timeout_s: 180
+  model: ""
+  reasoning_effort: medium
+  max_output_tokens: 1536
+  max_tool_rounds: 4
+  max_retries: 2
+  retry_backoff_s: 1.0
+  stop_min_confidence: 0.85
+  response_path: ""
+  strict: false
+  failure_cooldown_calls: 2
+  fallback_ttl_calls: 2
+  persistent_notebook: ""

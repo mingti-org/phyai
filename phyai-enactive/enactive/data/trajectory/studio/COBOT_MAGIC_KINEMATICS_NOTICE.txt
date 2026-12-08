@@ -1,0 +1,22 @@
+Cobot Magic / PiPER kinematic transform notice
+
+The fixed dual-arm base transforms, six revolute joint transforms, gripper
+center offset, and D435 eye-in-hand mount transforms used by kinematics.py were derived from the
+official AgileX Robotics Mobile ALOHA simulation repository at revision:
+
+f799ae0192c0c2bbd502ec4d9bbec8c2633acd1a
+https://github.com/agilexrobotics/mobile_aloha_sim
+
+The selected model is:
+aloha_new_description/urdf/aloha_tracer2_d435_dark.urdf
+
+The D435 color optical-axis convention is composed from the same revision's
+realsense2_description/urdf/_d435.urdf.xacro. Dataset camera intrinsics are not
+present, so the registered mount supplies pose only and no inferred FOV.
+The wrist cameras in the selected Cobot model are already mesh-aligned; the
+optical transform is therefore applied relative to that mesh frame exactly
+once. The PiPER tool-forward and jaw-opening axes remain separate model axes.
+
+Its ROS package metadata declares the robot description as BSD licensed.
+Only numeric transforms and topology are reproduced here; no meshes, launch
+files, or executable source from the external repository are distributed.

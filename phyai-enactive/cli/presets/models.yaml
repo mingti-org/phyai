@@ -1,0 +1,231 @@
+# 模型 preset entry 命名规则：
+#   <family>-<understander-route>-<family-specific-component-slots>
+# entry 必须包含目标 YAML 的 understander route；短名只允许作为 alias。
+# Model entry 不携带 Data Horizon 或 Accelerate GPU 拓扑。
+#
+# 每个 entry 可选字段（用于 `enactive gpu` / `enactive train` 估算单卡 batch 容量）：
+#   vram_per_sample_gb: float   # 在 80GB H100 上量出来的 per-sample 增量显存
+#   base_vram_overhead_gb: float  # understander+optimizer+DDP 常驻显存
+# 数值来自真实训练历史（Run31 b10 / Run33b b8 / Run33c b6 在 80GB H100 实测），
+# 跨 GPU family 按 (vram_total - overhead) 线性外推。VGGT 1B frozen 权重计入 overhead。
+aliases:
+  default: layerwise-qwen3-vl-action-video-vit-gen
+  smoke-tiny: tiny-smoke
+  pi0-fast: understander-paligemma-native-und
+  pi05: layerwise-paligemma-action-native-und-gelu-tanh-prefix-attention-scaled-dot-product
+  pi05-rlt: layerwise-paligemma-action-native-und-rlt-gelu-tanh
+  pi05-rlt-actor-critic: layerwise-paligemma-action-native-und-rlt-actor-critic-gelu-tanh
+  pi05-rlt-eager: layerwise-paligemma-action-native-und-rlt-mot-attention-qk-softmax-fp32
+  pi05-rlt-actor-critic-eager: layerwise-paligemma-action-native-und-rlt-actor-critic-mot-attention-qk-softmax-fp32
+  pi05-openpi: layerwise-paligemma-action-native-und
+  pi05-rlinf: layerwise-paligemma-action-native-und-vision-packed-qkv
+  pi05-video-vit: layerwise-paligemma-action-video-vit-und
+
+  dm05: layerwise-gemma3-action-native-und
+  psi0-vla: conditioned-qwen3-vl-joint-attention-dit
+  cosmos3-nano-video: layerwise-native-video-action-nano
+  dreamzero-droid: generator-wan2-1-i2v-14b-umt5-xxl-clip-vit-h-14-droid
+  dreamzero-5b-train: generator-wan2-2-ti2v-5b-umt5-xxl-clip-vit-h-14-droid
+  wan-droid-5b-small: generator-wan2-2-ti2v-5b-umt5-large-clip-vit-l-14-droid
+
+  qwen3-vl-video-vit: layerwise-qwen3-vl-action-video-vit-gen
+  qwen3-vl-native: layerwise-qwen3-vl-action-native-gen
+  qwen3-vl-cognitive-map: layerwise-qwen3-vl-action-video-vit-gen-slot-mlp-cognitive-map
+  qwen3-vl-native-vggt: layerwise-qwen3-vl-action-native-gen-vggt-omega-geometry
+  qwen3-vl-video-vit-vggt: layerwise-qwen3-vl-action-video-vit-gen-vggt-omega-geometry
+
+entries:
+  understander-paligemma-native-und:
+    path: scripts/configs/models/enactive_understander__paligemma_native_und_state.yaml
+    description: PaliGemma predicts action tokens autoregressively with native vision and state in the prompt
+  tiny-smoke:
+    path: scripts/configs/models/enactive_tiny__smoke.yaml
+    description: Deterministic CPU-only EnactiveBase checkpoint for installation smoke tests
+    vram_per_sample_gb: 0.0
+    base_vram_overhead_gb: 0.0
+  layerwise-qwen3-5-0p8-action-video-vit-gen:
+    path: scripts/configs/models/enactive_layerwise__qwen3_5_0p8_action_video_vit_gen_state.yaml
+    description: Qwen3.5-0.8B + Enactive action-flow; 24-layer full-attention generator + video_vit + gen state
+    vram_per_sample_gb: 3.5
+    base_vram_overhead_gb: 24
+  layerwise-qwen3-vl-action-video-vit-gen:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_gen_state.yaml
+    description: Qwen3-VL + Enactive action-flow; video_vit visual memory + gen state
+    vram_per_sample_gb: 4.5
+    # H20/A100 实训里 b12-ga1 容易被 transient activation / DS buffer 打爆；
+    # 用更保守的 overhead 让 `enactive gpu --model default` 推荐 b10-ga1。
+    base_vram_overhead_gb: 32
+  layerwise-qwen3-vl-action-video-vit-gen-slot-mlp-cognitive-map:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_gen_state_slot_mlp_cognitive_map.yaml
+    description: Qwen3-VL + Enactive action-flow; video_vit + slot-aware CognitiveMap-v0 + gen state
+    vram_per_sample_gb: 4.8
+    base_vram_overhead_gb: 33
+  layerwise-qwen3-vl-action-video-vit-gen-discrete-action-classifier:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_gen_state_discrete_action_classifier.yaml
+    description: Qwen3-VL + Enactive action-flow; video_vit visual memory + gen state + discrete next-action auxiliary head
+    vram_per_sample_gb: 4.5
+    base_vram_overhead_gb: 32
+  layerwise-qwen3-vl-action-video-vit-und:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_und_state.yaml
+    description: Qwen3-VL + Enactive action-flow; video_vit visual memory + und state
+    vram_per_sample_gb: 4.5
+    base_vram_overhead_gb: 32
+  layerwise-qwen3-vl-action-native-gen:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_native_gen_state.yaml
+    description: Qwen3-VL + Enactive action-flow; native visual memory + gen state
+    vram_per_sample_gb: 2.5
+    base_vram_overhead_gb: 22
+  layerwise-qwen3-vl-action-native-und:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_native_und_state.yaml
+    description: Qwen3-VL + Enactive action-flow; native visual memory + und state
+    vram_per_sample_gb: 2.5
+    base_vram_overhead_gb: 22
+  layerwise-qwen3-vl-action-native-gen-vggt-omega-geometry:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_native_gen_state_vggt_omega_geometry.yaml
+    description: Qwen3-VL + Enactive action-flow; native visual memory + VGGT geometry memory + gen state
+    vram_per_sample_gb: 5.5
+    base_vram_overhead_gb: 30
+  layerwise-qwen3-vl-action-video-vit-gen-vggt-omega-geometry:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_gen_state_vggt_omega_geometry.yaml
+    description: Qwen3-VL + Enactive action-flow; video_vit + additive VGGT geometry + gen state
+    vram_per_sample_gb: 7.5
+    base_vram_overhead_gb: 30
+  layerwise-qwen3-vl-action-video-vit-und-g1-init:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_video_vit_und_state_g1_init.yaml
+    description: Qwen3-VL + Enactive action-flow; G1 init + video_vit visual memory + und state
+    vram_per_sample_gb: 4.5
+    base_vram_overhead_gb: 25
+  layerwise-qwen3-vl-action-native-und-g1-init:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_action_native_und_state_g1_init.yaml
+    description: Qwen3-VL + Enactive action-flow; G1 init + native visual memory + und state
+    vram_per_sample_gb: 2.5
+    base_vram_overhead_gb: 22
+
+  layerwise-paligemma2-action-video-vit-gen:
+    path: scripts/configs/models/enactive_layerwise__paligemma2_action_video_vit_gen_state.yaml
+    description: PaliGemma2 + Enactive action-flow; video_vit visual memory + gen state
+    vram_per_sample_gb: 5.0
+    base_vram_overhead_gb: 25
+  layerwise-paligemma2-action-native-gen:
+    path: scripts/configs/models/enactive_layerwise__paligemma2_action_native_gen_state.yaml
+    description: PaliGemma2 + Enactive action-flow; native visual memory + gen state
+    vram_per_sample_gb: 3.0
+    base_vram_overhead_gb: 22
+  layerwise-paligemma2-action-video-vit-und:
+    path: scripts/configs/models/enactive_layerwise__paligemma2_action_video_vit_und_state.yaml
+    description: PaliGemma2 + Enactive action-flow; 1024/4096 generator width, video_vit + und state; not official π₀.₅
+    vram_per_sample_gb: 5.0
+    base_vram_overhead_gb: 25
+  layerwise-paligemma2-action-native-und:
+    path: scripts/configs/models/enactive_layerwise__paligemma2_action_native_und_state.yaml
+    description: PaliGemma2 + Enactive action-flow; 1024/4096 generator width, native visual memory + und state; not official π₀.₅
+    vram_per_sample_gb: 3.0
+    base_vram_overhead_gb: 22
+
+  layerwise-gemma3-action-native-gen:
+    path: scripts/configs/models/enactive_layerwise__gemma3_action_native_gen_state.yaml
+    description: Enactive Gemma3 action-flow with generator-side state; differs from the DM0.5 state route
+
+  layerwise-gemma3-action-native-und-mot-attention-qk-softmax-fp32:
+    path: scripts/configs/models/enactive_layerwise__gemma3_action_native_und_state_mot_attention_qk_softmax_fp32.yaml
+    description: Gemma3 action-flow with und state and qk_softmax_fp32 / torch_eager attention; operator comparison for imported OpenDM weights
+
+  layerwise-gemma3-action-native-und:
+    path: scripts/configs/models/enactive_layerwise__gemma3_action_native_und_state.yaml
+    description: DM0.5 neural-network import route with Gemma3 eager text and SDPA action attention; full policy input alignment is separate
+
+  layerwise-paligemma-action-video-vit-und:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_video_vit_und_state.yaml
+    description: PaliGemma π₀.₅-derived VideoViT with first-order Flax GELU and fused Triton GLU/RMSNorm/RoPE/gated residual
+    vram_per_sample_gb: 5.0
+    base_vram_overhead_gb: 25
+  layerwise-paligemma-action-native-und-vision-packed-qkv:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_vision_packed_qkv.yaml
+    description: Pi05 numerical-comparison operators with joint qk_softmax_fp32 / torch_eager attention, erf / torch_gelu GELU, and activation_product / torch_compile GLU; RLinf parity also requires matched imported weights, inputs, precision and runtime
+  layerwise-paligemma-action-native-und:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state.yaml
+    description: OpenPI π₀.₅ numerical reference using SDPA attention and Flax tanh-GELU for LIBERO lockstep and compatible base initialization
+    vram_per_sample_gb: 3.0
+    base_vram_overhead_gb: 22
+    accelerate_prefer_backend: fsdp-limit-all-gathers
+  layerwise-paligemma-action-native-und-gelu-tanh-prefix-attention-scaled-dot-product:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_gelu_tanh_prefix_attention_scaled_dot_product.yaml
+    description: Native-vision π₀.₅ training recipe with SDPA for the language prefix, MoT and vision, Torch tanh-GELU and fused Triton GLU/RMSNorm/RoPE/gated residual
+    accelerate_prefer_backend: fsdp-limit-all-gathers
+  layerwise-paligemma-action-native-und-rlt-gelu-tanh:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_rlt_gelu_tanh.yaml
+    description: Stage 1 RLT feature policy with Torch tanh-GELU, MoT and vision SDPA, and fused Triton operators
+    accelerate_prefer_backend: fsdp-limit-all-gathers
+  layerwise-paligemma-action-native-und-rlt-actor-critic-gelu-tanh:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_rlt_actor_critic_gelu_tanh.yaml
+    description: Stage 2 Model with the optimized RLT feature policy, identity Actor and projected twin Critics
+    accelerate_prefer_backend: fsdp-limit-all-gathers
+  layerwise-paligemma-action-native-und-rlt-mot-attention-qk-softmax-fp32:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_rlt_mot_attention_qk_softmax_fp32.yaml
+    description: Stage 1 RLT feature policy with eager FP32-softmax MoT attention and Flax tanh-GELU
+  layerwise-paligemma-action-native-und-rlt-actor-critic-mot-attention-qk-softmax-fp32:
+    path: scripts/configs/models/enactive_layerwise__paligemma_action_native_und_state_rlt_actor_critic_mot_attention_qk_softmax_fp32.yaml
+    description: Stage 2 Model with the eager RLT feature policy, tanh Actor and unprojected twin Critics
+
+  conditioned-qwen3-vl-cross-attention-dit:
+    path: scripts/configs/models/enactive_conditioned__qwen3_vl_cross_attention_dit.yaml
+    description: Enactive Qwen3-VL conditioned policy with cross-attention DiT; partial GR00T/DepthAnything initialization, not a full GR00T policy
+    vram_per_sample_gb: 8.0
+    base_vram_overhead_gb: 28
+  conditioned-qwen3-vl-joint-attention-dit:
+    path: scripts/configs/models/enactive_conditioned__qwen3_vl_joint_attention_dit.yaml
+    description: Psi0 System-2/1 VLA import route with Qwen3-VL and joint attention DiT; excludes the System-0 controller
+    vram_per_sample_gb: 3.0
+    base_vram_overhead_gb: 24
+
+  layerwise-qwen3-vl-video-action-omni-2p2:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_video_action_omni_2p2.yaml
+    description: Enactive Qwen3-VL 2B+2B packed video/action model; own composition using Cosmos3 VAE priors
+    vram_per_sample_gb: 5.0
+    base_vram_overhead_gb: 28
+
+  layerwise-qwen3-vl-video-action-world-action-omni-2p2:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_video_action_world_action_omni_2p2.yaml
+    description: Enactive Qwen3-VL 2B+2B world-action experiment with latent-action bridge and action factorization
+    vram_per_sample_gb: 5.8
+    base_vram_overhead_gb: 29
+
+  layerwise-qwen3-vl-video-action-factorized-action-omni-2p2:
+    path: scripts/configs/models/enactive_layerwise__qwen3_vl_video_action_factorized_action_omni_2p2.yaml
+    description: Enactive Qwen3-VL 2B+2B factorized-action experiment; latent-action off, mobility/manipulation FFN experts on
+    vram_per_sample_gb: 5.6
+    base_vram_overhead_gb: 29
+
+  layerwise-qwen3-5-0p8-video-action-factorized-action-omni:
+    path: scripts/configs/models/enactive_layerwise__qwen3_5_0p8_video_action_factorized_action_omni.yaml
+    description: Enactive Qwen3.5-0.8B hybrid understander with packed factorized video/action generator
+    vram_per_sample_gb: 4.0
+    base_vram_overhead_gb: 24
+
+  layerwise-native-video-action-nano:
+    path: scripts/configs/models/enactive_layerwise__native_video_action_nano.yaml
+    description: Cosmos3-Nano video/action subpath import; sound and understander ViT disabled, not Policy-DROID
+    vram_per_sample_gb: 4.0
+    base_vram_overhead_gb: 24
+
+  generator-wan2-1-i2v-14b-umt5-xxl-clip-vit-h-14-droid:
+    path: scripts/configs/models/enactive_generator__wan2_1_i2v_14b_umt5_xxl_clip_vit_h_14_droid.yaml
+    description: DreamZero-DROID 14B structure and full-checkpoint import route; Wan-only prior initialization is not the trained policy
+    # Wan generator、冻结编码器/VAE 与单 sample 33-frame video 的显存估算，
+    # 不是当前软件/硬件组合的实测容量；正式启动仍需按实际精度和拓扑探测。
+    vram_per_sample_gb: 12.0
+    base_vram_overhead_gb: 56
+
+  generator-wan2-2-ti2v-5b-umt5-xxl-clip-vit-h-14-droid:
+    path: scripts/configs/models/enactive_generator__wan2_2_ti2v_5b_umt5_xxl_clip_vit_h_14_droid.yaml
+    description: Upstream DreamZero Wan2.2-TI2V-5B training recipe; Wan prior initialization does not provide a trained DROID policy
+    # 5B trainable generator (~5.6B) + 160x320 video (frame_seqlen 50) → far below
+    # the 14B numbers; estimate, retune after a real run.
+    vram_per_sample_gb: 6.0
+    base_vram_overhead_gb: 36
+
+  generator-wan2-2-ti2v-5b-umt5-large-clip-vit-l-14-droid:
+    path: scripts/configs/models/enactive_generator__wan2_2_ti2v_5b_umt5_large_clip_vit_l_14_droid.yaml
+    description: Enactive 5B-small experiment with Wan2.2 DiT/VAE38 and smaller UMT5/CLIP encoders; no complete public model counterpart
+    vram_per_sample_gb: 5.0
+    base_vram_overhead_gb: 28

@@ -1,0 +1,133 @@
+{
+  "rows": [
+    {
+      "episode": 1015,
+      "frame": 105,
+      "last_frame": 154,
+      "training_anchors": [
+        1002
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 1037,
+      "frame": 41,
+      "last_frame": 90,
+      "training_anchors": [
+        1955
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 1009,
+      "frame": 1588,
+      "last_frame": 1637,
+      "training_anchors": [
+        2066,
+        1263
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 1018,
+      "frame": 630,
+      "last_frame": 679,
+      "training_anchors": [
+        991
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 1019,
+      "frame": 1843,
+      "last_frame": 1892,
+      "training_anchors": [
+        580,
+        1444
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 893,
+      "frame": 1730,
+      "last_frame": 1779,
+      "training_anchors": [
+        2207
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 995,
+      "frame": 2228,
+      "last_frame": 2277,
+      "training_anchors": [
+        1583
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    },
+    {
+      "episode": 1026,
+      "frame": 2575,
+      "last_frame": 2624,
+      "training_anchors": [
+        1929,
+        1839
+      ],
+      "view2_source": "mean_image:0513_0520_wrist2_mean_0602.jpg",
+      "task_index": 0
+    }
+  ],
+  "fixture": {
+    "dataset": "/data/share/datasets/force_tactile/ManuFacet-1K/Facet0-1",
+    "release_id": "facet0_1_10hz_v1",
+    "prompt": "Install the CPU in its socket.",
+    "camera_order": [
+      "observation.images.view1",
+      "observation.images.hand",
+      "observation.images.view2"
+    ],
+    "state_fields": [
+      "x",
+      "y",
+      "z",
+      "rx",
+      "ry",
+      "rz",
+      "gripper",
+      "fx",
+      "fy",
+      "fz",
+      "tx",
+      "ty",
+      "tz"
+    ],
+    "action_fields": [
+      "x",
+      "y",
+      "z",
+      "rx",
+      "ry",
+      "rz",
+      "gripper"
+    ],
+    "seed": 42,
+    "horizon": 50,
+    "normalization_episodes": 48,
+    "normalization_frames": 117393,
+    "tokenizer": "/data/share/models/paligemma-3b-pt-224/tokenizer.model",
+    "weights": "/data/share/models/pi05_base_lerobot/model.safetensors",
+    "inputs_sha256": "b707e83c6f76666dec41dfcb1e6053d28d8933da805242b46a507a4838b2d08a",
+    "history_sha256": "79e00193ee0bb8d24873f2d6ae5015118b08ccd6105043bc8120e5d01e42fa35"
+  },
+  "seed": 271828,
+  "training_rows": 64,
+  "horizon": 50,
+  "normalization_sha256": "42421ed5a76157af69b8a2a378d902566d0be0f0fb5143e5a1e767019cd41699"
+}

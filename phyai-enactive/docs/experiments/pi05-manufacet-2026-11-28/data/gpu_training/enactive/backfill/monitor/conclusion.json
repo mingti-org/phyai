@@ -1,0 +1,83 @@
+{
+  "coverage": "8/8",
+  "step_rows": 160,
+  "paired_action_rows": 72,
+  "coordinate_rows": 56,
+  "official_gpu_job": "20598",
+  "official_node": "H800-node14",
+  "official_gpus": 8,
+  "per_yaml": {
+    "enactive_layerwise__paligemma_action_native_und_state_pi05.yaml": {
+      "job": "20599",
+      "gpus": 8,
+      "accumulation_steps": 1,
+      "after_rmse": 0.009105239365582454,
+      "final_velocity_rmse7": 0.014533478271645138
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_bootstrap_mot_attention_qk_softmax_fp32_torch_eager.yaml": {
+      "job": "20595",
+      "gpus": 8,
+      "accumulation_steps": 1,
+      "after_rmse": 0.01299616981769788,
+      "final_velocity_rmse7": 0.01642026668590275
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_gelu_tanh_torch_gelu.yaml": {
+      "job": "20599",
+      "gpus": 8,
+      "accumulation_steps": 1,
+      "after_rmse": 0.01625845659492879,
+      "final_velocity_rmse7": 0.021204175506767082
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_gelu_tanh_torch_gelu_mot_attention_scaled_dot_product_flash_attention_2.yaml": {
+      "job": "20695",
+      "gpus": 2,
+      "accumulation_steps": 4,
+      "after_rmse": 0.019136398404022776,
+      "final_velocity_rmse7": 0.023934822141588603
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_mot_attention_qk_softmax_fp32_torch_eager.yaml": {
+      "job": "20697",
+      "gpus": 2,
+      "accumulation_steps": 4,
+      "after_rmse": 0.012899779580353222,
+      "final_velocity_rmse7": 0.020072414060772474
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_mot_attention_scaled_dot_product_flash_attention_2.yaml": {
+      "job": "20698",
+      "gpus": 2,
+      "accumulation_steps": 4,
+      "after_rmse": 0.010166036535741465,
+      "final_velocity_rmse7": 0.01599756959408461
+    },
+    "enactive_layerwise__paligemma_action_native_und_state_pi05_rlinf.yaml": {
+      "job": "20699",
+      "gpus": 2,
+      "accumulation_steps": 4,
+      "after_rmse": 0.01676650745951972,
+      "final_velocity_rmse7": 0.02049546495739069
+    },
+    "enactive_layerwise__paligemma_action_video_vit_und_state_pi05.yaml": {
+      "job": "20700",
+      "gpus": 2,
+      "accumulation_steps": 4,
+      "after_rmse": 0.010785224045998196,
+      "final_velocity_rmse7": 0.01656496454931779
+    }
+  },
+  "report_job": "20703",
+  "reports": {
+    "md": "/home/yrj/Enactive/outputs/training_analysis/pi05_yaml_review_20261127/REPORT.md",
+    "html": "/home/yrj/Enactive/outputs/training_analysis/pi05_yaml_review_20261127/REPORT.html",
+    "pdf": "/home/yrj/Enactive/outputs/training_analysis/pi05_yaml_review_20261127/REPORT.pdf"
+  },
+  "topology": {
+    "yaml": "enactive_layerwise__paligemma_action_native_und_state_pi05.yaml",
+    "steps": 20,
+    "two_gpu_job": "20615",
+    "eight_gpu_job": "20599",
+    "before_rmse": 0.0,
+    "after_rmse": 0.00741997,
+    "final_velocity_rmse7": 0.012268407533753856,
+    "final_projection_rmse": 2.4321150164851756e-06
+  }
+}

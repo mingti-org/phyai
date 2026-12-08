@@ -1,0 +1,21 @@
+# Single-node 4 GPU FSDP FULL_SHARD topology.
+# FULL_SHARD matches official JAX sharding of parameters, gradients, AdamW
+# state, and FP32 EMA across the four-device FSDP axis.
+
+debug: false
+distributed_type: FSDP
+# Compute precision is selected by runtime.compute_precision.
+num_machines: 1
+num_processes: 4
+rdzv_backend: static
+same_network: true
+fsdp_config:
+  fsdp_version: 1
+  fsdp_sharding_strategy: FULL_SHARD
+  fsdp_backward_prefetch: BACKWARD_PRE
+  fsdp_forward_prefetch: false
+  fsdp_state_dict_type: SHARDED_STATE_DICT
+  fsdp_offload_params: false
+  fsdp_cpu_ram_efficient_loading: false
+  fsdp_sync_module_states: true
+  fsdp_use_orig_params: true

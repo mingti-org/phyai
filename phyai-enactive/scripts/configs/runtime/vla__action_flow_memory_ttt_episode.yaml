@@ -1,0 +1,39 @@
+# Train recurrent memory on complete episodes. Enable joint generator training
+# with train_architecture=full and tune_dit=true; optional distillation uses
+# policy_teacher_checkpoint, policy_teacher_prompt_path, policy_distillation_weight.
+runtime:
+  use_gradient_checkpointing: false
+  gradient_checkpointing_understander: false
+  gradient_checkpointing_generator: false
+  expected_global_batch_size: 8
+  compute_precision: bf16
+  parameter_precision: bf16
+  optimizer_precision: fp32
+  prompt_path: scripts/configs/prompts/cot_current4view_only.py
+  context_mix:
+    none: 1.0
+  sequence_tbptt_segment_length: 16
+  train_architecture: memory_only
+  tune_bridge: false
+  tune_dit: false
+  tune_vlm: false
+  tune_understander_lora: false
+  objectives:
+    action: 1.0
+    language:
+      weight: 0.0
+      target: language
+  enable_summary: false
+  long_sample_policy: error
+  batch_memory_budget_policy: off
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-5
+  num_train_epochs: 1
+  max_grad_norm: 5.0
+  seed: 42
+  dataloader_num_workers: 0
+  eval_strategy: "no"
+  save_steps: 500
+  report_to: none

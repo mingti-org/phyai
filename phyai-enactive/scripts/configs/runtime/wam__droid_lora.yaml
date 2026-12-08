@@ -1,0 +1,46 @@
+# Generator DROID training runtime — LoRA variant.
+#
+# Identical to wam__droid.yaml except train_architecture=lora: freeze the base
+# DiT + text/image/VAE and train only the LoRA adapters + action/state heads
+# (+ the randomly-initialised img_emb / cross-attn image projections). Tiny
+# optimizer state → fits a SINGLE GPU with ZeRO-2 and NO CPU offload.
+#
+# train_architecture is a training choice owned by the runtime config. The
+# same model checkpoint trains full (wam-droid runtime) or LoRA (this runtime).
+#
+# Matches reference droid_training_wan22.sh (train_architecture=lora, zero2.json).
+
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  expected_global_batch_size: 1
+  objectives:
+    action: 1.0
+    language:
+      weight: 1.0
+      target: language
+  prompt_path: scripts/configs/prompts/wam_cotrain.py
+  train_architecture: lora
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-5
+  weight_decay: 1.0e-5
+  lr_scheduler_type: constant_with_warmup
+  warmup_ratio: 0.05
+  max_grad_norm: 1.0
+  max_steps: 5            # short smoke; raise / switch to num_train_epochs for real runs
+  seed: 42
+  dataloader_num_workers: 2
+  dataloader_pin_memory: false
+  dataloader_persistent_workers: false
+  ddp_timeout: 7200
+  tf32: true
+  logging_steps: 1
+  eval_strategy: "no"
+  eval_steps: -1
+  save_steps: 1000
+  save_total_limit: 2
+  report_to: none

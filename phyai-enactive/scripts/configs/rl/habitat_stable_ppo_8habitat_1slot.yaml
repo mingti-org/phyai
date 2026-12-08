@@ -1,0 +1,128 @@
+cluster:
+  component_placement:
+    actor: 0-0
+    rollout: 0-7
+    env:
+      node_group: node
+      placement: 0:0-7
+algorithm:
+  name: ppo
+  reward_type: chunk_level
+  logprob_type: token_level
+  entropy_type: token_level
+  group_size: 1
+  rollout_epoch: 2
+  update_epoch: 1
+  gamma: 0.99
+  gae_lambda: 0.95
+  normalize_advantages: true
+  advantage_clip: 2.0
+  calculate_entropy: true
+  entropy_bonus: 0.0
+  kl_beta: 0.08
+  kl_penalty_type: low_var_kl
+  clip_ratio_high: 0.02
+  clip_ratio_low: 0.02
+  clip_log_ratio_min: -0.08
+  clip_log_ratio_max: 0.08
+  policy_skip_max_abs_kl: 0.12
+  policy_skip_max_clip_fraction: 0.6
+  policy_skip_max_ratio_abs: 0.15
+  value_clip: 0.1
+  huber_delta: 2.0
+reward:
+  type: navigation_progress
+  progress_scale: 1.0
+  max_progress_reward: 1.5
+  success_bonus: 2.0
+  collision_penalty: 0.05
+  negative_progress_penalty: 0.75
+  step_penalty: 0.005
+  truncation_penalty: 1.0
+  terminal_failure_penalty: 0.5
+  off_path_penalty: 0.15
+  off_path_margin_m: 1.0
+  final_distance_penalty: 0.08
+  final_distance_margin_m: 1.0
+model:
+  compute_precision: bf16
+  trainable_scope: expert
+  value_after_vlm: true
+  value_pooling: masked_mean
+  detach_critic_input: true
+  model_path: ${ENACTIVE_RL_MODEL_PATH}
+  encoder_seq_length: 512
+rollout:
+  num_inference_steps: 4
+  noise_method: flow_sde
+  noise_level: 0.20
+  joint_logprob: true
+env:
+  backend: habitat
+  auto_reset: true
+  max_steps_per_rollout_epoch: 512
+  max_episode_steps: 500
+  eval_video_cfg:
+    save_video: true
+    fps: 6
+  habitat:
+    mode: remote
+    episode_pool_size: 512
+    task_limit: 256
+    task_offset: 0
+    shuffle_tasks: true
+    task_seed: 20260708
+    chunk_execute_horizon: 8
+    root: ${ENACTIVE_HABITAT_ROOT:-benchmarks/Habitat-Navigation-Benchmark}
+    config_path: ${ENACTIVE_HABITAT_CONFIG:-scripts/eval/configs/vln_r2r_no_oracle.yaml}
+    eval_split: val_unseen
+    success_distance: 1.0
+    max_act_calls: 500
+    outcome_log_layout: task_jsonl
+    timeout: 180
+    worker_supervisor:
+      url: http://${ENACTIVE_HABITAT_SUPERVISOR_HOST:-127.0.0.1}:5899
+      start_services: true
+      stop_services_on_close: true
+      service_ready_timeout: 60
+      worker_ready_timeout: 180
+      ready_poll_interval: 1.0
+training:
+  learning_rate: 2.0e-07
+  value_lr: 8.0e-07
+  micro_batch_size: 8
+  global_batch_size: 192
+  max_epochs: 64
+  max_steps: 64
+  save_interval: 8
+  output_dir: outputs/rl/habitat
+  experiment_name: stable_ppo_progress_8habitat_1slot
+  log_processor_lengths: true
+  fsdp_use_orig_params: true
+data:
+  rollout_batch_size: 16
+workers:
+- env_id: habitat_0
+  url: http://${ENACTIVE_HABITAT_WORKER0_HOST:-127.0.0.1}:5901
+  slots_per_worker: 1
+- env_id: habitat_1
+  url: http://${ENACTIVE_HABITAT_WORKER1_HOST:-127.0.0.1}:5902
+  slots_per_worker: 1
+- env_id: habitat_2
+  url: http://${ENACTIVE_HABITAT_WORKER2_HOST:-127.0.0.1}:5903
+  slots_per_worker: 1
+- env_id: habitat_3
+  url: http://${ENACTIVE_HABITAT_WORKER3_HOST:-127.0.0.1}:5904
+  slots_per_worker: 1
+- env_id: habitat_4
+  url: http://${ENACTIVE_HABITAT_WORKER4_HOST:-127.0.0.1}:5905
+  slots_per_worker: 1
+- env_id: habitat_5
+  url: http://${ENACTIVE_HABITAT_WORKER5_HOST:-127.0.0.1}:5906
+  slots_per_worker: 1
+- env_id: habitat_6
+  url: http://${ENACTIVE_HABITAT_WORKER6_HOST:-127.0.0.1}:5907
+  slots_per_worker: 1
+- env_id: habitat_7
+  url: http://${ENACTIVE_HABITAT_WORKER7_HOST:-127.0.0.1}:5908
+  slots_per_worker: 1

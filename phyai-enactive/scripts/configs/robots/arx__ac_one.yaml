@@ -1,0 +1,65 @@
+# AC One official v2_joint_control.launch.py + ROS2_AC-one_Play topics.
+# Set control.model_hz to the physical action FPS of the training data (15 or 30).
+# Requires arm_end_type=2 and position gripper control; never run master publishers concurrently.
+# Dashboard: Enable sends the ready pose; RUN sends the policy start pose and starts inference.
+# Ready/policy poses follow upstream inference.py.
+schema: enactive_arx_v1
+robot_model: x5_2025
+ros:
+  setup_script: /opt/ros/humble/setup.bash
+  overlay_setup_scripts: []  # Add the installed ARX workspace setup.bash for this robot.
+  worker_python: /usr/bin/python3
+  domain_id: 0
+  localhost_only: false
+  node_name: enactive_arx_ac_one
+  image_topics:
+    base: /camera/camera_h/color/image_rect_raw/compressed
+    left_wrist: /camera/camera_l/color/image_rect_raw/compressed
+    right_wrist: /camera/camera_r/color/image_rect_raw/compressed
+  joint_state_topics:
+    left: /arm_slave_l_status
+    right: /arm_slave_r_status
+  joint_command_topics:
+    left: /arm_master_l_status
+    right: /arm_master_r_status
+  observation_timeout_s: 15.0
+  image_transport: compressed
+control:
+  model_hz: 30.0
+  publish_hz: 200.0
+  enabled_arms:
+  - left
+  - right
+  command_interface: remote_slave
+startup:
+  transition_s: 2.0
+  ready_position:
+  - 0.0
+  - 0.948
+  - 0.858
+  - -0.573
+  - 0.0
+  - 0.0
+  - -2.8
+  - 0.0
+  - 0.948
+  - 0.858
+  - -0.573
+  - 0.0
+  - 0.0
+  - -2.8
+  policy_position:
+  - 0.0
+  - 0.948
+  - 0.858
+  - -0.573
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.948
+  - 0.858
+  - -0.573
+  - 0.0
+  - 0.0
+  - 0.0

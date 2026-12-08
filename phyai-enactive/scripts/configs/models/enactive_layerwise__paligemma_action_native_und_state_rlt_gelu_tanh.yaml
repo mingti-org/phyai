@@ -1,0 +1,41 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  understander_backend: paligemma
+  understander_architecture:
+    text_config: {hidden_size: 2048, intermediate_size: 16384, num_hidden_layers: 18, num_attention_heads: 8, num_key_value_heads: 1}
+    vision_config: {hidden_size: 1152, num_hidden_layers: 27, patch_size: 14, image_size: 224}
+  action_dim: 32
+  state_input_mode: und
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    vision_attention:
+      numerics: provider_default
+      backend: torch_sdpa
+    gelu:
+      numerics: tanh
+      backend: torch_gelu
+    glu:
+      numerics: activation_product
+      backend: triton_fused
+    rms_norm:
+      numerics: provider_default
+      backend: triton_fused
+    rotary_embedding:
+      numerics: provider_default
+      backend: triton_fused
+    gated_residual:
+      numerics: gated_add
+      backend: triton_fused
+  visual_memory: {type: native}
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  rlt:
+    embed_dim: 2048
+    prefix_seq_len: 1024
+    num_layers: 2
+    num_heads: 8
+    mlp_ratio: 4.0
+    dropout_rate: 0.0

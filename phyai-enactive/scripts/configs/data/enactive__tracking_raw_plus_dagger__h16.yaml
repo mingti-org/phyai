@@ -1,0 +1,22 @@
+# H16 navigation with task-scoped normalization.
+# Statistics overrides: navigation_normalization.stats_paths.<task>.
+
+action_horizon: 16
+trajectory_representation: step_delta
+traj_align_length_m: 1.5
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+sampling:
+  mode: exhaustive
+
+# Replay labels are already spatial targets; they are not resampled here.
+datasets:
+- adapter: continuous_pose
+  navigation_task: tracking
+  path: "${ENACTIVE_TRACKING_RAW_PATH:-datasets/tracking/raw}"
+- adapter: dagger_replay
+  navigation_task: tracking
+  path: "${ENACTIVE_TRACKING_REPLAY_PATH:-datasets/dagger/tracking/replay/dagger_replay.jsonl}"
+  correction_only: false

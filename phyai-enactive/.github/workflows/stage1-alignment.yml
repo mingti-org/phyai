@@ -1,0 +1,145 @@
+name: Stage 1 alignment
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      receipt:
+        description: Path to the completed experiment receipt and its tensor summaries
+        # Push events do not carry workflow_dispatch inputs. Keep this input
+        # optional at the workflow schema level; the manual verify job still
+        # requires a usable path when it actually runs.
+        required: false
+        type: string
+      steps:
+        description: Number of exact Stage 1 updates in the receipt
+        required: false
+        default: "2000"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage1-alignment-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    # This workflow is an explicit receipt check.  Keep an accidental push
+    # dispatch harmless while retaining the manual workflow_dispatch path.
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    # The comparator is CPU-only; the self-hosted label keeps the experiment
+    # receipt and its external evidence bundle on the same runner.
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 30
+    env:
+      ALIGNMENT_RECEIPT: ${{ inputs.receipt }}
+      ALIGNMENT_STEPS: ${{ inputs.steps }}
+      UV_CACHE_DIR: ${{ github.workspace }}/.uv-cache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Install comparator test and lint tools
+        run: |
+          uv venv --python 3.10 .venv
+          uv pip install --python .venv/bin/python "pytest>=8,<9" ruff
+      - name: Check Stage 1 CI formatting
+        run: |
+          .venv/bin/ruff format --check \
+            tools/ci/stage1_alignment.py \
+            tools/ci/stage1_tensor_compare.py \
+            tools/ci/test_stage1_alignment.py
+          .venv/bin/ruff check \
+            tools/ci/stage1_alignment.py \
+            tools/ci/stage1_tensor_compare.py \
+            tools/ci/test_stage1_alignment.py
+      - name: Verify exact Stage 1 alignment
+        run: >-
+          .venv/bin/python -m tools.ci.stage1_alignment
+          --receipt "$ALIGNMENT_RECEIPT" --steps "$ALIGNMENT_STEPS"
+          --require-tracked-inputs
+      - name: Run Stage 1 comparator tests
+        run: .venv/bin/python -m pytest -q tools/ci/test_stage1_alignment.py
+      - name: Collect receipt and comparator inputs
+        if: always()
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/stage1-alignment-evidence
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          .venv/bin/python - "$ALIGNMENT_RECEIPT" "$EVIDENCE_DIR" <<'PY'
+          import json
+          import shutil
+          import sys
+          from pathlib import Path
+
+          receipt_path = Path(sys.argv[1])
+          evidence_dir = Path(sys.argv[2])
+          manifest = {"receipt": None, "inputs": {}}
+          errors = []
+          if receipt_path.is_file():
+              shutil.copy2(receipt_path, evidence_dir / "receipt.json")
+              manifest["receipt"] = str(receipt_path)
+              try:
+                  receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+              except (OSError, ValueError) as exc:
+                  errors.append(f"receipt: {exc}")
+              else:
+                  comparison = receipt.get("comparison", {})
+                  input_metadata = comparison.get("inputs", {}) if isinstance(comparison, dict) else {}
+                  coverage = comparison.get("coverage", {}) if isinstance(comparison, dict) else {}
+                  step_manifest = coverage.get("step_manifest") if isinstance(coverage, dict) else None
+                  sources = dict(input_metadata) if isinstance(input_metadata, dict) else {}
+                  if isinstance(step_manifest, dict):
+                      sources["step_manifest"] = step_manifest
+                  for name, metadata in sources.items():
+                      if not isinstance(name, str) or not isinstance(metadata, dict):
+                          errors.append(f"{name}: malformed evidence metadata")
+                          continue
+                      raw_path = metadata.get("path")
+                      if not isinstance(raw_path, str) or not raw_path:
+                          errors.append(f"{name}: missing evidence path")
+                          continue
+                      source = Path(raw_path)
+                      if not source.is_absolute():
+                          source = receipt_path.parent / source
+                      if not source.is_file():
+                          errors.append(f"{name}: evidence file does not exist: {source}")
+                          continue
+                      target = evidence_dir / f"{name}.json"
+                      shutil.copy2(source, target)
+                      manifest["inputs"][name] = {
+                          "source": str(source),
+                          "artifact": target.name,
+                          "sha256": metadata.get("sha256"),
+                      }
+          elif not receipt_path.exists():
+              errors.append(f"receipt does not exist: {receipt_path}")
+          manifest["errors"] = errors
+          (evidence_dir / "manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Preserve alignment evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stage1-alignment-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/stage1-alignment-evidence
+
+  acknowledge-push:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Acknowledge manual-only Stage 1 workflow
+        run: echo "Stage 1 alignment runs with a receipt through workflow_dispatch."

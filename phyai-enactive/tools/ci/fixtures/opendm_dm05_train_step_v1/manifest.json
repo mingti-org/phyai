@@ -1,0 +1,18 @@
+{
+  "contract": "enactive.opendm.dm05.tiny-training-golden.v1",
+  "created_utc": "2026-09-08",
+  "official_commit": "c4762fed95e430bf14e86beed73166b8dd18b094",
+  "official_environment": {
+    "torch": "2.11.0+cu128",
+    "transformers": "5.3.0"
+  },
+  "rtc_training_max_delay_steps": 0,
+  "valid_action_elements_per_sample": [9, 6],
+  "valid_prefix_tokens_per_sample": [6, 4],
+  "sha256": {
+    "fixture.npz": "d3ddb37c405848495b2b0bb7197923deebb9710a1a84206d6c0457e0be3c06f5",
+    "official_output.npz": "86a907a5806981628eb338629aa74d77ec1a81eaf18451ca600231434d31838c",
+    "official_tiny_checkpoint/config.json": "39b3cd5295200248294e46e8d2027c034ef4d309f7138e3b2912b9aef117cacc",
+    "official_tiny_checkpoint/model.safetensors": "14bbc554db93f3e924c8381e1331e244287c56358e83f1981360ee2c0eba0d46"
+  }
+}

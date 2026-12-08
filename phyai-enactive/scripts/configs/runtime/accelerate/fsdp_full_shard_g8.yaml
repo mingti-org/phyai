@@ -1,0 +1,18 @@
+# Single-node 8 GPU FSDP FULL_SHARD topology.
+
+debug: false
+distributed_type: FSDP
+num_machines: 1
+num_processes: 8
+rdzv_backend: static
+same_network: true
+fsdp_config:
+  fsdp_version: 1
+  fsdp_sharding_strategy: FULL_SHARD
+  fsdp_backward_prefetch: BACKWARD_PRE
+  fsdp_forward_prefetch: false
+  fsdp_state_dict_type: SHARDED_STATE_DICT
+  fsdp_offload_params: false
+  fsdp_cpu_ram_efficient_loading: false
+  fsdp_sync_module_states: true
+  fsdp_use_orig_params: true

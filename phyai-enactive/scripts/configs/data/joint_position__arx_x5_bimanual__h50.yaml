@@ -1,0 +1,29 @@
+# Set ENACTIVE_ARX_DATASET to the converted ARX LeRobot v3 dataset.
+# observation.state/action: [L joint1..6, L raw gripper, R joint1..6, R raw gripper].
+# All 14 values are radians in the official ARX RobotStatus/JointControl convention.
+# Store absolute physical action targets; the loader applies chunk_anchor once.
+# Do not mix X5 2023/2025 raw gripper conventions or AgileX data in this profile.
+action_horizon: 50
+trajectory_representation: chunk_anchor
+joint_action_coordinates:
+  axis_units: [rad, rad, rad, rad, rad, rad, rad, rad, rad, rad, rad, rad, rad, rad]
+  delta_mask: &delta_axes [true, true, true, true, true, true, false, true, true, true, true, true, true, false]
+  lower: [-0.3, -0.3, -0.3, -0.3, -0.3, -0.3, -2.8, -0.3, -0.3, -0.3, -0.3, -0.3, -0.3, -2.8]
+  upper: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.1, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.1]
+  gripper_unit: rad
+understander_image_resolution: 224
+distributed_sampler_seed: 42
+sampling:
+  mode: exhaustive
+datasets:
+  - adapter: joint_position
+    path: "${ENACTIVE_ARX_DATASET:-datasets/arx_x5_bimanual_lerobot_v3}"
+    image_views:
+      base: observation.images.front
+      left_wrist: observation.images.left
+      right_wrist: observation.images.right
+    delta_action_mask: *delta_axes
+    require_all_episodes: true
+    data_file_cache_size: 1
+    video_file_cache_size: 3
+    video_decode_threads: 1

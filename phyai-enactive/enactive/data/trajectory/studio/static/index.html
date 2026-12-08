@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>轨迹数据工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.min.js",
+        "three/addons/controls/OrbitControls.js": "/vendor/OrbitControls.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="trajectory-studio" data-ready="false">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>轨迹数据工作台</h1>
+          <div id="source-kind" class="subtitle">正在连接数据源</div>
+        </div>
+      </div>
+      <div class="source-controls">
+        <label>
+          <span>数据源</span>
+          <select id="source-select" aria-label="数据源"></select>
+        </label>
+        <label>
+          <span>回合</span>
+          <select id="episode-select" aria-label="回合"></select>
+        </label>
+      </div>
+      <div class="top-actions"><a href="/config-studio.html" class="config-studio-link">Config Studio ↗</a>
+        <span id="connection-status" class="connection-state"><span></span>连接中</span>
+        <button id="undo-button" class="icon-button" type="button" aria-label="撤销标注修改" data-tip="撤销" disabled>↶</button>
+        <button id="redo-button" class="icon-button" type="button" aria-label="重做标注修改" data-tip="重做" disabled>↷</button>
+        <button id="save-annotation-button" class="icon-button" type="button" aria-label="保存标注" data-tip="保存标注" disabled>●</button>
+        <button id="format-button" class="icon-button" type="button" aria-label="查看格式映射" data-tip="格式映射">≡</button>
+        <a id="export-link" class="icon-button" aria-label="导出标准格式" data-tip="导出标准格式" download>⇩</a>
+        <button id="theme-button" class="icon-button" type="button" aria-label="切换深浅色" data-tip="切换深浅色">◐</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="channel-rail" aria-label="通道控制">
+        <section class="episode-section">
+          <div class="section-kicker">当前任务</div>
+          <h2 id="episode-label">未载入</h2>
+          <p id="instruction">-</p>
+          <dl class="episode-facts">
+            <div><dt>帧数</dt><dd id="fact-frames">-</dd></div>
+            <div><dt>频率</dt><dd id="fact-fps">-</dd></div>
+            <div><dt>形态</dt><dd id="fact-robot">-</dd></div>
+          </dl>
+        </section>
+
+        <section>
+          <div class="section-heading"><h3>位置轨迹</h3><span id="track-count">0</span></div>
+          <div class="filter-label">数据来源</div>
+          <div id="track-source-toggles" class="filter-list"></div>
+          <div class="filter-label category-label">轨迹分类</div>
+          <div id="track-category-toggles" class="filter-list"></div>
+        </section>
+
+        <section>
+          <div class="section-heading"><h3>相机</h3><span id="camera-count">0</span></div>
+          <div id="camera-toggles" class="channel-list"></div>
+        </section>
+
+        <section class="view-options">
+          <div class="section-heading"><h3>坐标基准</h3></div>
+          <div class="segmented" role="group" aria-label="坐标基准">
+            <button type="button" data-origin="support" aria-pressed="true">支撑坐标</button>
+            <button type="button" data-origin="each" aria-pressed="false">逐轨归零</button>
+            <button type="button" data-origin="source" aria-pressed="false">源坐标</button>
+          </div>
+          <label class="plane-select">
+            <span>二维平面</span>
+            <select id="plane-select">
+              <option value="xy">X / Y</option>
+              <option value="xz">X / Z</option>
+              <option value="yz">Y / Z</option>
+            </select>
+          </label>
+        </section>
+      </aside>
+
+      <section class="world-panel" aria-label="三维轨迹">
+        <div class="panel-heading overlay-heading">
+          <div>
+            <span class="section-kicker">状态与动作目标</span>
+            <h2>三维轨迹</h2>
+          </div>
+          <div class="scene-actions">
+            <span id="scene-gripper-state" class="scene-gripper-state" hidden></span>
+            <span id="scene-coordinate" class="scene-coordinate">首帧机器人支撑坐标 · FLU · m</span>
+            <button id="fit-scene" class="icon-button scene-button" type="button" aria-label="适配全部轨迹" data-tip="适配全部轨迹">⌖</button>
+          </div>
+        </div>
+        <div id="world-3d" role="img" aria-label="各位置通道在首帧机器人支撑坐标系中的三维轨迹">
+          <div id="webgl-error" hidden>当前浏览器无法创建 WebGL 2 场景</div>
+        </div>
+        <div class="axis-key" aria-hidden="true"><span id="axis-x-label" class="axis-x">X 前</span><span id="axis-y-label" class="axis-y">Y 左</span><span id="axis-z-label" class="axis-z">Z 上</span></div>
+      </section>
+
+      <section id="camera-panel" class="camera-panel" aria-label="同步相机">
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">同步画面</span>
+            <h2 id="camera-panel-title">同步画面</h2>
+          </div>
+          <span id="camera-frame-label">-</span>
+        </div>
+        <div id="camera-grid" class="camera-grid"></div>
+      </section>
+    </main>
+
+    <section class="timeline-band" aria-label="播放控制">
+      <div class="transport">
+        <button id="previous-frame" class="transport-button" type="button" aria-label="上一帧" data-tip="上一帧">‹</button>
+        <button id="play-button" class="transport-button transport-primary" type="button" aria-label="播放" data-tip="播放">▶</button>
+        <button id="next-frame" class="transport-button" type="button" aria-label="下一帧" data-tip="下一帧">›</button>
+      </div>
+      <div class="timeline-control">
+        <div class="timeline-meta"><span id="frame-label">帧 0 / 0</span><span id="time-label">0.00 s</span></div>
+        <input id="frame-slider" type="range" min="0" max="0" value="0" step="1" aria-label="当前帧">
+      </div>
+      <label class="speed-control"><span>速度</span><select id="speed-select"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </section>
+
+    <section id="annotation-studio" class="annotation-studio" aria-labelledby="annotation-title">
+      <header class="annotation-heading">
+        <div>
+          <span class="section-kicker">剪辑与语义标注</span>
+          <h2 id="annotation-title">Episode Annotation</h2>
+        </div>
+        <div class="annotation-status-row">
+          <span id="annotation-save-status" class="annotation-save-status">载入中</span>
+          <button id="materialize-button" class="annotation-command" type="button">物化 LeRobot v3</button>
+          <a id="annotation-export-link" class="icon-button" aria-label="导出标注 JSON" data-tip="导出标注" download>⇩</a>
+        </div>
+      </header>
+      <div class="annotation-layout">
+        <aside class="annotation-controls">
+          <label class="annotation-field">
+            <span>总任务</span>
+            <textarea id="annotation-task" rows="3" placeholder="Task instruction"></textarea>
+          </label>
+          <div class="crop-controls">
+            <div><span>裁剪区间</span><b id="crop-range-label">-</b></div>
+            <button id="crop-in-button" type="button" title="将当前帧设为裁剪起点">[ IN</button>
+            <button id="crop-out-button" type="button" title="将当前帧设为裁剪终点">OUT ]</button>
+            <button id="crop-reset-button" class="icon-button" type="button" aria-label="重置裁剪区间" data-tip="重置裁剪">↺</button>
+          </div>
+          <form id="subtask-form" class="subtask-form">
+            <input id="subtask-input" type="text" placeholder="新增 semantic subtask" maxlength="2000">
+            <button type="submit" class="annotation-command" title="新增子任务">+</button>
+          </form>
+          <div class="ordering-control">
+            <span>执行顺序</span>
+            <div class="segmented" role="group" aria-label="子任务执行顺序">
+              <button type="button" data-ordering="sequential" aria-pressed="true">顺序</button>
+              <button type="button" data-ordering="permutable" aria-pressed="false">可交换</button>
+            </div>
+          </div>
+          <div id="subtask-list" class="subtask-list"></div>
+          <div class="episode-tags" aria-label="回合结果">
+            <span>回合结果</span>
+            <button type="button" data-episode-outcome="success">成功</button>
+            <button type="button" data-episode-outcome="failure">失败</button>
+            <button type="button" data-episode-outcome="review">复核</button>
+          </div>
+        </aside>
+
+        <div class="annotation-timeline-panel">
+          <div id="annotation-ruler" class="annotation-ruler" aria-label="标注时间轴">
+            <div id="crop-window" class="crop-window"></div>
+            <div id="annotation-playhead" class="annotation-playhead"></div>
+            <div id="ruler-ticks" class="ruler-ticks"></div>
+          </div>
+          <div id="annotation-tracks" class="annotation-tracks"></div>
+          <div class="segment-toolbar">
+            <button id="add-segment-button" type="button" class="annotation-command">+ 片段</button>
+            <button id="delete-segment-button" type="button" class="annotation-command danger" disabled>删除片段</button>
+            <span id="selected-segment-label">未选择片段</span>
+          </div>
+          <div id="outcome-editor" class="outcome-editor" hidden>
+            <div class="outcome-status-row">
+              <span>结果</span>
+              <button type="button" data-outcome-status="success">成功</button>
+              <button type="button" data-outcome-status="execution_failure">执行失败</button>
+              <button type="button" data-outcome-status="skipped">跳过</button>
+              <button type="button" data-outcome-status="not_applicable">本回合不适用</button>
+            </div>
+            <div id="failure-mode-row" class="failure-mode-row" hidden>
+              <span>失败原因</span>
+              <label><input type="checkbox" data-failure-mode="position_deviation">位置偏差</label>
+              <label><input type="checkbox" data-failure-mode="orientation_deviation">姿态偏差</label>
+              <label><input type="checkbox" data-failure-mode="grasping_error">抓取错误</label>
+              <label><input type="checkbox" data-failure-mode="wrong_target_object">目标错误</label>
+              <label><input type="checkbox" data-failure-mode="timing_error">时机错误</label>
+              <label><input type="checkbox" data-failure-mode="step_omission">步骤遗漏</label>
+            </div>
+            <div class="outcome-detail-row">
+              <label><span>结果谓词</span><input id="outcome-predicate" type="text" maxlength="2000" placeholder="例如 in(cube, box)"></label>
+              <label><span>纠正经验</span><input id="outcome-lesson" type="text" maxlength="20000" placeholder="失败时应如何修正"></label>
+              <label id="goal-met-elsewhere-label" class="outcome-check" hidden><input id="goal-met-elsewhere" type="checkbox">目标由其他步骤完成</label>
+            </div>
+          </div>
+        </div>
+
+        <aside class="frame-notes-panel">
+          <div class="section-heading"><h3>帧备注</h3><span id="note-count">0</span></div>
+          <form id="note-form" class="note-form">
+            <textarea id="note-input" rows="3" placeholder="当前帧备注"></textarea>
+            <button type="submit" class="annotation-command">添加</button>
+          </form>
+          <div id="note-list" class="note-list"></div>
+          <div class="bbox-section">
+            <div class="section-heading"><h3>当前帧框选</h3><span id="box-count">0</span></div>
+            <div class="bbox-controls">
+              <input id="bbox-label-input" type="text" placeholder="对象标签" maxlength="2000">
+              <button id="bbox-draw-button" type="button" class="annotation-command">框选</button>
+            </div>
+            <div id="bbox-list" class="bbox-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="analysis-band" aria-labelledby="planes-title">
+      <div class="band-heading"><div><span class="section-kicker">同一语义位置的状态与动作目标</span><h2 id="planes-title">二维轨迹平面</h2></div><span id="plane-label">X / Y</span></div>
+      <div id="plane-grid" class="plane-grid"></div>
+    </section>
+
+    <section id="signal-band" class="analysis-band" aria-labelledby="signals-title">
+      <div class="band-heading"><div><span class="section-kicker">同控制单位的实际响应与命令</span><h2 id="signals-title">状态与动作通道</h2></div><span id="signal-count">0 个维度</span></div>
+      <div id="signal-grid" class="signal-grid"></div>
+    </section>
+
+    <dialog id="format-dialog">
+      <div class="dialog-heading">
+        <div><span class="section-kicker">Trajectory Studio v15</span><h2>格式映射</h2></div>
+        <button id="close-format" class="icon-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="format-summary"><span id="format-camera-summary">0 个相机</span><span id="format-track-summary">0 条轨迹</span><span id="format-signal-summary">0 组信号</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>原始字段</th><th>形状</th><th>识别结果</th><th>轴标签</th></tr></thead>
+          <tbody id="format-table-body"></tbody>
+        </table>
+      </div>
+    </dialog>
+
+    <div id="loading-layer" aria-live="polite"><span></span><b>载入轨迹</b></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>

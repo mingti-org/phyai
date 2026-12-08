@@ -1,0 +1,65 @@
+# Python-generated files
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.ipynb_checkpoints/
+.coverage
+.coverage.*
+htmlcov/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.client-env/
+
+
+checkpoints/
+logs/
+InternData-n1*
+.vscode
+wandb
+datasets
+/data/
+/output*
+demo_data
+uv.lock
+yrj_tests/
+.claude
+.codex
+.training_monitor_state
+.triton_cache/
+
+
+.lark_events/
+tmp/
+tools/profiling/train_infra_profile_*
+tools/model_analysis/output/
+docs/site/
+site/
+CLAUDE.md
+local_patches/
+.envs
+.python-runtime
+.tmp*
+
+# Machine-specific client launch profiles
+.env
+scripts/configs/client/*.local.json
+scripts/configs/client/*.private.json
+
+# macOS
+.DS_Store
+
+# Local experiment notes
+/experiment_log_pi.md
+.runtime-recovery/
+
+# Slurm job logs
+slurm-*.out
+slurm-*.err

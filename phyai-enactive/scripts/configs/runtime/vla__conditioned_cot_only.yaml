@@ -1,0 +1,66 @@
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  expected_global_batch_size: 192
+  prompt_path: scripts/configs/prompts/nothink_directional_cm_2img.py
+  enable_summary: false
+  group_by_vla_length: false
+
+  context_mix:
+    cot_only: 1.0
+  fast_tokenizer_type: nvidia
+  fast_num_bins: 1000
+  fast_bpe_dir: ""
+
+  tune_bridge: true
+  tune_dit: true
+  tune_vlm: true
+  tune_understander_lora: false
+  lora_r: 128
+  lora_alpha: 256
+  lora_dropout: 0.05
+  freeze_vlm_visual_encoder: true
+  understander_action_grad_last_n_layers: -1
+
+  objectives:
+    action: 0.0
+    language:
+      weight: 1.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  relative_aux_abs_loss_apply_above_t_min: false
+  relative_aux_abs_loss_t_min: 0.4
+  relative_aux_abs_loss_use_timestep_reweight: false
+  relative_aux_abs_loss_use_circular_yaw: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  loss_yaw_weight: 1.0
+  relative_aux_endpoint_loss_weight: 0.0
+  relative_aux_heading_loss_weight: 0.0
+  relative_aux_yaw_range_loss_weight: 0.0
+  relative_loss_small_action_boost: 0.0
+  enable_knowledge_insulation: false
+  vlm_und_causal: false
+  bridge_diversity_loss_weight: 0.0
+  bridge_branch_consistency_loss_weight: 0.0
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  num_train_epochs: 1
+  warmup_steps: 1000
+  max_grad_norm: 0.5
+  seed: 42
+  dataloader_num_workers: 12
+  dataloader_pin_memory: true
+  memory_step: 4
+  goal_step: 60
+  logging_steps: 10
+  eval_strategy: "no"
+  eval_steps: -1
+  save_steps: 1000
+  report_to: wandb

@@ -1,0 +1,11 @@
+action_horizon: 16
+trajectory_representation: absolute_target
+understander_image_resolution: 224
+distributed_sampler_seed: 0
+shuffle: true
+datasets:
+- adapter: manufacet_eef_action
+  path: "${ENACTIVE_MANUFACET_ROOT:-/data/yrj/Enactive/datasets/manufacet_1k_verified}"
+  norm_stats_path: enactive/data/trajectory/assets/manufacet_1k.json
+  shuffle_block_frames: 16
+  video_decode_threads: 1

@@ -1,0 +1,69 @@
+{
+  "schema": "enactive.pi05-e2e-baseline.v1",
+  "measurements": {
+    "initializer_sha256": "429ad1fa53c162d3849a4be41b95c7e669f4b013dd520c0731e529845eb517d4",
+    "seed": 20261020,
+    "environment": {
+      "torch": "2.8.0",
+      "transformers": "4.57.1",
+      "accelerate": "1.12.0",
+      "safetensors": "0.6.2"
+    },
+    "dataset_files": {
+      "data/chunk-001/episode_001272.parquet": "ca13795f554eacaeea1e60e2407a4402bf37af937757781609ae1ec66d86354f",
+      "data/chunk-001/episode_001273.parquet": "2b94ec65e0780d34c91b86527736485373eed53315809a5f2a04942a04f9619f",
+      "meta/episodes.jsonl": "0479a2ced6117700e4638a1da54dccd9f60ae5f47485ea6d91390c869befcf08",
+      "meta/info.json": "77c0da93c67960bac803a8ea25dabf380d752c26c1d91c54151121dd10e7d82f",
+      "meta/openpi_norm_stats.json": "b3a44bb2810436fb62917decaea58bd4d9110255df527dea21e8fd40c960bd84",
+      "meta/stats.json": "1fe6c2d548a7998394488ae68bc2be46a51c8cd3798af6ab74fff79f8b20e293",
+      "meta/tasks.jsonl": "e72ef3cf7ca7a3abe70b3e142a0d1acf2719d2a3f27598869092cc4f1762bb99",
+      "paligemma_tokenizer.model": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6"
+    },
+    "gpu": "NVIDIA H800",
+    "loss": [
+      0.0009457798441872001,
+      0.09139246493577957,
+      0.00046506355283781886,
+      0.0008899735403247178,
+      0.0022706049494445324,
+      0.0068891472183167934,
+      0.000570551201235503,
+      0.0021693010348826647
+    ],
+    "grad_norm": [
+      0.09545201063156128,
+      1.0761913061141968,
+      0.03901895135641098,
+      0.09443166106939316,
+      0.09545201063156128,
+      1.0761913061141968,
+      0.03901895135641098,
+      0.09443166106939316
+    ],
+    "open_loop": {
+      "mae": 0.022453148785002885,
+      "rmse": 0.04341000207084982,
+      "normalized_mae": 0.04005715069856668,
+      "normalized_rmse": 0.06783269966281458
+    },
+    "closed_loop": {
+      "libero_spatial:task-00:trial-00": true,
+      "libero_spatial:task-00:trial-01": true
+    }
+  },
+  "source_sha256": "651f763319f86d8f7bbbe7387c25469dd4125b304eb19bcc05e6e306791af742",
+  "tolerances": {
+    "loss": {
+      "abs_tol": 1e-05,
+      "rel_tol": 0.0001
+    },
+    "grad_norm": {
+      "abs_tol": 1e-05,
+      "rel_tol": 0.0001
+    },
+    "open_loop": {
+      "abs_tol": 0.0001,
+      "rel_tol": 0.001
+    }
+  }
+}

@@ -1,0 +1,25 @@
+"""Fields which cannot select training checkpoints or preparation sources from YAML."""
+
+CHECKPOINT_LAUNCH_FIELDS = frozenset({
+    "conditioned_generator_output_dir",
+    "conditioned_generator_path",
+    "depth_anything_checkpoint",
+    "dinov2_encoder_name",
+    "force_export_init",
+    "generator_init",
+    "generator_skip_weights",
+    "generator_tokenizer_path",
+    "generator_wan22_dir",
+    "generator_text_encoder_path",
+    "generator_image_encoder_path",
+    "gr00t_checkpoint",
+    "init",
+    "init_export_max_shard_size",
+    "model_name_or_path",
+    "resume_from_checkpoint",
+    "source_checkpoint",
+    "source_checkpoint_path",
+    "tokenizer_path",
+    "vae_path",
+    "vlm_path",
+})

@@ -1,0 +1,283 @@
+name: GPU smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Existing checkpoint contracts or real pi05 train/resume/LIBERO end-to-end canary
+        required: true
+        default: contracts
+        type: choice
+        options:
+          - contracts
+          - pi05-e2e
+          - pi05-rlt-e2e
+          - pi05-learning
+          - pi05-rlt-learning
+      checkpoint:
+        description: Runner checkpoint path (required unless reusing an accepted SFT output for RLT)
+        required: false
+        type: string
+      metadata_config:
+        description: Runner path to the evaluation dataset YAML matching the checkpoint
+        required: false
+        type: string
+      model_type:
+        description: Expected model_type in checkpoint config.json
+        required: true
+        type: choice
+        options:
+          - layerwise
+      samples:
+        description: Number of real samples to evaluate
+        required: true
+        default: "5"
+        type: string
+      device:
+        description: PyTorch device
+        required: true
+        default: cuda:0
+        type: string
+      checkpoint_sha256:
+        description: pi05-e2e initializer digest from tools.ci.pi05_e2e.checkpoint_digest
+        required: false
+        type: string
+      libero_root:
+        description: pi05-e2e path to the pinned LIBERO SDK (see CI docs)
+        required: false
+        type: string
+      libero_python:
+        description: pi05-e2e Python with the pinned native LIBERO dependencies
+        required: false
+        type: string
+      initialization:
+        description: pi05-e2e weights; random also checks fixed-input learning against a zero-LR control
+        required: true
+        default: pretrained
+        type: choice
+        options:
+          - pretrained
+          - random
+      sft_output:
+        description: RLT only; runner directory of an accepted SFT artifact or Slurm run, skipping SFT retraining
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-checkpoint:
+    if: inputs.suite == 'contracts'
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 90
+    env:
+      CUDA_FORCE_PRELOAD_LIBRARIES: "1"
+      CHECKPOINT: ${{ inputs.checkpoint }}
+      METADATA_CONFIG: ${{ inputs.metadata_config }}
+      EXPECTED_MODEL_TYPE: ${{ inputs.model_type }}
+      SAMPLES: ${{ inputs.samples }}
+      DEVICE: ${{ inputs.device }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Sync full GPU environment
+        run: uv sync --group ci-gpu --frozen
+      - name: Validate checkpoint sidecars
+        run: |
+          test -n "$CHECKPOINT"
+          test -n "$METADATA_CONFIG"
+          test -f "$METADATA_CONFIG"
+          uv run --no-sync enactive ckpt validate "$CHECKPOINT"
+      - name: Verify checkpoint model architecture
+        run: >-
+          uv run --no-sync python -c "import os;
+          from enactive.modeling.models.common.registry import infer_model_type_from_path;
+          actual=infer_model_type_from_path(os.environ['CHECKPOINT']); expected=os.environ['EXPECTED_MODEL_TYPE'];
+          assert actual == expected, f'expected model_type={expected}, got {actual}'"
+      - name: Verify FlashAttention2 MoT contract
+        run: uv run --no-sync python -m pytest -q tools/ci/test_mot_attention_contract.py -k flash_attention_2
+      - name: Verify recurrent FSDP training and restore on two GPUs
+        env:
+          ENACTIVE_RUN_GPU_FSDP_TEST: "1"
+        run: uv run --no-sync python -m pytest -q tools/ci/test_ttt_fsdp.py
+      - name: Verify training precision and fresh-process resume on two GPUs
+        env:
+          ENACTIVE_RUN_PRECISION_GPU: "1"
+        run: >-
+          uv run --no-sync python -m pytest -q tools/ci/test_precision_gpu.py
+          tools/ci/test_checkpoint_precision_loading.py
+          tools/ci/test_geometry_package_boundary.py
+          tools/ci/test_inference_precision.py
+      - name: Verify RLT actor initialization, projection and restore
+        env:
+          ENACTIVE_RLT_TEST_DEVICE: cuda
+          ENACTIVE_RUN_RLT_DDP_TEST: "1"
+        run: >-
+          uv run --no-sync python -m pytest -q tools/ci/test_rlt_offline_initialization.py
+          tools/ci/test_cobot_training_gpu.py
+      - name: Run real-sample inference
+        run: >-
+          uv run --no-sync enactive eval data "$CHECKPOINT"
+          --metadata-config "$METADATA_CONFIG"
+          --samples "$SAMPLES"
+          --device "$DEVICE"
+          --output "outputs/ci/gpu-smoke/${{ github.run_id }}"
+
+  pi05-e2e:
+    if: startsWith(inputs.suite, 'pi05-')
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 720
+    env:
+      CHECKPOINT: ${{ inputs.checkpoint }}
+      CHECKPOINT_SHA256: ${{ inputs.checkpoint_sha256 }}
+      LIBERO_ROOT: ${{ inputs.libero_root }}
+      LIBERO_PYTHON: ${{ inputs.libero_python }}
+      INITIALIZATION: ${{ contains(inputs.suite, 'learning') && 'random' || inputs.initialization }}
+      RECIPE: ${{ contains(inputs.suite, 'learning') && 'learning' || 'smoke' }}
+      SFT_OUTPUT: ${{ inputs.sft_output }}
+      CUDA_FORCE_PRELOAD_LIBRARIES: "1"
+    steps:
+      - name: Select this run's temporary directory
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          output = (Path(os.environ['RUNNER_TEMP']) / ('enactive-pi05-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT'])).resolve()
+          source = os.environ['SFT_OUTPUT']
+          if source:
+              source = Path(source).expanduser().resolve()
+              assert 'rlt' in os.environ['SUITE'], 'sft_output is only supported by RLT suites'
+              assert source.is_dir(), 'sft_output must be an extracted accepted SFT artifact or run directory'
+              assert source != output and output not in source.parents, 'Reusable SFT source must be outside this run cleanup directory'
+          else:
+              source = output
+          with open(os.environ['GITHUB_ENV'], 'a') as handle:
+              handle.write(f'E2E_OUTPUT={output}\nSFT_OUTPUT={source}\n')
+          PY
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Sync full GPU environment
+        if: ${{ !contains(inputs.suite, 'rlt') }}
+        run: uv sync --group ci-gpu --frozen
+      - name: Initialize the recorded RLinf revision
+        if: contains(inputs.suite, 'rlt')
+        run: git submodule update --init --depth 1 third_party/RLinf
+      - name: Sync GPU and RLinf environment
+        if: contains(inputs.suite, 'rlt')
+        run: uv sync --group ci-gpu --group rl --frozen
+      - name: Verify allocated GPUs and required native assets
+        run: |
+          test -n "$CHECKPOINT_SHA256"
+          if [ "$SFT_OUTPUT" = "$E2E_OUTPUT" ]; then test -n "$CHECKPOINT"; fi
+          test -d "$LIBERO_ROOT"
+          test -x "$LIBERO_PYTHON"
+          uv run --no-sync python -c 'import torch; assert torch.cuda.device_count() == 2, "Allocate exactly two GPUs; preserve the scheduler CUDA_VISIBLE_DEVICES"'
+      - name: Download pinned small data and run the complete train-resume-eval chain
+        id: sft
+        if: inputs.sft_output == ''
+        run: >-
+          uv run --no-sync python -m tools.ci.pi05_e2e
+          --checkpoint "$CHECKPOINT" --checkpoint-sha256 "$CHECKPOINT_SHA256"
+          --initialization "$INITIALIZATION" --recipe "$RECIPE"
+          --libero-root "$LIBERO_ROOT" --libero-python "$LIBERO_PYTHON"
+          --output "$E2E_OUTPUT"
+      - name: Preserve the accepted SFT checkpoint for later RLT runs
+        id: sft-artifact
+        if: success() && inputs.sft_output == ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: pi05-sft-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          compression-level: 0
+          include-hidden-files: true
+          retention-days: 7
+          path: |
+            ${{ env.E2E_OUTPUT }}/report.json
+            ${{ env.E2E_OUTPUT }}/model.yaml
+            ${{ env.E2E_OUTPUT }}/runtime.yaml
+            ${{ env.E2E_OUTPUT }}/data.yaml
+            ${{ env.E2E_OUTPUT }}/full/**
+            !${{ env.E2E_OUTPUT }}/full/checkpoint-*/**
+            !${{ env.E2E_OUTPUT }}/full/probe-batch-*.pt
+      - name: Verify RLT mathematics, reward causality, native controls and exact recovery
+        if: contains(inputs.suite, 'rlt')
+        run: >-
+          uv run --no-sync python -m tools.ci.pi05_rlt_e2e
+          --sft-output "$SFT_OUTPUT" --recipe "$RECIPE" --initialization "$INITIALIZATION"
+          --checkpoint-sha256 "$CHECKPOINT_SHA256"
+          --libero-root "$LIBERO_ROOT" --libero-python "$LIBERO_PYTHON"
+          --output "$E2E_OUTPUT/rlt"
+      - name: Report RLT correctness and task learning separately
+        if: always() && contains(inputs.suite, 'rlt')
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          report_path = Path(os.environ['E2E_OUTPUT']) / 'rlt/report.json'
+          if report_path.exists():
+              report = json.loads(report_path.read_text())
+              learning = report.get('behavior', {}).get('task_learning', {})
+              summary = ('RLT implementation / recovery checks: ' + str(report['passed']) + '\n\n'
+                         + 'Paired task-learning gate: ' + str(learning.get('proven', False)) + '\n\n'
+                         + 'Unmet conditions: ' + ', '.join(learning.get('unmet_conditions', ['not completed'])) + '\n')
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as handle:
+                  handle.write(summary)
+              if not learning.get('proven'):
+                  print('::warning::RLT task improvement has not been established; see the separate learning gate and paired videos.')
+          PY
+      - name: Upload measurements and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pi05-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          path: |
+            ${{ env.E2E_OUTPUT }}/*.json
+            ${{ env.E2E_OUTPUT }}/*.yaml
+            ${{ env.E2E_OUTPUT }}/*.log
+            ${{ env.E2E_OUTPUT }}/assets/manifest.json
+            ${{ env.E2E_OUTPUT }}/full/training-*.json
+            ${{ env.E2E_OUTPUT }}/prefix/training-*.json
+            ${{ env.E2E_OUTPUT }}/resumed/training-*.json
+            ${{ env.E2E_OUTPUT }}/zero-lr/training-*.json
+            ${{ env.E2E_OUTPUT }}/random-initializer/initialization.json
+            ${{ env.E2E_OUTPUT }}/loss-probe/loss-probe.json
+            ${{ env.E2E_OUTPUT }}/eval-*/**/*.json
+            ${{ env.E2E_OUTPUT }}/eval-*/**/*.log
+            ${{ env.E2E_OUTPUT }}/eval-*/**/*.mp4
+            ${{ env.E2E_OUTPUT }}/rlt/*.json
+            ${{ env.E2E_OUTPUT }}/rlt/*.yaml
+            ${{ env.E2E_OUTPUT }}/rlt/*.log
+            ${{ env.E2E_OUTPUT }}/rlt/learning-contract.xml
+            ${{ env.E2E_OUTPUT }}/rlt/representation/training-*.json
+            ${{ env.E2E_OUTPUT }}/rlt/actor-imitation/result.json
+            ${{ env.E2E_OUTPUT }}/rlt/actor-imitation/imitation_contract.json
+            ${{ env.E2E_OUTPUT }}/rlt/actor-imitation/actor-init-*/validation.json
+            ${{ env.E2E_OUTPUT }}/rlt/actor-imitation/actor-init-*/actor_init.json
+            ${{ env.E2E_OUTPUT }}/rlt/actor-features/features.json
+            ${{ env.E2E_OUTPUT }}/rlt/**/training_updates.jsonl
+            ${{ env.E2E_OUTPUT }}/rlt/**/actor_sync.jsonl
+            ${{ env.E2E_OUTPUT }}/rlt/**/metrics.jsonl
+            ${{ env.E2E_OUTPUT }}/rlt/**/workers.json
+            ${{ env.E2E_OUTPUT }}/rlt/**/result.json
+            ${{ env.E2E_OUTPUT }}/rlt/eval-*/**/*.json
+            ${{ env.E2E_OUTPUT }}/rlt/eval-*/**/*.log
+            ${{ env.E2E_OUTPUT }}/rlt/**/*.mp4
+      - name: Remove this run's temporary data and checkpoints
+        if: always() && (steps.sft.outcome != 'success' || steps.sft-artifact.outcome == 'success')
+        run: python3 -c 'import os, pathlib, shutil; p=pathlib.Path(os.environ["E2E_OUTPUT"]); assert p.parent == pathlib.Path(os.environ["RUNNER_TEMP"]) and p.name.startswith("enactive-pi05-"); shutil.rmtree(p, ignore_errors=True)'

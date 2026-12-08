@@ -1,0 +1,74 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+action_horizon: 16
+
+cot_source_key: extra.cot2
+# Dataset composition; select visual history sampling in the Model contract.
+#
+# Same data mix/action contract as the weighted_mixed_understander h16 config.
+# R2R/RxR read structured Qwen-style labels from extra.cot2; ScaleVLN falls
+# back to the original extra.cot because structured cot2 coverage is not ready.
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5  # align every dataset's 16-horizon to ~1.5m (<0 off, 0 auto, >0 explicit)
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+datasets:
+
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-r2r
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-rxr
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_0deg/VLN-CE-scalevln
+  navigation_task: vln
+  cot_source_key: extra.cot
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-r2r
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-rxr
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-scalevln
+  navigation_task: vln
+  cot_source_key: extra.cot
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_45deg/VLN-CE-r2r
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_45deg/VLN-CE-rxr
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_15deg/VLN-CE-r2r
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_15deg/VLN-CE-rxr
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-r2r
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-rxr
+  navigation_task: vln
+  cot_source_key: extra.cot2
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-scalevln
+  navigation_task: vln
+  cot_source_key: extra.cot
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/ovon-habitat-lerobot-dataset
+  navigation_task: objectnav

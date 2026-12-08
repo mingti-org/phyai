@@ -1,0 +1,32 @@
+model:
+  # Source-neutral layerwise action-flow contract for the Gemma3 BF16 mixed inference path.
+  # The external composite checkpoint is imported once with tools/opendm/;
+  # runtime identity is model_type=layerwise with generator_core=action_flow.
+  # The imported checkpoint owns the released 1024/4096 action-expert width;
+  # the Gemma3 language stack remains 2560/10240.
+  model_type: layerwise
+  generator_core: action_flow
+  understander_backend: gemma3
+  visual_memory: {type: native}
+  state_input_mode: und
+  # DM05's base checkpoint keeps a padded 32-dim action capacity; the data
+  # contract supplies the task-valid dimension (14 for the released base run).
+  action_dim: 32
+  adarms_layout: split_per_norm
+  generator_attention_layout: match_understander
+
+  # The official mixed numerical behavior is the composition of the generic
+  # VLM text attention, suffix attention, split adaRMS, activation, and the
+  # runtime bf16/fp32 precision settings; layerwise action-flow has no source-specific recipe.
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+
+  # Independent activation implementation used by the Gemma3-compatible path.

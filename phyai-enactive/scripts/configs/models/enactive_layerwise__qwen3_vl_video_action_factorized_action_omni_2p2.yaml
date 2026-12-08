@@ -1,0 +1,22 @@
+model:
+  # layerwise/video_action_flow keeps its component-owned MLP implementations.
+  # Generator variant is named by its enabled action factorization.
+  # Video/action factorized-action ablation: keep the same Qwen3-VL understander +
+  # packed MoT backbone, disable latent-action, and only enable the
+  # mobility/manipulation per-layer FFN action experts.
+  model_type: layerwise
+  generator_core: video_action_flow
+  understander_backend: qwen3_vl
+  generator_attention_layout: full
+  understander_vit_enabled: true
+  generator_visibility_mode: world_action_cascade
+  generator_vision_frames_per_block: 1
+  action_dim: 48
+  compute_dtype: bfloat16
+  latent_action:
+    enabled: false
+  action_factorization:
+    enabled: true
+    mobility_dim: 16
+    manipulation_dim: 32
+  visual_memory: {type: native}

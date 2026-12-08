@@ -1,0 +1,50 @@
+# Native RLT on the Cobot workstation. Start in observation-only mode.
+algorithm:
+  name: rlt_ac
+  gamma: 0.96
+  tau: 0.005
+  lr: 0.0003
+  q_weight: 0.1
+  bc_weight: 5.0
+  reference_dropout_prob: 0.5
+  clip_grad: 10.0
+model:
+  config: pi05-rlt-actor-critic-eager
+  model_path: ${ENACTIVE_RLT_FEATURE_CHECKPOINT}
+  compute_precision: bf16
+  parameter_precision: bf16
+rollout:
+  mode: observe
+  chunk_size: 25
+env:
+  backend: agx_cobot
+  agx_cobot:
+    action_encoding:
+      # 12 robot joint bounds (left six then right six), radians; gripper opening, metres.
+      joint_delta_scale: [0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80, 0.80]
+      gripper_range: [0.0, 0.1]
+    mode: gateway
+    gateway_url: http://127.0.0.1:18091
+    motion_enabled: false
+    instruction: place the phone in the phone stand
+    max_episode_steps: 1200
+    dashboard_port: 18097
+    request_timeout: 15.0
+    action_continuity_max_delta: 0.5
+    robot_config: scripts/configs/robots/agx_cobot__cobot_magic_2.yaml
+    calibration: ${ENACTIVE_COBOT_CALIBRATION}
+training:
+  output_dir: outputs/rl/cobot_phone
+  experiment_name: phone_rlt
+  seed: 1234
+  max_episodes: -1
+  observation_samples: 10
+  batch_size: 256
+  replay_episodes: 200
+  updates_per_episode: 32
+  export_policy: true
+  save_video: true
+  wandb:
+    enabled: true
+    project: cobot-rlt
+    entity: null

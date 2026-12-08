@@ -1,0 +1,45 @@
+@font-face {
+  font-family: "D-DIN";
+  src: url("../fonts/d-din/D-DIN.otf") format("opentype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "D-DIN";
+  src: url("../fonts/d-din/D-DIN-Bold.otf") format("opentype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --md-text-font:
+    "D-DIN",
+    "Noto Sans SC",
+    "Noto Sans CJK SC",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    Arial,
+    sans-serif;
+  --md-code-font:
+    "SFMono-Regular",
+    "SF Mono",
+    "JetBrains Mono",
+    "Cascadia Code",
+    "Roboto Mono",
+    "Noto Sans Mono",
+    monospace;
+}
+
+body,
+input {
+  font-feature-settings: "kern";
+  text-rendering: optimizeLegibility;
+}
+
+.md-typeset {
+  letter-spacing: 0;
+}

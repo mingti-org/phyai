@@ -1,0 +1,37 @@
+# H800 episode-based ARX X5 fixture for the Grus checkpoint-9639 screw-insertion task.
+# Set ENACTIVE_RLT_FEATURE_CHECKPOINT to the canonical local Stage 1 feature checkpoint.
+algorithm:
+  name: rlt_ac
+  gamma: 0.99
+  tau: 0.005
+  lr: 0.0001
+  bc_weight: 30.6
+  q_weight: 0.05
+  reference_dropout_prob: 0.5
+  clip_grad: 10.0
+model:
+  config: pi05-rlt-actor-critic
+  model_path: ${ENACTIVE_RLT_FEATURE_CHECKPOINT}
+  compute_precision: bf16
+  parameter_precision: bf16
+rollout:
+  mode: train
+  chunk_size: 25
+env:
+  backend: arx
+  arx:
+    action_encoding:
+      version: chunk_anchor_v1
+      joint_delta_scale: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3]
+      gripper_ranges_rad: [[-2.8, 0.1], [-2.8, 0.1]]
+    mode: mock
+    motion_enabled: false
+    instruction: Pick up the screw and insert it.
+    max_episode_steps: 50
+    dashboard_port: 18097
+training:
+  output_dir: outputs/rl/arx_stage2_mock
+  experiment_name: arx_stage2_mock
+  seed: 1234
+  max_episodes: 1
+  save_video: false

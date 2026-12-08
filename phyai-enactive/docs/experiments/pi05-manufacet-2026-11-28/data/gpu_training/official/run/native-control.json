@@ -1,0 +1,16 @@
+{
+  "native_loss": 0.07291795313358307,
+  "paired_loss": 0.07291795313358307,
+  "max_abs_difference_over_400_terms": 0.0,
+  "seed": 42,
+  "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ]
+}

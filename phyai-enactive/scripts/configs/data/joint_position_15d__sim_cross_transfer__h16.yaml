@@ -1,0 +1,20 @@
+action_horizon: 16
+trajectory_representation: chunk_anchor
+understander_image_resolution: 224
+sampling:
+  mode: exhaustive
+datasets:
+- &cross_transfer
+  adapter: joint_position_15d
+  path: "${ENACTIVE_SIM_DATA_ROOT}/cross_transfer_aviation_bolt_15d/batch-20261124-000001/lerobot"
+  delta_action_mask: [true, true, true, true, true, true, true, false, true, true, true, true, true, true, false]
+  image_views:
+    base: observation.images.teleop_camera_spacecraft_overview
+    left_wrist: observation.images.teleop_camera_capture_wrist_cam
+    right_wrist: observation.images.teleop_camera_sarm_wrist_cam
+  require_all_episodes: true
+  data_file_cache_size: 1
+  shuffle_block_frames: 16
+  video_decode_threads: 1
+- <<: *cross_transfer
+  path: "${ENACTIVE_SIM_DATA_ROOT}/cross_transfer_drawer_15d/batch-20261123-000001/lerobot"

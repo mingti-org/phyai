@@ -1,0 +1,5 @@
+schema: enactive_evtbench_camera_v1
+
+camera:
+  mount_height_m: 1.5
+  hfov_deg: 120

@@ -1,0 +1,33 @@
+category,job_id,arm,model_yaml,parallelism,recompute,reduction,batch_per_gpu,status,samples_per_s,step_ms,alloc_gib,mfu_pct,hfu_pct,notes
+recompute_capacity,20294,fsdp1_full_off_b4,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,4,ok,72.67,440.38,25.89,12.88,12.88,fused AdamW
+recompute_capacity,20294,fsdp1_full_off_b8,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,8,ok,116.31,550.27,45.25,20.62,20.62,fused AdamW
+recompute_capacity,20294,fsdp1_full_off_b12,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,12,ok,143.23,670.26,64.84,25.39,25.39,peak no-recompute throughput
+recompute_capacity,20294,fsdp1_full_off_b13,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,13,ok,82.66,1258.15,69.72,14.65,14.65,allocator thrashing 99.96% driver
+recompute_capacity,20294,fsdp1_full_off_b14,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,14,oom,,,,,,CUDA OOM
+parallelism,20294,ddp_off_b4,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,DDP,off,fp32,4,ok,68.04,470.32,75.27,12.06,12.06,max DDP batch
+parallelism,20294,ddp_off_b5,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,DDP,off,fp32,5,oom,,,,,,CUDA OOM
+parallelism,20294,ddp_off_b8,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,DDP,off,fp32,8,oom,,,,,,CUDA OOM
+parallelism,20294,fsdp1_grad_off_b4,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_SHARD_GRAD_OP,off,fp32,4,ok,80.85,395.79,30.15,14.33,14.33,
+parallelism,20294,fsdp1_grad_off_b8,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_SHARD_GRAD_OP,off,fp32,8,ok,130.95,488.73,49.53,23.21,23.21,faster than FULL_SHARD at B8
+parallelism,20294,fsdp1_grad_off_b12,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_SHARD_GRAD_OP,off,fp32,12,ok,91.39,1050.41,69.13,16.2,16.2,99.97% driver peak thrashing
+parallelism,20294,fsdp1_grad_off_b14,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_SHARD_GRAD_OP,off,fp32,14,oom,,,,,,CUDA OOM
+round2_4axes,20421,b8_off_r2_add_rms,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,8,ok,145.25,440.61,42.03,25.75,25.75,Triton add-RMS + Vision eager
+round2_4axes,20421,b8_off_r2_vis_sdpa,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,8,ok,148.71,430.38,40.75,26.36,26.36,+ Vision SDPA
+round2_4axes,20421,b8_off_r2_bf16_red,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,bf16,8,ok,157.04,407.54,40.76,27.84,27.84,+ BF16 gradient reduction
+round2_4axes,20421,b8_off_r2_fsdp2_grad,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP2,off,bf16,8,ok,151.53,422.36,41.21,26.86,26.86,FSDP2 slower than FSDP1 BF16 red
+round2_4axes,20421,b64_full_r2_add_rms,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,fp32,64,ok,174.78,2929.45,29.42,30.98,41.31,Triton add-RMS + Vision eager
+round2_4axes,20421,b64_full_r2_vis_sdpa,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,fp32,64,ok,181.61,2819.27,29.41,32.19,42.92,+ Vision SDPA
+round2_4axes,20421,b64_full_r2_bf16_red,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,64,ok,182.63,2803.41,29.41,32.37,43.16,+ BF16 gradient reduction
+round2_4axes,20421,b64_genonly_r2_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,generator_only,bf16,64,oom,,,73.58,,,CUDA OOM (77.67 GiB process)
+round2_4axes,20421,b64_genonly_r2_fsdp2,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP2,generator_only,bf16,64,oom,,,69.9,,,CUDA OOM (78.45 GiB process)
+round2_4axes,20421,b123_full_r2_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,123,ok,191.29,5144.04,53.52,33.91,45.21,highest measured BF16 throughput
+round2_4axes,20421,b123_full_r2_fsdp2,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP2,full,bf16,123,ok,190.64,5161.49,54.6,33.79,45.06,FSDP2 vs FSDP1 -0.34% +1.08 GiB
+round2_4axes,20421,b160_full_r2_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,160,oom,,,,,,CUDA OOM (74.89 GiB process)
+round3_packed,20424,b64_genonly_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,generator_only,bf16,64,oom,,,75.67,,,CUDA OOM (77.65 GiB process)
+round3_packed,20424,b64_full_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,64,ok,178.76,2864.18,32.77,31.69,42.25,packed QKV
+round3_packed,20424,b123_full_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,123,ok,187.26,5254.82,53.56,33.19,44.26,packed QKV
+round3_packed,20424,b144_full_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,144,ok,180.33,6388.38,65.21,31.96,42.62,packed QKV
+round3_packed,20424,b152_full_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,152,ok,166.57,7300.42,68.26,29.52,39.37,allocator pressure
+round3_packed,20424,b160_full_r3_packed_bf16,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,full,bf16,160,ok,120.45,10626.87,71.32,21.35,28.47,severe allocator thrashing
+prefix_trim,20298,sdpa_orig_968,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,8,ok,115.83,,45.25,,,control 968 tokens
+prefix_trim,20298,sdpa_trim_912,enactive_layerwise__paligemma_action_native_und_state_gelu_tanh.yaml,FSDP1_FULL_SHARD,off,fp32,8,rejected,118.46,,43.17,,,+2.27% speed; rejected max_abs=0.01687

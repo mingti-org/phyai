@@ -1,0 +1,36 @@
+action_horizon: 16
+
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+
+# Cross-execution trajectory config:
+# - sharded trajectory upload-camera pose-only entries have total weight 6.
+# - map execution seg CE entries use weight 3 each, total weight 6.
+# The mixed facade uses these weights for interleaving priority while exhausting
+# every enabled source once per epoch.
+datasets:
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-r2r
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-rxr
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/125cm_30deg/VLN-CE-scalevln
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-r2r
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-rxr
+  key_action_horizon: 8
+- adapter: habitat_discrete_pose
+  path: ./datasets/upload/60cm_30deg/VLN-CE-scalevln
+  key_action_horizon: 8
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/r2r
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/rxr

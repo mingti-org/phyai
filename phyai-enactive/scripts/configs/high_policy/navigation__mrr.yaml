@@ -1,0 +1,60 @@
+provider: mrr
+
+strict: true
+every_n_env_steps: 20
+min_recent_frames: 1
+instruction_mode: replace
+prompt_style: mrr_instruction
+
+mrr:
+  blacklist_enabled: false
+  blacklist_gt_delta_m: 0.20
+  blacklist_radius_m: 0.8
+  lingbot_to_enactive_mode: identity
+  require_lingbot: true
+  render_spacing_m: 0.5
+  render_max_poses: 6
+  render_max_points: 250000
+  render_min_valid_ratio: 0.08
+  render_min_confidence: 0.0
+  render_point_radius_px: 3
+  render_prune_similarity_threshold: 0.96
+  render_prune_backend: auto
+  render_prune_model: ""
+  render_prune_device: cpu
+  path_evidence_mode: real_rgb
+  real_rgb_evidence_frames: 3
+  render_up_mode: height_axis
+  max_candidates: 5
+  allow_directional_fallback: false
+  align_lingbot_to_enactive: true
+  align_min_motion_m: 0.20
+  align_max_rmse_m: 0.75
+  scale_lingbot_to_depth: false
+  scale_depth_percentile: 80.0
+  scale_min: 0.5
+  scale_max: 6.0
+  lingbot_ground_axes: [0, 2]
+  lingbot_height_axis: 1
+  force_candidate: ""
+  mllm_provider: codex
+  codex_response_path: ""
+  codex_strict: true
+  codex_responses_enabled: true
+  codex_exec_enabled: false
+  codex_timeout_s: 180
+  codex_model: ""
+  codex_reasoning_effort: low
+  codex_max_images: 16
+  codex_images_per_path: 0
+  codex_max_output_tokens: 768
+  lingbot:
+    enabled: true
+    model_path: ""
+    global_max_frames: 256
+    persistent_kv: true
+    num_scale_frames: 4
+    keyframe_interval: 1
+    use_sdpa: true
+    unproject_world_points: true
+    debug_max_points: 200000

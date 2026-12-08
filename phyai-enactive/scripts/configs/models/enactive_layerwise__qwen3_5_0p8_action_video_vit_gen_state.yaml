@@ -1,0 +1,40 @@
+model:
+  # The understander keeps Qwen3.5's native 18 linear + 6 full layout. The
+  # generator uses Full Attention in all 24 layers and reads und condition K/V
+  # at every layer, including K/V projected beside linear understander layers.
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: qwen3_5
+  # Historical default pair: Qwen keeps its native SiLU gated MLP.
+  # This backend does not support non-default GELU/GLU implementations.
+  action_dim: 32
+  generator_attention_layout: full
+  generator_hidden_size: 1024
+  generator_intermediate_size: 3584
+  state_input_mode: gen
+  visual_memory:
+    type: video_vit
+    temporal_attention_every: 4
+    temporal_causal: true
+    temporal_attn_mode: joint_causal_replace
+    cross_frame_bias_start: -10.0
+    cross_frame_bias_hold_steps: 1500
+    cross_frame_bias_warmup_steps: 2500
+    output_mode: current_only
+    history:
+      num_frames: 10
+      views: [front]
+      sampling:
+        mode: frame_ebbinghaus
+        k: 3.0
+  discrete_action_classifier_enabled: false

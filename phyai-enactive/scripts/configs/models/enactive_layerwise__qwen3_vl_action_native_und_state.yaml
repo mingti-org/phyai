@@ -1,0 +1,22 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: qwen3_vl
+  # Historical default pair: Qwen keeps its native SiLU gated MLP.
+  # This backend does not support non-default GELU/GLU implementations.
+  action_dim: 32
+  # 1024/4096 action-flow generator（不设则 deepcopy full-size 2.1B）
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  state_input_mode: und
+  visual_memory: {type: native}

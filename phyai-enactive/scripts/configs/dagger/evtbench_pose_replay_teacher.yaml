@@ -1,0 +1,23 @@
+{
+  "schema": "evtbench_pose_replay_teacher_config_v1",
+  "source_project": "OmTrackVLA",
+  "source_commit": "fdd445ae3cc73e3d2289f1e0e664144bd6ea3ea0",
+  "teacher_type": "pose_perturb_v2",
+  "simple_pid_version": "2.0.1",
+  "action_horizon": 16,
+  "expected_distance_m": 1.5,
+  "decision_dt_s": 0.1,
+  "distance_pid": {
+    "kp": 5.0,
+    "ki": 0.1,
+    "kd": 0.05
+  },
+  "angle_pid": {
+    "kp": 1.909859317102744,
+    "ki": 0.01909859317102744,
+    "kd": 0.0
+  },
+  "max_forward_action_normalized": 1.0,
+  "max_yaw_action_normalized": 1.0,
+  "perturbation_probability": 0.0
+}

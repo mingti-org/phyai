@@ -1,0 +1,37 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: triton_lookup_first_order
+    glu:
+      numerics: activation_product
+      backend: triton_fused
+    rms_norm:
+      numerics: provider_default
+      backend: triton_fused
+    rotary_embedding:
+      numerics: provider_default
+      backend: triton_fused
+    gated_residual:
+      numerics: gated_add
+      backend: triton_fused
+  understander_backend: paligemma
+  understander_architecture:
+    text_config: {hidden_size: 2048, intermediate_size: 16384, num_hidden_layers: 18, num_attention_heads: 8, num_key_value_heads: 1}
+    vision_config: {hidden_size: 1152, num_hidden_layers: 27, patch_size: 14, image_size: 224}
+  # GELU selects the activation; GLU selects activation-times-up execution.
+  action_dim: 32
+  state_input_mode: und
+  visual_memory:
+    type: video_vit
+    temporal_attention_every: 4
+    temporal_causal: true
+    temporal_attn_mode: joint_causal
+    output_mode: current_only
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096

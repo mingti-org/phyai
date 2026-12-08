@@ -1,0 +1,73 @@
+# 常用数据配置短名；entry 使用 <source>-<variant>-hN，N 必须匹配目标 Data YAML。
+aliases:
+  default: upload-all-h16
+  seg: seg-ce-h16
+  ce: ce-r2r-rxr-h32
+  upload: upload-all-h16
+  upload-all: upload-all-h16
+  mixed-upload-seg: mixed-upload-seg-h16
+  mixed-upload-seg-vqa: mixed-upload-seg-vqa-h16
+  vqa: vqa-processed-h16
+  dagger: dagger-replay-h16
+  openpi-libero: openpi-libero-h10
+  smoke-tiny: smoke-tiny-h4
+  wam-droid: droid-h24
+
+entries:
+  manufacet-h16:
+    path: scripts/configs/data/manufacet__electronics_assembly__h16.yaml
+    description: ManuFacet-1K electronics assembly, three current cameras and recorded 7D end-effector targets
+  openpi-libero-h10:
+    path: scripts/configs/data/openpi__libero__h10.yaml
+    description: Official Physical Intelligence LIBERO LeRobot v2 contract for pi0.5, horizon 10
+  openpi-libero-demo-h10:
+    path: scripts/configs/data/openpi__libero_demo__h10.yaml
+    description: Installed-episode subset of the OpenPI LIBERO contract for local parity and smoke tests
+  smoke-tiny-h4:
+    path: scripts/configs/data/smoke__tiny_navigation__h4.yaml
+    description: Three synthetic state/goal fixtures for CPU smoke tests, horizon 4
+  mixed-upload-seg-vqa-h16:
+    path: scripts/configs/data/mixed__upload_camera_plus_seg_ce_plus_vqa__h16.yaml
+    description: mixed sharded upload-camera + map seg CE + LM-only VQA, horizon 16
+  maximal-mixed-h16:
+    path: scripts/configs/data/mixed__maximal_upload_n1_dataengine_realworld_vqa_cot2__h16.yaml
+    description: maximal mixed upload + InternData-N1 exp_all + DataEngine filtered6.14 + realworld go2 + all processed VQA, weighted-mixed COT2, horizon 16
+  mixed-upload-seg-h16:
+    path: scripts/configs/data/mixed__upload_camera_plus_seg_ce__h16.yaml
+    description: mixed sharded upload-camera + map seg CE, horizon 16
+  vqa-processed-h16:
+    path: scripts/configs/data/vqa__processed__h16.yaml
+    description: LM-only VQA processed manifests, horizon 16 dummy action contract
+  seg-ce-h16:
+    path: scripts/configs/data/gr00t__seg_ce_r2r_rxr__h16.yaml
+    description: map trajectory seg CE R2R/RxR, action horizon 16
+  seg-ce-h32:
+    path: scripts/configs/data/gr00t__seg_ce_r2r_rxr__h32.yaml
+    description: map trajectory seg CE R2R/RxR, action horizon 32
+  ce-r2r-rxr-h16:
+    path: scripts/configs/data/gr00t__ce_r2r_rxr__h16.yaml
+    description: map trajectory CE R2R/RxR, horizon 16
+  ce-r2r-rxr-h32:
+    path: scripts/configs/data/gr00t__ce_r2r_rxr__h32.yaml
+    description: map trajectory CE R2R/RxR, horizon 32
+  upload-all-h16:
+    path: scripts/configs/data/enactive__upload_all_pose_canonical__h16.yaml
+    description: upload pose canonical sharded trajectory, horizon 16
+  upload-125cm-30deg-h16:
+    path: scripts/configs/data/enactive__upload_125cm_30deg_vln_ce_pose_only__h16.yaml
+    description: upload 125cm/30deg pose-only subset
+  upload-camera-h16:
+    path: scripts/configs/data/enactive__upload_camera_vln_ce_pose_only__h16.yaml
+    description: upload camera VLN-CE pose-only
+  dataengine-filtered614-pointnav-4view-h16:
+    path: scripts/configs/data/enactive__dataengine_filtered614_point_nav__h16.yaml
+    description: DataEngine filtered6.14 fps10+fps30 point-nav front-view sharded trajectory, horizon 16
+  dagger-replay-h16:
+    path: scripts/configs/data/gr00t__seg_ce_r2r_rxr_dagger__h16.yaml
+    description: seg CE + configurable DAgger replay samples
+  n1-all-h32:
+    path: scripts/configs/data/gr00t__n1_all__h32.yaml
+    description: N1 all data, horizon 32
+  droid-h24:
+    path: scripts/configs/data/gr00t__droid__h24.yaml
+    description: DROID map-execution data, Horizon 24, relative action + 3-stride sampling (shared by DreamZero 14B / 5B variants)

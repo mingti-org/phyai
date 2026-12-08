@@ -1,0 +1,69 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+# DataEngine A* M7n pointnav/objectnav/VLN plus VQA.
+#
+# | task/family | source size | epoch share |
+# |-------------|------------:|------------:|
+# | VLN         |   6,920,311 |    68.4579% |
+# | PointNav    |     988,615 |     9.7797% |
+# | ObjectNav   |   1,977,232 |    19.5594% |
+# | A* subtotal |   9,886,158 |    97.7971% |
+# | VQA LM-only |     222,692 |     2.2029% |
+# | Total       |  10,108,850 |   100.0000% |
+#
+# A* sources are datasets/DataEngine/astarM7_n/{vln,objectnav}. The vln source
+# is exposed as separate PointNav and VLN dataset types. All enabled sources are
+# exhausted once. All action
+# sources use the same relative h16, current4view, and weighted-mixed history-
+# sampling contract as the mixed elite200h config.
+action_horizon: 16
+
+cot_source_key: extra.cot2
+understander_image_resolution: 480
+understander_multiview:
+  view_keys:
+    front: video.front
+    left: video.left
+    right: video.right
+    rear: video.rear
+  view_order:
+  - front
+  - left
+  - right
+  - rear
+  missing_view_strategy: omit
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5
+shard_size: 256
+group_by_length: true
+length_group_bucket_count: 32
+batch_mixing: true
+vqa:
+  image_roots:
+  - ./datasets/VQA
+  index_cache_dir: ./output/cache/vqa_dataset
+  max_images: 10
+  allow_missing_images: true
+  max_question_chars: 8192
+  max_answer_chars: 8192
+  max_text_chars: 9000
+  max_text_retries: 32
+datasets:
+- adapter: point_goal_pose
+  path: ./datasets/DataEngine/astarM7_n/vln
+  navigation_task: vln
+  key_action_horizon: 8
+- adapter: continuous_pose
+  path: ./datasets/DataEngine/astarM7_n/objectnav
+  navigation_task: objectnav
+  cot_source_key: extra.cot
+- adapter: continuous_pose
+  path: ./datasets/DataEngine/astarM7_n/vln
+  navigation_task: vln
+  cot_source_key: extra.cot
+- adapter: vqa_jsonl
+  path: ./datasets/VQA/processed
+  include:
+  - '**/*.json'
+  - '**/*.jsonl'

@@ -1,0 +1,3708 @@
+{
+  "version": 1,
+  "scopes": {
+    "models": {
+      "root": "model",
+      "title": "模型结构图",
+      "expanded_parameters": ["rlt_head", "rlt_head.actor", "rlt_head.critic", "rlt_head.critic.input_projection"],
+      "inspector_section_order": ["模型架构", "算子与执行"],
+      "inspector_sections": [
+        {
+          "title": "模型架构",
+          "emphasis": true
+        },
+        {
+          "title": "算子与执行",
+          "emphasis": true,
+          "pinned": true,
+          "empty": "算子实现由所选组件提供。当前组合无独立覆盖项。",
+          "when": {
+            "path": "model_type",
+            "in": [
+              "layerwise",
+              "conditioned",
+              "generator",
+              "understander"
+            ]
+          }
+        },
+        {
+          "title": "动作空间",
+          "emphasis": true
+        }
+      ],
+      "fields": [
+        {
+          "label": "模型架构",
+          "path": "model_type",
+          "section": "模型架构",
+          "options_source": {
+            "kind": "model"
+          },
+          "allow_transition": true
+        }
+      ],
+      "cleanup": [
+        {
+          "when": {
+            "not": {
+              "path": "model_type",
+              "equals": "layerwise"
+            }
+          },
+          "remove": [
+            "generator_core"
+          ],
+          "on": "model_type"
+        }
+      ],
+      "presentation": "paper",
+      "structure_validation": true
+    },
+    "data": {
+      "root": "data",
+      "title": "数据流水线",
+      "fields": [
+        {
+          "label": "Action horizon",
+          "path": "action_horizon",
+          "type": "number"
+        },
+        {
+          "label": "动作表示",
+          "path": "trajectory_representation",
+          "options": [
+            "step_delta",
+            "chunk_anchor",
+            "absolute_target"
+          ]
+        },
+        {
+          "label": "首个数据源 Adapter",
+          "path": "datasets.0.adapter",
+          "options_source": {
+            "kind": "data_adapter"
+          }
+        },
+        {
+          "label": "首个数据源路径",
+          "path": "datasets.0.path"
+        },
+        {
+          "label": "关节动作坐标",
+          "path": "joint_action_coordinates",
+          "type": "json",
+          "when": {"path": "joint_action_coordinates", "exists": true},
+          "help": "按动作轴给出掩码与编码范围；可用 axis_units 声明逐轴单位。master 参考系须给出源到机器人的标定。范围不是运动限位。"
+        }
+      ]
+    },
+    "runtime": {
+      "root": null,
+      "title": "训练运行时",
+      "fields": [
+        {
+          "label": "Compute precision",
+          "path": "runtime.compute_precision",
+          "options": [
+            "bf16",
+            "fp32",
+            "fp16"
+          ]
+        },
+        {
+          "label": "Loading parameter precision",
+          "path": "runtime.parameter_precision",
+          "options": [
+            "bf16",
+            "fp32",
+            "fp16"
+          ],
+          "help": "省略时 BF16/FP16 跟随计算精度，其他计算默认加载 FP32。"
+        },
+        {
+          "label": "Optimizer precision",
+          "path": "runtime.optimizer_precision",
+          "options": [
+            "fp32",
+            "bf16",
+            "fp16"
+          ]
+        },
+        {
+          "label": "Reduction precision",
+          "path": "runtime.reduction_precision",
+          "options": [
+            "fp32",
+            "bf16",
+            "fp16"
+          ],
+          "help": "省略时跟随 optimizer precision。普通/DDP 要求两者相同；FSDP 和支持的 DeepSpeed 路径可独立设置。"
+        },
+        {
+          "label": "Export precision",
+          "path": "runtime.export_precision",
+          "options": [
+            "fp32",
+            "bf16",
+            "fp16"
+          ],
+          "help": "只改变发布权重，不改变训练和精确续训。省略时保留加载精度及组件覆盖；显式设置时统一发布 dtype。"
+        },
+        {
+          "label": "每设备 Batch size",
+          "path": "training.per_device_train_batch_size"
+        },
+        {
+          "label": "学习率",
+          "path": "training.learning_rate",
+          "type": "number"
+        },
+        {
+          "label": "Prompt 文件",
+          "path": "runtime.prompt_path"
+        },
+        {
+          "label": "RTC max delay",
+          "path": "runtime.rtc_training_max_delay_steps",
+          "type": "number"
+        },
+        {
+          "path": "runtime.objectives.action",
+          "label": "动作目标权重",
+          "type": "number",
+          "section": "共享训练目标",
+          "help": "动作目标的全局权重，仅应用一次。"
+        },
+        {
+          "path": "runtime.objectives.representation",
+          "label": "表征重建权重",
+          "type": "number",
+          "section": "共享训练目标",
+          "help": "Stage 1 的 pi05-rlt 用此权重训练 model.rlt 表征分支。"
+        },
+        {
+          "label": "微调 VLM (tune_vlm)",
+          "path": "runtime.tune_vlm",
+          "type": "boolean",
+          "section": "模块微调开关"
+        },
+        {
+          "label": "微调 DiT / Generator (tune_dit)",
+          "path": "runtime.tune_dit",
+          "type": "boolean",
+          "section": "模块微调开关"
+        },
+        {
+          "label": "微调 Bridge (tune_bridge)",
+          "path": "runtime.tune_bridge",
+          "type": "boolean",
+          "section": "模块微调开关"
+        },
+        {
+          "label": "启用 VLM LoRA",
+          "path": "runtime.tune_understander_lora",
+          "type": "boolean",
+          "section": "模块微调开关"
+        },
+        {
+          "label": "冻结视觉编码器",
+          "path": "runtime.freeze_vlm_visual_encoder",
+          "type": "boolean",
+          "section": "模块微调开关"
+        },
+        {
+          "label": "知识隔离 (Knowledge Insulation)",
+          "path": "runtime.enable_knowledge_insulation",
+          "type": "boolean",
+          "section": "共享训练目标"
+        },
+        {
+          "label": "启用 Summary 辅助头",
+          "path": "runtime.enable_summary",
+          "type": "boolean",
+          "section": "共享训练目标"
+        },
+        {
+          "label": "启用绝对轨迹辅助损失",
+          "path": "runtime.enable_relative_aux_abs_loss",
+          "type": "boolean",
+          "section": "共享训练目标"
+        },
+        {
+          "label": "时间步重加权损失",
+          "path": "runtime.loss_use_timestep_reweight",
+          "type": "boolean",
+          "section": "共享训练目标"
+        },
+        {
+          "label": "速度平滑权重",
+          "path": "runtime.velocity_smooth_weight",
+          "type": "number",
+          "section": "共享训练目标"
+        },
+        {
+          "label": "梯度累积步数",
+          "path": "training.gradient_accumulation_steps",
+          "type": "number",
+          "section": "优化与调度"
+        },
+        {
+          "label": "期望全局 Batch Size",
+          "path": "runtime.expected_global_batch_size",
+          "type": "number",
+          "section": "优化与调度"
+        },
+        {
+          "label": "学习率调度器",
+          "path": "training.lr_scheduler_type",
+          "section": "优化与调度",
+          "options": [
+            "cosine",
+            "linear",
+            "constant",
+            "constant_with_warmup"
+          ]
+        },
+        {
+          "label": "Warmup 步数",
+          "path": "training.warmup_steps",
+          "type": "number",
+          "section": "优化与调度"
+        },
+        {
+          "label": "Weight Decay",
+          "path": "training.weight_decay",
+          "type": "number",
+          "section": "优化与调度"
+        },
+        {
+          "label": "梯度检查点 (Gradient Checkpointing)",
+          "path": "runtime.use_gradient_checkpointing",
+          "type": "boolean",
+          "section": "优化与调度"
+        },
+        {
+          "label": "随机种子",
+          "path": "training.seed",
+          "type": "number",
+          "section": "优化与调度"
+        }
+      ]
+    },
+    "rl": {
+      "title": "在线 RL 作业：策略、执行后端与算法",
+      "validation_help": "与 enactive train validate JOB 共用配置校验器；checkpoint 和变量在服务端解析。通过不表示现场标定已核实、执行器就绪或已取得控制权。",
+      "expanded_parameters": ["model", "model.config", "model.config.model", "model.config.model.rlt_head", "algorithm", "env", "training"],
+      "fields": []
+    },
+    "offline_actor_critic": {
+      "title": "Stage 2 · 离线 Actor–Critic",
+      "validation_help": "只检查当前 Runtime。准备特征使用冻结的 Stage 1 checkpoint。拟合时用 --model 选择与该 checkpoint 匹配的 Stage 2 完整 Model，只训练 model.rlt_head。旧作业和 runtime.bc_mc 仍按原格式读取。",
+      "initial_config": {"runtime": {"recipe": "offline_actor_critic", "objectives": {"behavior_cloning": {}, "monte_carlo_return": {}}}},
+      "expanded_parameters": ["runtime", "runtime.objectives", "runtime.objectives.behavior_cloning", "runtime.objectives.monte_carlo_return", "training", "runtime.bc_mc", "prepare"],
+      "fields": []
+    },
+    "accelerate": {
+      "root": null,
+      "title": "分布式拓扑",
+      "fields": [
+        {
+          "label": "分布式后端",
+          "path": "distributed_type",
+          "options": [
+            "NO",
+            "MULTI_GPU",
+            "FSDP",
+            "DEEPSPEED"
+          ]
+        },
+        {
+          "label": "进程数",
+          "path": "num_processes",
+          "type": "number"
+        },
+        {
+          "label": "机器数",
+          "path": "num_machines",
+          "type": "number"
+        },
+        {
+          "label": "FSDP sharding",
+          "path": "fsdp_config.fsdp_sharding_strategy",
+          "when": {
+            "path": "distributed_type",
+            "equals": "FSDP"
+          }
+        },
+        {
+          "label": "ZeRO stage",
+          "path": "deepspeed_config.zero_stage",
+          "type": "number",
+          "when": {
+            "path": "distributed_type",
+            "equals": "DEEPSPEED"
+          }
+        }
+      ]
+    }
+  },
+  "fragments": {
+    "online-environment": {
+      "nodes": [
+        {"id": "policy", "title": "冻结的 Stage 1 checkpoint", "details": ["{{model.model_path}}"], "role": "condition", "column": 1, "row": 1, "when": {"path": "algorithm.name", "equals": "rlt_ac"}},
+        {"id": "policy", "title": "策略 checkpoint", "details": ["{{model.model_path}}"], "role": "condition", "column": 1, "row": 1, "when": {"not": {"path": "algorithm.name", "equals": "rlt_ac"}}},
+        {"id": "environment", "title": "在线执行后端", "details": ["{{env.backend}} · {{env.arx.mode|未显式声明模式}}"], "role": "condition", "column": 1, "row": 2, "when": {"path": "env.backend", "equals": "arx"}},
+        {"id": "environment", "title": "在线执行后端", "details": ["{{env.backend}} · {{env.agx_cobot.mode|未显式声明模式}}"], "role": "condition", "column": 1, "row": 2, "when": {"path": "env.backend", "equals": "agx_cobot"}},
+        {"id": "environment", "title": "在线执行后端", "details": ["{{env.backend|未显式选择}}"], "role": "condition", "column": 1, "row": 2, "when": {"not": {"path": "env.backend", "in": ["arx", "agx_cobot"]}}}
+      ],
+      "edges": [
+        {"from": "policy", "to": "rollout", "label": "策略推理"},
+        {"from": "environment", "to": "rollout", "label": "观测与反馈"}
+      ]
+    },
+    "offline-actor-critic-fit": {
+      "nodes": [
+        {"id": "checkpoint", "title": "冻结的 Stage 1 checkpoint", "details": ["表征、参考动作与动作合同"], "role": "condition", "column": 0, "row": 0},
+        {"id": "data", "title": "示范 Data 与区间标注", "details": ["匹配动作轴、单位与参考系", "参考 horizon 一致"], "role": "condition", "column": 0, "row": 1},
+        {"id": "prepare", "title": "准备示范特征", "role": "generation", "column": 1, "row": 1},
+        {"id": "features", "title": "特征缓存", "details": ["示范动作与区间结果", "{{features|准备阶段生成}}"], "role": "condition", "column": 2, "row": 1},
+        {"id": "fit", "title": "离线拟合", "details": ["批量 · {{training.per_device_train_batch_size}}", "步数 · {{training.max_steps}}"], "role": "generation", "column": 3, "row": 1},
+        {"id": "component", "title": "离线 Actor–Critic 组件", "details": ["{{output_dir|拟合阶段保存}}"], "role": "output", "column": 4, "row": 1}
+      ],
+      "edges": [
+        {"from": "checkpoint", "to": "prepare", "label": "提取特征"},
+        {"from": "data", "to": "prepare", "label": "审核区间"},
+        {"from": "recipe", "to": "prepare", "label": "提取设置"},
+        {"from": "prepare", "to": "features", "label": "写入"},
+        {"from": "features", "to": "fit", "label": "训练数据"},
+        {"from": "checkpoint", "to": "fit", "label": "核对缓存"},
+        {"from": "recipe", "to": "fit", "label": "训练设置"},
+        {"from": "fit", "to": "component", "label": "保存"}
+      ]
+    },
+    "observation": {
+      "nodes": [
+        {
+          "id": "instruction",
+          "title": "任务指令",
+          "x": 280,
+          "y": 790,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "text"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "images",
+          "title": "图像观测",
+          "x": 55,
+          "y": 640,
+          "width": 170,
+          "height": 76,
+          "details": [
+            "RGB / history"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "state",
+          "title": "机器人状态",
+          "x": 550,
+          "y": 790,
+          "width": 170,
+          "height": 76,
+          "details": [
+            "state"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        }
+      ],
+      "edges": [],
+      "groups": [],
+      "fields": []
+    },
+    "vlm-embeddings": {
+      "nodes": [
+        {
+          "id": "understander",
+          "title": "输入嵌入",
+          "x": 290,
+          "y": 638,
+          "width": 240,
+          "height": 92,
+          "details": [
+            "文本 / 按配置启用视觉",
+            "{{visual_memory.type|native}}"
+          ],
+          "role": "condition",
+          "kind": "module"
+        }
+      ],
+      "edges": [
+        {
+          "from": "images",
+          "to": "understander",
+          "label": "图像",
+          "role": "condition",
+          "when": {
+            "not": {
+              "all": [
+                {
+                  "path": "generator_core",
+                  "equals": "video_action_flow"
+                },
+                {
+                  "path": "understander_vit_enabled",
+                  "equals": false
+                }
+              ]
+            }
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "instruction",
+          "to": "understander",
+          "label": "任务文本",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "understander",
+          "label": "state prompt",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "state_input_mode",
+                "in": [
+                  "und",
+                  "both"
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "path": "model_type",
+                    "equals": "understander"
+                  },
+                  {
+                    "path": "state_input_mode",
+                    "exists": false
+                  }
+                ]
+              }
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": []
+    },
+    "layerwise-coupling": {
+      "nodes": [
+        {
+          "id": "u-first",
+          "title": "Transformer Block 1",
+          "x": 290,
+          "y": 508,
+          "width": 240,
+          "height": 54,
+          "details": [],
+          "role": "condition",
+          "kind": "module"
+        },
+        {
+          "id": "u-middle",
+          "title": "Transformer Blocks",
+          "x": 290,
+          "y": 398,
+          "width": 240,
+          "height": 54,
+          "details": [],
+          "role": "condition",
+          "kind": "stack",
+          "repeat_label": "…"
+        },
+        {
+          "id": "u-last",
+          "title": "Transformer Block N",
+          "x": 290,
+          "y": 288,
+          "width": 240,
+          "height": 54,
+          "details": [],
+          "role": "condition",
+          "kind": "module"
+        },
+        {
+          "id": "g-first",
+          "title": "Transformer Block 1",
+          "x": 790,
+          "y": 508,
+          "width": 230,
+          "height": 54,
+          "details": [],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "g-middle",
+          "title": "Transformer Blocks",
+          "x": 790,
+          "y": 398,
+          "width": 230,
+          "height": 54,
+          "details": [],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "…"
+        },
+        {
+          "id": "g-last",
+          "title": "Transformer Block N",
+          "x": 790,
+          "y": 288,
+          "width": 230,
+          "height": 54,
+          "details": [],
+          "role": "generation",
+          "kind": "module"
+        }
+      ],
+      "edges": [
+        {
+          "from": "understander",
+          "to": "u-first",
+          "label": "",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "u-first",
+          "to": "u-middle",
+          "label": "",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "u-middle",
+          "to": "u-last",
+          "label": "",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "g-first",
+          "to": "g-middle",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "g-middle",
+          "to": "g-last",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "u-first",
+          "to": "g-first",
+          "label": "K / V",
+          "role": "condition",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "u-middle",
+          "to": "g-middle",
+          "label": "K / V",
+          "role": "condition",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "u-last",
+          "to": "g-last",
+          "label": "K / V",
+          "role": "condition",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "g-last",
+          "to": "dit",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [
+        {
+          "id": "understander-stack",
+          "label": "Understander",
+          "members": [
+            "understander",
+            "u-first",
+            "u-middle",
+            "u-last"
+          ],
+          "role": "condition",
+          "subtitle": "{{understander_backend|VLM · 自动解析}}"
+        },
+        {
+          "id": "generator-stack",
+          "label": "Generator",
+          "members": [
+            "g-first",
+            "g-middle",
+            "g-last",
+            "dit",
+            "generator-input",
+            "state-projection",
+            "video-vae"
+          ],
+          "role": "generation",
+          "subtitle": "{{generator_core}} · hidden {{generator_hidden_size|随 VLM}} · FFN {{generator_intermediate_size|随 VLM}}"
+        }
+      ],
+      "fields": [
+        {
+          "label": "generator_core",
+          "path": "generator_core",
+          "help": "先选择动作核心即可预览，不需要 checkpoint。",
+          "section": "Generator 结构",
+          "options_source": {
+            "kind": "generator",
+            "model_type": "layerwise"
+          }
+        },
+        {
+          "label": "生成器记忆",
+          "path": "generator_memory.type",
+          "section": "Generator 结构",
+          "help": "可选的生成器记忆；兼容的后端与注意力设置由组件约束检查。",
+          "options_source": {
+            "kind": "generator_memory",
+            "model_type": "layerwise"
+          },
+          "clear_path": "generator_memory"
+        },
+        {
+          "label": "理解后端",
+          "path": "understander_backend",
+          "section": "理解流与输入",
+          "help": "选择完整 VLM 后端；选项随当前组件组合检查，auto 从所提供 VLM 配置解析。",
+          "options_source": {
+            "kind": "vlm_backend",
+            "model_type": "layerwise"
+          }
+        },
+        {
+          "label": "视觉记忆",
+          "path": "visual_memory.type",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "visual_memory",
+            "model_type": "layerwise"
+          }
+        },
+        {
+          "label": "状态输入",
+          "path": "state_input_mode",
+          "section": "理解流与输入",
+          "help": "选择状态进入理解器、生成器或两者；具体支持范围由组件约束检查。",
+          "options_source": {
+            "kind": "state_input",
+            "model_type": "layerwise"
+          }
+        },
+        {
+          "label": "Generator 隐藏宽度",
+          "path": "generator_hidden_size",
+          "type": "number",
+          "help": "初始化时可独立指定；留空继承 VLM。已有 checkpoint 的张量尺寸固定，改变结构需导出到新目录。",
+          "section": "Generator 结构"
+        },
+        {
+          "label": "Generator FFN 宽度",
+          "path": "generator_intermediate_size",
+          "type": "number",
+          "section": "Generator 结构",
+          "help": "初始化时可独立指定；留空继承 VLM。已有 checkpoint 的张量尺寸固定，改变结构需导出到新目录。"
+        },
+        {
+          "label": "Generator attention 层布局",
+          "path": "generator_attention_layout",
+          "options": [
+            "match_understander",
+            "full"
+          ],
+          "when": {
+            "path": "generator_core",
+            "in": [
+              "action_flow"
+            ]
+          },
+          "section": "Generator 结构"
+        },
+        {
+          "label": "自适应 RMSNorm 布局",
+          "path": "adarms_layout",
+          "options": [
+            "split_per_norm",
+            "fused_per_layer"
+          ],
+          "when": {
+            "path": "generator_core",
+            "in": [
+              "action_flow"
+            ]
+          },
+          "section": "Generator 结构"
+        },
+        {
+          "label": "启用理解流视觉塔",
+          "path": "understander_vit_enabled",
+          "options": [
+            true,
+            false
+          ],
+          "type": "boolean",
+          "help": "false 使用文本理解流；true 使用所选后端的视觉语言理解流。",
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "section": "理解流与输入"
+        },
+        {
+          "label": "视频 / 动作可见性",
+          "path": "generator_visibility_mode",
+          "options": [
+            "all_visible",
+            "condition_block_causal",
+            "world_action_cascade"
+          ],
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "section": "Generator 结构"
+        },
+        {
+          "label": "几何记忆 (Geometry Memory)",
+          "path": "geometry_memory.type",
+          "section": "空间与几何记忆",
+          "options_source": {
+            "kind": "geometry_memory"
+          }
+        },
+        {
+          "label": "Geometry Memory 权重路径",
+          "path": "geometry_memory.model_path",
+          "section": "空间与几何记忆",
+          "when": {
+            "path": "geometry_memory.type",
+            "equals": "vggt_omega"
+          }
+        },
+        {
+          "label": "认知地图 (Cognitive Map)",
+          "path": "cognitive_map.type",
+          "section": "空间与几何记忆",
+          "options_source": {
+            "kind": "cognitive_map"
+          }
+        },
+        {
+          "label": "Video-ViT 输出模式",
+          "path": "visual_memory.output_mode",
+          "section": "视觉记忆",
+          "options": [
+            "current_only",
+            "full_tokens"
+          ],
+          "when": {
+            "path": "visual_memory.type",
+            "equals": "video_vit"
+          }
+        },
+        {
+          "label": "Video-ViT 时序注意力间隔",
+          "path": "visual_memory.temporal_attention_every",
+          "type": "number",
+          "section": "视觉记忆",
+          "when": {
+            "path": "visual_memory.type",
+            "equals": "video_vit"
+          }
+        },
+        {
+          "label": "Video-ViT 时序注意力模式",
+          "path": "visual_memory.temporal_attn_mode",
+          "section": "视觉记忆",
+          "options": [
+            "same_patch",
+            "joint_causal",
+            "joint_causal_replace"
+          ],
+          "when": {
+            "path": "visual_memory.type",
+            "equals": "video_vit"
+          }
+        },
+        {
+          "label": "Video-ViT 因果掩码",
+          "path": "visual_memory.temporal_causal",
+          "type": "boolean",
+          "section": "视觉记忆",
+          "when": {
+            "path": "visual_memory.type",
+            "equals": "video_vit"
+          }
+        },
+        {
+          "label": "观测历史",
+          "path": "visual_memory.history",
+          "section": "视觉记忆",
+          "help": "设置 num_frames、views、interval_seconds 和 sampling。"
+        },
+        {
+          "label": "向生成器注入相对位姿",
+          "path": "inject_rel_pose_generator",
+          "type": "boolean",
+          "section": "理解流与输入"
+        },
+        {
+          "label": "启用离散动作分类头",
+          "path": "discrete_action_classifier_enabled",
+          "type": "boolean",
+          "section": "动作头与损失"
+        },
+        {
+          "label": "Flow Matching 损失归约",
+          "path": "flow_matching_loss_reduction",
+          "section": "动作头与损失",
+          "options": [
+            "masked_mean",
+            "dense_mean"
+          ]
+        },
+        {
+          "label": "训练注意力执行方式",
+          "path": "training_attention_execution",
+          "section": "算子与执行",
+          "options": [
+            "split",
+            "joint"
+          ]
+        },
+        {
+          "label": "Vision QKV 投影布局",
+          "path": "vision_qkv_layout",
+          "section": "算子与执行",
+          "options": [
+            "separate",
+            "packed"
+          ]
+        },
+        {
+          "label": "MoT Attention 数值语义",
+          "path": "operators.mot_attention.numerics",
+          "section": "算子与执行",
+          "options": [
+            "scaled_dot_product",
+            "qk_softmax_fp32"
+          ]
+        },
+        {
+          "label": "MoT Attention 后端实现",
+          "path": "operators.mot_attention.backend",
+          "section": "算子与执行",
+          "options": [
+            "torch_sdpa",
+            "torch_eager",
+            "flash_attention_2"
+          ]
+        },
+        {
+          "label": "GELU 数值语义",
+          "path": "operators.gelu.numerics",
+          "section": "算子与执行",
+          "options": [
+            "flax_tanh",
+            "tanh",
+            "erf"
+          ]
+        },
+        {
+          "label": "GELU 后端实现",
+          "path": "operators.gelu.backend",
+          "section": "算子与执行",
+          "options": [
+            "torch_eager",
+            "torch_gelu"
+          ]
+        },
+        {
+          "label": "GLU 后端实现",
+          "path": "operators.glu.backend",
+          "section": "算子与执行",
+          "options": [
+            "torch_eager",
+            "torch_compile"
+          ]
+        }
+      ]
+    },
+    "generator-encoders": {
+      "nodes": [
+        {
+          "id": "text-encoder",
+          "title": "UMT5",
+          "x": 280,
+          "y": 590,
+          "width": 180,
+          "height": 96,
+          "details": [
+            "UMT5 · d={{generator_init_config.generator_cfg.config.text_encoder_cfg.dim??generator_cfg.config.text_encoder_cfg.dim|未设置}}"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× {{generator_init_config.generator_cfg.config.text_encoder_cfg.num_layers??generator_cfg.config.text_encoder_cfg.num_layers|N}}"
+        },
+        {
+          "id": "image-encoder",
+          "title": "CLIP",
+          "x": 500,
+          "y": 590,
+          "width": 180,
+          "height": 96,
+          "details": [
+            "{{generator_init_config.generator_cfg.config.image_encoder_cfg.clip_arch??generator_cfg.config.image_encoder_cfg.clip_arch|CLIP 图像编码器}}"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× N"
+        },
+        {
+          "id": "vae",
+          "title": "视频 VAE",
+          "x": 720,
+          "y": 590,
+          "width": 180,
+          "height": 96,
+          "details": [
+            "{{generator_init_config.generator_cfg.config.vae_cfg.component_type??generator_cfg.config.vae_cfg.component_type|视频 latent 编码}}",
+            "latent d={{generator_cfg.config.vae_cfg.z_dim|由 VAE 骨架推导}}"
+          ],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "state-encoder",
+          "title": "状态编码器",
+          "x": 940,
+          "y": 590,
+          "width": 180,
+          "height": 96,
+          "details": [
+            "state tokens"
+          ],
+          "role": "generation",
+          "kind": "module"
+        }
+      ],
+      "edges": [
+        {
+          "from": "instruction",
+          "to": "text-encoder",
+          "label": "text",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "images",
+          "to": "image-encoder",
+          "label": "RGB",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "images",
+          "to": "vae",
+          "label": "RGB",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "state-encoder",
+          "label": "state",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "text-encoder",
+          "to": "dit",
+          "label": "text features",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "image-encoder",
+          "to": "dit",
+          "label": "image features",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "vae",
+          "to": "dit",
+          "label": "video latent",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state-encoder",
+          "to": "dit",
+          "label": "state tokens",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [],
+      "fields": []
+    },
+    "vlm-fields": {
+      "fields": [
+        {
+          "label": "动作维度 D",
+          "path": "action_dim",
+          "type": "number",
+          "help": "模型的完整动作宽度；预测长度 H 由 Data 的 action_horizon 配置。",
+          "section": "动作空间"
+        }
+      ]
+    },
+    "conditioned-inputs": {
+      "nodes": [
+        {
+          "id": "instruction",
+          "title": "任务指令",
+          "x": 60,
+          "y": 720,
+          "width": 170,
+          "height": 76,
+          "details": [
+            "text"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "images",
+          "title": "图像观测",
+          "x": 330,
+          "y": 740,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "RGB / history"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "state",
+          "title": "机器人状态",
+          "x": 750,
+          "y": 740,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "normalized state"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "noise",
+          "title": "带噪动作 aₜ · t",
+          "x": 1200,
+          "y": 740,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "模型当前输入"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        }
+      ],
+      "edges": [],
+      "groups": [],
+      "fields": []
+    },
+    "conditioned-vlm": {
+      "nodes": [
+        {
+          "id": "understander",
+          "title": "{{understander_backend|VLM}}",
+          "x": 230,
+          "y": 305,
+          "width": 245,
+          "height": 190,
+          "details": [
+            "视觉编码器",
+            "语言 Transformer"
+          ],
+          "role": "condition",
+          "kind": "stack",
+          "repeat_label": "内部 Transformer 层"
+        },
+        {
+          "id": "latent-tokens",
+          "title": "可学习轨迹 Token",
+          "x": 245,
+          "y": 550,
+          "width": 210,
+          "height": 64,
+          "details": [
+            "追加到 VLM 输入"
+          ],
+          "role": "condition",
+          "kind": "tokens",
+          "when": {
+            "path": "conditioned_condition_source",
+            "equals": "latent_tokens"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "instruction",
+          "to": "understander",
+          "label": "text",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "left"
+        },
+        {
+          "from": "images",
+          "to": "understander",
+          "label": "RGB",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "understander",
+          "label": "state prompt",
+          "role": "condition",
+          "when": {
+            "path": "state_input_mode",
+            "in": [
+              "und",
+              "both"
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "latent-tokens",
+          "to": "understander",
+          "label": "learned embeddings",
+          "role": "condition",
+          "when": {
+            "path": "conditioned_condition_source",
+            "equals": "latent_tokens"
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [
+        {
+          "id": "understander-stack",
+          "label": "Understander",
+          "members": [
+            "understander",
+            "latent-tokens"
+          ],
+          "role": "condition",
+          "subtitle": "完整视觉语言模型"
+        }
+      ],
+      "fields": []
+    },
+    "conditioned-bridge": {
+      "nodes": [
+        {
+          "id": "projector",
+          "title": "条件 Q-Former",
+          "x": 565,
+          "y": 350,
+          "width": 180,
+          "height": 100,
+          "details": [
+            "learned queries",
+            "固定长度条件"
+          ],
+          "role": "condition",
+          "kind": "stack",
+          "repeat_label": "× N",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_condition_projector",
+                "equals": "qformer"
+              },
+              {
+                "path": "conditioned_condition_projector",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "projector",
+          "title": "条件 MLP",
+          "x": 565,
+          "y": 350,
+          "width": 180,
+          "height": 100,
+          "details": [
+            "逐 token 投影"
+          ],
+          "role": "condition",
+          "kind": "module",
+          "when": {
+            "path": "conditioned_condition_projector",
+            "equals": "mlp"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "understander",
+          "to": "projector",
+          "label": "hidden states",
+          "role": "condition",
+          "when": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "any": [
+                      {
+                        "path": "conditioned_condition_projector",
+                        "equals": "qformer"
+                      },
+                      {
+                        "path": "conditioned_condition_projector",
+                        "exists": false
+                      }
+                    ]
+                  },
+                  {
+                    "path": "conditioned_condition_projector",
+                    "equals": "mlp"
+                  }
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "path": "conditioned_condition_source",
+                    "equals": "understander_hidden_states"
+                  },
+                  {
+                    "path": "conditioned_condition_source",
+                    "exists": false
+                  }
+                ]
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "understander",
+          "to": "projector",
+          "label": "轨迹 Token 表示",
+          "role": "condition",
+          "when": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "any": [
+                      {
+                        "path": "conditioned_condition_projector",
+                        "equals": "qformer"
+                      },
+                      {
+                        "path": "conditioned_condition_projector",
+                        "exists": false
+                      }
+                    ]
+                  },
+                  {
+                    "path": "conditioned_condition_projector",
+                    "equals": "mlp"
+                  }
+                ]
+              },
+              {
+                "path": "conditioned_condition_source",
+                "equals": "latent_tokens"
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "projector",
+          "to": "conditioned-core",
+          "label": "condition",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "any": [
+                  {
+                    "path": "conditioned_condition_projector",
+                    "equals": "qformer"
+                  },
+                  {
+                    "path": "conditioned_condition_projector",
+                    "exists": false
+                  }
+                ]
+              },
+              {
+                "path": "conditioned_condition_projector",
+                "equals": "mlp"
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "understander",
+          "to": "conditioned-core",
+          "label": "hidden states · identity",
+          "role": "condition",
+          "when": {
+            "all": [
+              {
+                "path": "conditioned_condition_projector",
+                "equals": "identity"
+              },
+              {
+                "any": [
+                  {
+                    "path": "conditioned_condition_source",
+                    "equals": "understander_hidden_states"
+                  },
+                  {
+                    "path": "conditioned_condition_source",
+                    "exists": false
+                  }
+                ]
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "understander",
+          "to": "conditioned-core",
+          "label": "轨迹 Token 表示 · identity",
+          "role": "condition",
+          "when": {
+            "all": [
+              {
+                "path": "conditioned_condition_projector",
+                "equals": "identity"
+              },
+              {
+                "path": "conditioned_condition_source",
+                "equals": "latent_tokens"
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        }
+      ],
+      "groups": [],
+      "fields": [
+        {
+          "label": "动作核心",
+          "path": "conditioned_action_core",
+          "options": [
+            "cross_attention_dit",
+            "joint_attention_dit"
+          ],
+          "section": "动作生成器",
+          "help": "当前提供两种动作生成核心；视频＋动作生成属于 layerwise/video_action_flow，尚未作为 Conditioned 核心实现。"
+        },
+        {
+          "label": "条件来源",
+          "path": "conditioned_condition_source",
+          "options": [
+            "understander_hidden_states",
+            "latent_tokens"
+          ],
+          "section": "条件来源与投影"
+        },
+        {
+          "label": "条件投影",
+          "path": "conditioned_condition_projector",
+          "options": [
+            "identity",
+            "mlp",
+            "qformer"
+          ],
+          "section": "条件来源与投影",
+          "help": "Q-Former / MLP 可连接不同的 VLM 与 Generator 条件宽度；identity 要求二者相等。"
+        },
+        {
+          "label": "VLM 条件层",
+          "path": "conditioned_condition_layer_index",
+          "type": "number",
+          "help": "-1 表示最后一层。",
+          "section": "条件来源与投影"
+        },
+        {
+          "label": "视觉位置条件层",
+          "path": "conditioned_condition_visual_layer_index",
+          "type": "number",
+          "help": "可选；留空沿用 VLM 条件层。只作用于 hidden states 来源。",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_source",
+              "equals": "latent_tokens"
+            }
+          },
+          "section": "条件来源与投影"
+        },
+        {
+          "label": "Q-Former 双流 Query",
+          "path": "bridge_use_two_stream",
+          "options": [
+            true,
+            false
+          ],
+          "type": "boolean",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_projector",
+              "in": [
+                "identity",
+                "mlp"
+              ]
+            }
+          },
+          "section": "条件来源与投影"
+        },
+        {
+          "label": "Q-Former 逐 Token 输出投影",
+          "path": "bridge_use_per_token_output_proj",
+          "options": [
+            true,
+            false
+          ],
+          "type": "boolean",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_projector",
+              "in": [
+                "identity",
+                "mlp"
+              ]
+            }
+          },
+          "section": "条件来源与投影"
+        },
+        {
+          "label": "条件 Token / Query 数",
+          "path": "num_latent_tokens",
+          "type": "number",
+          "section": "条件来源与投影",
+          "help": "latent source 与 Q-Former 使用；hidden states + identity/MLP 保留原序列长度。"
+        },
+        {
+          "label": "Generator 条件宽度",
+          "path": "dit_config.generator_cfg.und_embedding_dim",
+          "type": "number",
+          "section": "条件来源与投影",
+          "help": "Q-Former / MLP 可映射任意合法宽度；identity 须等于 VLM hidden width。"
+        },
+        {
+          "label": "状态向量填充宽度",
+          "path": "dit_config.generator_cfg.max_state_dim",
+          "type": "number",
+          "section": "动作生成器"
+        },
+        {
+          "label": "条件 Q-Former 头数",
+          "path": "bridge_config.q_former_num_heads",
+          "type": "number",
+          "section": "条件来源与投影",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_projector",
+              "in": [
+                "identity",
+                "mlp"
+              ]
+            }
+          },
+          "help": "需整除 VLM hidden width；留空自动推导。"
+        },
+        {
+          "label": "条件 Q-Former 层数",
+          "path": "bridge_config.q_former_num_layers",
+          "type": "number",
+          "section": "条件来源与投影",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_projector",
+              "in": [
+                "identity",
+                "mlp"
+              ]
+            }
+          }
+        },
+        {
+          "label": "条件 Q-Former Dropout",
+          "path": "bridge_config.q_former_dropout",
+          "type": "number",
+          "section": "条件来源与投影",
+          "when": {
+            "not": {
+              "path": "conditioned_condition_projector",
+              "in": [
+                "identity",
+                "mlp"
+              ]
+            }
+          }
+        },
+        {
+          "label": "DiT 输入宽度",
+          "path": "dit_config.generator_cfg.input_embedding_dim",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          },
+          "help": "对应注意力头数 × 每头维度，关联默认值在初始化时推导。"
+        },
+        {
+          "label": "动作编码 / 输出宽度",
+          "path": "dit_config.generator_cfg.hidden_size",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "DiT 层数",
+          "path": "dit_config.generator_cfg.diffusion_model_cfg.num_layers",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "DiT 注意力头数",
+          "path": "dit_config.generator_cfg.diffusion_model_cfg.num_attention_heads",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "DiT 每头维度",
+          "path": "dit_config.generator_cfg.diffusion_model_cfg.attention_head_dim",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "DINOv2 编码器",
+          "path": "dit_config.dinov2_encoder_name",
+          "section": "动作生成器"
+        },
+        {
+          "label": "DiT 交替执行自注意力",
+          "path": "dit_config.generator_cfg.diffusion_model_cfg.interleave_self_attention",
+          "section": "算子与执行"
+        },
+        {
+          "label": "DiT Query 输入",
+          "path": "dit_config.generator_cfg.q_sources",
+          "section": "算子与执行",
+          "help": "按顺序填写输入列表，必须包含 action。"
+        },
+        {
+          "label": "DiT Key／Value 输入",
+          "path": "dit_config.generator_cfg.kv_sources",
+          "section": "算子与执行",
+          "help": "按顺序填写输入列表，与 Query 输入互斥。"
+        },
+        {
+          "label": "DiT FFN 激活函数",
+          "path": "dit_config.generator_cfg.diffusion_model_cfg.activation_fn",
+          "section": "算子与执行"
+        },
+        {
+          "label": "视觉 Q-Former 头数",
+          "path": "dit_config.q_former_heads",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "视觉 Q-Former 层数",
+          "path": "dit_config.q_former_layers",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "视觉 Token 数",
+          "path": "dit_config.num_vision_tokens",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "not": {
+              "path": "conditioned_action_core",
+              "equals": "joint_attention_dit"
+            }
+          }
+        },
+        {
+          "label": "Joint-attention DiT 宽度",
+          "path": "dit_config.generator_cfg.joint_hidden_dim",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "label": "Joint-attention DiT 层数",
+          "path": "dit_config.generator_cfg.joint_num_blocks",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "label": "Joint-attention DiT 头数",
+          "path": "dit_config.generator_cfg.joint_num_attention_heads",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "label": "Joint-attention DiT 每头维度",
+          "path": "dit_config.generator_cfg.joint_attention_head_dim",
+          "type": "number",
+          "section": "动作生成器",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "label": "Joint 时间编码宽度",
+          "path": "dit_config.generator_cfg.joint_time_dim",
+          "type": "number",
+          "section": "条件与动作核心",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          },
+          "help": "必须为偶数。"
+        }
+      ]
+    },
+    "conditioned-generator": {
+      "nodes": [
+        {
+          "id": "generator-vision",
+          "title": "DINOv2",
+          "x": 820,
+          "y": 550,
+          "width": 175,
+          "height": 84,
+          "details": [
+            "{{dit_config.dinov2_encoder_name|vits}}"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× N",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "generator-vision-projector",
+          "title": "视觉 Q-Former",
+          "x": 820,
+          "y": 402,
+          "width": 175,
+          "height": 94,
+          "details": [
+            "历史特征池化",
+            "vision tokens"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "generator-state",
+          "title": "状态 MLP",
+          "x": 1015,
+          "y": 550,
+          "width": 155,
+          "height": 84,
+          "details": [
+            "state tokens"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "action-encoder",
+          "title": "动作 / 时间编码",
+          "x": 1200,
+          "y": 550,
+          "width": 175,
+          "height": 84,
+          "details": [
+            "action tokens"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "action-encoder",
+          "title": "动作输入投影",
+          "x": 1200,
+          "y": 550,
+          "width": 175,
+          "height": 84,
+          "details": [
+            "action + position"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "id": "conditioned-core",
+          "title": "Cross-attention DiT",
+          "x": 1070,
+          "y": 340,
+          "width": 305,
+          "height": 132,
+          "details": [
+            "Q: {{dit_config.generator_cfg.q_sources|vision, state, action}}",
+            "K/V: {{dit_config.generator_cfg.kv_sources|condition}}",
+            "交替 self-attn: {{dit_config.generator_cfg.diffusion_model_cfg.interleave_self_attention|true}}"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× N",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "conditioned-core",
+          "title": "Joint-attention DiT",
+          "x": 1040,
+          "y": 340,
+          "width": 335,
+          "height": 148,
+          "details": [
+            "condition / state 内部投影",
+            "observation ↔ action attention",
+            "时间网络调制"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× N",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          }
+        },
+        {
+          "id": "velocity-head",
+          "title": "动作输出头",
+          "x": 1120,
+          "y": 180,
+          "width": 215,
+          "height": 86,
+          "details": [
+            "动作位置 → vθ"
+          ],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "action-output",
+          "title": "动作速度 vθ",
+          "x": 1140,
+          "y": 30,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "H × D"
+          ],
+          "role": "output",
+          "kind": "data"
+        }
+      ],
+      "edges": [
+        {
+          "from": "images",
+          "to": "generator-vision",
+          "label": "RGB",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "generator-vision",
+          "to": "generator-vision-projector",
+          "label": "features",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "generator-vision-projector",
+          "to": "conditioned-core",
+          "label": "vision",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          },
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "state",
+          "to": "generator-state",
+          "label": "state",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "generator-state",
+          "to": "conditioned-core",
+          "label": "state",
+          "role": "condition",
+          "when": {
+            "any": [
+              {
+                "path": "conditioned_action_core",
+                "equals": "cross_attention_dit"
+              },
+              {
+                "path": "conditioned_action_core",
+                "exists": false
+              }
+            ]
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "conditioned-core",
+          "label": "最新 state",
+          "role": "condition",
+          "when": {
+            "path": "conditioned_action_core",
+            "equals": "joint_attention_dit"
+          },
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "noise",
+          "to": "action-encoder",
+          "label": "aₜ, t",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "action-encoder",
+          "to": "conditioned-core",
+          "label": "action",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "noise",
+          "to": "conditioned-core",
+          "label": "t",
+          "role": "generation",
+          "from_port": "right",
+          "to_port": "right"
+        },
+        {
+          "from": "conditioned-core",
+          "to": "velocity-head",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "velocity-head",
+          "to": "action-output",
+          "label": "",
+          "role": "output",
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [
+        {
+          "id": "generator-stack",
+          "label": "Generator",
+          "members": [
+            "generator-vision",
+            "generator-vision-projector",
+            "generator-state",
+            "action-encoder",
+            "conditioned-core",
+            "velocity-head"
+          ],
+          "role": "generation",
+          "subtitle": "{{conditioned_action_core|cross_attention_dit}}"
+        }
+      ],
+      "fields": []
+    }
+  },
+  "recipes": [
+    {
+      "id": "layerwise",
+      "scope": "models",
+      "when": {
+        "path": "model_type",
+        "equals": "layerwise"
+      },
+      "title": "layerwise · 逐层耦合架构",
+      "fragments": [
+        "observation",
+        "vlm-embeddings",
+        "layerwise-coupling",
+        "vlm-fields"
+      ],
+      "nodes": [
+        {
+          "id": "noise",
+          "title": "带噪动作 aₜ · t",
+          "x": 820,
+          "y": 790,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "模型当前输入"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "generator-input",
+          "title": "动作 / 时间嵌入",
+          "x": 790,
+          "y": 638,
+          "width": 230,
+          "height": 92,
+          "details": [
+            "action tokens + time"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "path": "generator_core",
+            "in": [
+              "action_flow"
+            ]
+          }
+        },
+        {
+          "id": "generator-input",
+          "title": "动作 / 视频嵌入",
+          "x": 790,
+          "y": 638,
+          "width": 230,
+          "height": 92,
+          "details": [
+            "动作 token + 观测 latent",
+            "时间条件"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          }
+        },
+        {
+          "id": "dit",
+          "title": "动作输出投影",
+          "x": 790,
+          "y": 158,
+          "width": 230,
+          "height": 78,
+          "details": [
+            "hidden states → vθ"
+          ],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "rlt-representation", "title": "RLT 表征编码与重建",
+          "x": 25, "y": 266, "width": 194,
+          "details": ["前缀 → z_rl → 重建", "表征宽度 · {{rlt.embed_dim|未指定}}"],
+          "role": "condition", "kind": "module",
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}]}
+        },
+        {
+          "id": "rlt-actor", "title": "Actor · 动作预测", "x": 32, "y": 66, "width": 224, "role": "generation",
+          "details": ["隐藏层 · {{rlt_head.actor.hidden_dims|组件默认值}}", "输出激活 · {{rlt_head.actor.output_activation|组件默认值}}", "动作标准差 · {{rlt_head.actor.action_std|组件默认值}}"],
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}, {"path": "rlt_head.component_type", "equals": "rlt_actor_critic"}]}
+        },
+        {
+          "id": "rlt-critic", "title": "Critic · 动作价值", "x": 300, "y": 66, "width": 250, "role": "generation",
+          "details": ["隐藏层 · {{rlt_head.critic.hidden_dims|组件默认值}}", "Q 头数 · {{rlt_head.critic.num_q_heads|组件默认值}}", "投影 z / 动作 / 本体 · {{rlt_head.critic.input_projection.z_dim|—}} / {{rlt_head.critic.input_projection.action_dim|—}} / {{rlt_head.critic.input_projection.proprio_dim|—}}"],
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}, {"path": "rlt_head.component_type", "equals": "rlt_actor_critic"}]}
+        },
+        {
+          "id": "state-projection",
+          "title": "状态投影",
+          "x": 1070,
+          "y": 508,
+          "width": 155,
+          "height": 92,
+          "details": [
+            "state token"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "not": {
+              "path": "state_input_mode",
+              "equals": "und"
+            }
+          }
+        },
+        {
+          "id": "video-vae",
+          "title": "视频 VAE",
+          "x": 1070,
+          "y": 638,
+          "width": 155,
+          "height": 92,
+          "details": [
+            "固定观测 latent"
+          ],
+          "role": "generation",
+          "kind": "module",
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          }
+        },
+        {
+          "id": "action-output",
+          "title": "动作速度 vθ",
+          "x": 1310,
+          "y": 162,
+          "width": 165,
+          "height": 74,
+          "details": [
+            "H × D"
+          ],
+          "role": "output",
+          "kind": "data"
+        }
+      ],
+      "edges": [
+        {
+          "from": "u-last", "to": "rlt-representation", "label": "前缀", "role": "condition",
+          "from_port": "left", "to_port": "right",
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}]}
+        },
+        {
+          "from": "rlt-representation", "to": "rlt-actor", "label": "冻结特征", "from_port": "top", "to_port": "bottom", "role": "condition",
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}, {"path": "rlt_head.component_type", "equals": "rlt_actor_critic"}]}
+        },
+        {
+          "from": "rlt-representation", "to": "rlt-critic", "label": "冻结特征", "from_port": "top", "to_port": "bottom", "role": "condition",
+          "when": {"all": [{"path": "generator_core", "equals": "action_flow"}, {"path": "rlt", "exists": true}, {"path": "rlt_head.component_type", "equals": "rlt_actor_critic"}]}
+        },
+        {
+          "from": "noise",
+          "to": "generator-input",
+          "label": "aₜ, t",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "generator-input",
+          "to": "g-first",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "state-projection",
+          "label": "连续 state",
+          "role": "condition",
+          "when": {
+            "not": {
+              "path": "state_input_mode",
+              "equals": "und"
+            }
+          },
+          "from_port": "right",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state-projection",
+          "to": "g-first",
+          "label": "state token",
+          "role": "condition",
+          "when": {
+            "not": {
+              "path": "state_input_mode",
+              "equals": "und"
+            }
+          },
+          "from_port": "top",
+          "to_port": "right"
+        },
+        {
+          "from": "images",
+          "to": "video-vae",
+          "label": "观测 RGB",
+          "role": "condition",
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "from_port": "bottom",
+          "to_port": "bottom"
+        },
+        {
+          "from": "video-vae",
+          "to": "generator-input",
+          "label": "video latent",
+          "role": "condition",
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "from_port": "left",
+          "to_port": "right"
+        },
+        {
+          "from": "dit",
+          "to": "action-output",
+          "label": "",
+          "role": "output",
+          "from_port": "right",
+          "to_port": "left"
+        }
+      ],
+      "groups": [
+        {"id": "rlt-head", "label": "model.rlt_head · {{rlt_head.component_type}} v{{rlt_head.component_version}}", "subtitle": "Stage 2 · 离线拟合与在线 episode 共用的头结构", "members": ["rlt-actor", "rlt-critic"], "role": "generation"}
+      ],
+      "caption": "主干前向：1 / … / N 示意对应层级，输出为动作速度。采样器在图外积分得到连续动作；video_action_flow 的观测视频 latent 固定为条件。",
+      "fields": [
+        {"path": "rlt", "label": "表征编码与重建", "section": "RLT", "help": "Stage 1 训练 VLA 和表征分支。离线与在线 Stage 2 使用该 checkpoint 的冻结特征。"},
+        {"path": "rlt_head", "label": "Stage 2 Actor–Critic 头结构", "section": "RLT", "when": {"path": "rlt", "exists": true}, "help": "Stage 1 预设 pi05-rlt 只有表征分支。Stage 2 完整 Model（如 pi05-rlt-actor-critic）另声明此头。可在「全部参数」修改 Actor、Q 头和输入投影。"},
+        {
+          "label": "启用潜动作",
+          "path": "latent_action.enabled",
+          "clear_path": "latent_action",
+          "type": "boolean",
+          "options": [
+            true,
+            false
+          ],
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "section": "视频动作维度",
+          "help": "控制已有动作流机制；不改变 Transformer 骨干宽度。"
+        },
+        {
+          "label": "潜动作 dim",
+          "path": "latent_action.dim",
+          "type": "number",
+          "when": {
+            "all": [
+              {
+                "path": "generator_core",
+                "equals": "video_action_flow"
+              },
+              {
+                "path": "latent_action.enabled",
+                "equals": true
+              }
+            ]
+          },
+          "section": "视频动作维度"
+        },
+        {
+          "label": "启用动作分解",
+          "path": "action_factorization.enabled",
+          "clear_path": "action_factorization",
+          "type": "boolean",
+          "options": [
+            true,
+            false
+          ],
+          "when": {
+            "path": "generator_core",
+            "equals": "video_action_flow"
+          },
+          "section": "视频动作维度",
+          "help": "控制已有动作流机制；不改变 Transformer 骨干宽度。"
+        },
+        {
+          "label": "动作分解 mobility_dim",
+          "path": "action_factorization.mobility_dim",
+          "type": "number",
+          "when": {
+            "all": [
+              {
+                "path": "generator_core",
+                "equals": "video_action_flow"
+              },
+              {
+                "path": "action_factorization.enabled",
+                "equals": true
+              }
+            ]
+          },
+          "section": "视频动作维度"
+        },
+        {
+          "label": "动作分解 manipulation_dim",
+          "path": "action_factorization.manipulation_dim",
+          "type": "number",
+          "when": {
+            "all": [
+              {
+                "path": "generator_core",
+                "equals": "video_action_flow"
+              },
+              {
+                "path": "action_factorization.enabled",
+                "equals": true
+              }
+            ]
+          },
+          "section": "视频动作维度"
+        }
+      ],
+      "requires": {
+        "path": "generator_core",
+        "in": [
+          "action_flow",
+          "video_action_flow"
+        ]
+      }
+    },
+    {
+      "id": "conditioned",
+      "scope": "models",
+      "when": {
+        "path": "model_type",
+        "equals": "conditioned"
+      },
+      "title": "conditioned · 显式条件架构",
+      "fragments": [
+        "vlm-fields",
+        "conditioned-inputs",
+        "conditioned-vlm",
+        "conditioned-bridge",
+        "conditioned-generator"
+      ],
+      "nodes": [],
+      "edges": [],
+      "groups": [],
+      "fields": [
+        {
+          "label": "理解后端",
+          "path": "understander_backend",
+          "help": "选择 VLM 实现；auto 仅在实际初始化时从所提供的 VLM 来源解析。",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "vlm_backend",
+            "model_type": "conditioned"
+          }
+        },
+        {
+          "label": "视觉路径",
+          "path": "visual_memory.type",
+          "options": [
+            "native"
+          ],
+          "help": "当前 Conditioned 只实现 native VLM 视觉路径；这一能力约束与 checkpoint 无关。",
+          "section": "理解流与输入"
+        },
+        {
+          "label": "状态输入",
+          "path": "state_input_mode",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "state_input",
+            "model_type": "conditioned"
+          }
+        }
+      ],
+      "caption": "一次前向输出动作速度 vθ，采样器在图外积分。条件取层 {{conditioned_condition_layer_index|-1}}；图像位置层 {{conditioned_condition_visual_layer_index|随基础层}}。identity 不增加网络；Cross DiT 按配置路由 Q/KV，并在内部预处理条件。"
+    },
+    {
+      "id": "understander",
+      "scope": "models",
+      "when": {
+        "path": "model_type",
+        "equals": "understander"
+      },
+      "title": "understander · 自回归动作架构",
+      "fragments": [
+        "vlm-fields"
+      ],
+      "nodes": [
+        {
+          "id": "instruction",
+          "title": "任务指令",
+          "x": 90,
+          "y": 640,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "text"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "images",
+          "title": "图像观测",
+          "x": 360,
+          "y": 640,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "RGB"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "state",
+          "title": "机器人状态",
+          "x": 635,
+          "y": 640,
+          "width": 175,
+          "height": 76,
+          "details": [
+            "state prompt"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "understander",
+          "title": "视觉 / 语言主干",
+          "x": 320,
+          "y": 305,
+          "width": 300,
+          "height": 182,
+          "details": [
+            "{{visual_memory.type|native}} 视觉编码",
+            "语言 Transformer"
+          ],
+          "role": "condition",
+          "kind": "stack",
+          "repeat_label": "内部 Transformer 层"
+        },
+        {
+          "id": "lm-head",
+          "title": "词表输出头",
+          "x": 755,
+          "y": 346,
+          "width": 215,
+          "height": 96,
+          "details": [
+            "自回归 token logits"
+          ],
+          "role": "condition",
+          "kind": "module"
+        },
+        {
+          "id": "action-codes",
+          "title": "动作 Token",
+          "x": 1030,
+          "y": 358,
+          "width": 130,
+          "height": 74,
+          "details": [
+            "codes"
+          ],
+          "role": "output",
+          "kind": "tokens"
+        },
+        {
+          "id": "action-tokenizer",
+          "title": "动作 Token 解码器",
+          "x": 1215,
+          "y": 346,
+          "width": 205,
+          "height": 96,
+          "details": [
+            "checkpoint codec"
+          ],
+          "role": "output",
+          "kind": "module"
+        },
+        {
+          "id": "action-output",
+          "title": "连续动作",
+          "x": 1235,
+          "y": 166,
+          "width": 170,
+          "height": 76,
+          "details": [
+            "H × D"
+          ],
+          "role": "output",
+          "kind": "data"
+        }
+      ],
+      "edges": [
+        {
+          "from": "instruction",
+          "to": "understander",
+          "label": "text",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "left"
+        },
+        {
+          "from": "images",
+          "to": "understander",
+          "label": "RGB",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "state",
+          "to": "understander",
+          "label": "state prompt",
+          "role": "condition",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "understander",
+          "to": "lm-head",
+          "label": "hidden states",
+          "role": "condition",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "lm-head",
+          "to": "action-codes",
+          "label": "",
+          "role": "output",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "action-codes",
+          "to": "action-tokenizer",
+          "label": "",
+          "role": "output",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "action-tokenizer",
+          "to": "action-output",
+          "label": "",
+          "role": "output",
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [
+        {
+          "id": "understander-stack",
+          "label": "Understander",
+          "members": [
+            "understander",
+            "lm-head"
+          ],
+          "role": "condition",
+          "subtitle": "{{understander_backend|VLM}}"
+        }
+      ],
+      "fields": [
+        {
+          "label": "理解后端",
+          "path": "understander_backend",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "vlm_backend",
+            "model_type": "understander"
+          }
+        },
+        {
+          "label": "视觉路径",
+          "path": "visual_memory.type",
+          "help": "选择原生视觉或共享 Video-ViT 时序记忆；状态仍进入理解流。",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "visual_memory",
+            "model_type": "understander"
+          }
+        },
+        {
+          "label": "状态输入",
+          "path": "state_input_mode",
+          "help": "纯 VLM 的状态进入理解流，无独立 Generator；因此当前只支持 und。",
+          "section": "理解流与输入",
+          "options_source": {
+            "kind": "state_input",
+            "model_type": "understander"
+          }
+        },
+        {
+          "label": "动作 Token 上限",
+          "path": "action_token_max_length",
+          "type": "number",
+          "help": "自回归动作输出预算；动作分词器在 Runtime 配置。",
+          "section": "动作空间"
+        }
+      ],
+      "caption": "同一 VLM 包含视觉 / 语言主干与词表输出头，没有独立 Generator。图中 Token 表示完整自回归结果；动作分词器据此还原连续动作块。"
+    },
+    {
+      "id": "generator",
+      "scope": "models",
+      "when": {
+        "path": "model_type",
+        "equals": "generator"
+      },
+      "title": "generator · 联合视频动作架构",
+      "fragments": [
+        "generator-encoders"
+      ],
+      "nodes": [
+        {
+          "id": "instruction",
+          "title": "任务指令",
+          "x": 280,
+          "y": 790,
+          "width": 180,
+          "height": 76,
+          "details": [
+            "text"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "images",
+          "title": "图像观测",
+          "x": 610,
+          "y": 790,
+          "width": 180,
+          "height": 76,
+          "details": [
+            "RGB / history"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "state",
+          "title": "机器人状态",
+          "x": 940,
+          "y": 790,
+          "width": 180,
+          "height": 76,
+          "details": [
+            "state"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "noise",
+          "title": "带噪视频 / 动作",
+          "x": 40,
+          "y": 374,
+          "width": 180,
+          "height": 90,
+          "details": [
+            "zₜ, aₜ, t"
+          ],
+          "role": "neutral",
+          "kind": "data"
+        },
+        {
+          "id": "dit",
+          "title": "Wan Transformer",
+          "x": 520,
+          "y": 350,
+          "width": 390,
+          "height": 145,
+          "details": [
+            "视频 / 动作联合 attention",
+            "d={{generator_init_config.generator_cfg.config.diffusion_model_cfg.dim??generator_cfg.config.diffusion_model_cfg.dim|未设置}} · heads={{generator_init_config.generator_cfg.config.diffusion_model_cfg.num_heads??generator_cfg.config.diffusion_model_cfg.num_heads|未设置}}"
+          ],
+          "role": "generation",
+          "kind": "stack",
+          "repeat_label": "× {{generator_init_config.generator_cfg.config.diffusion_model_cfg.num_layers??generator_cfg.config.diffusion_model_cfg.num_layers|N}}"
+        },
+        {
+          "id": "action-head",
+          "title": "动作输出头",
+          "x": 430,
+          "y": 200,
+          "width": 225,
+          "height": 90,
+          "details": [
+            "action hidden → vθ"
+          ],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "video-head",
+          "title": "视频输出头",
+          "x": 790,
+          "y": 200,
+          "width": 225,
+          "height": 90,
+          "details": [
+            "video hidden → vθ"
+          ],
+          "role": "generation",
+          "kind": "module"
+        },
+        {
+          "id": "action-output",
+          "title": "动作速度 vθ",
+          "x": 455,
+          "y": 35,
+          "width": 180,
+          "height": 78,
+          "details": [
+            "H × D"
+          ],
+          "role": "output",
+          "kind": "data"
+        },
+        {
+          "id": "video-output",
+          "title": "视频潜变量速度",
+          "x": 795,
+          "y": 35,
+          "width": 215,
+          "height": 78,
+          "details": [
+            "latent velocity vθ"
+          ],
+          "role": "output",
+          "kind": "data"
+        }
+      ],
+      "edges": [
+        {
+          "from": "noise",
+          "to": "dit",
+          "label": "zₜ, aₜ, t",
+          "role": "generation",
+          "from_port": "right",
+          "to_port": "left"
+        },
+        {
+          "from": "dit",
+          "to": "action-head",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "dit",
+          "to": "video-head",
+          "label": "",
+          "role": "generation",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "action-head",
+          "to": "action-output",
+          "label": "",
+          "role": "output",
+          "from_port": "top",
+          "to_port": "bottom"
+        },
+        {
+          "from": "video-head",
+          "to": "video-output",
+          "label": "",
+          "role": "output",
+          "from_port": "top",
+          "to_port": "bottom"
+        }
+      ],
+      "groups": [
+        {
+          "id": "generator-stack",
+          "label": "Generator",
+          "members": [
+            "text-encoder",
+            "image-encoder",
+            "vae",
+            "state-encoder",
+            "dit",
+            "action-head",
+            "video-head"
+          ],
+          "role": "generation",
+          "subtitle": "Wan · 视频 / 动作联合建模"
+        }
+      ],
+      "caption": "一次前向预测视频潜变量与动作的速度；采样器在主图外迭代积分。UMT5、CLIP、VAE 与状态编码均归 Generator 所有，不存在 Understander。",
+      "fields": [
+        {
+          "label": "动作维度 D",
+          "path": "action_dim",
+          "type": "number",
+          "help": "完整动作宽度。导出时绑定到 Wan 的动作输入和输出。Horizon 由 Data 配置。",
+          "section": "动作空间"
+        },
+        {
+          "label": "Wan 模型结构",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.model_type",
+          "options": [
+            "i2v",
+            "ti2v"
+          ],
+          "help": "当前 Generator 始终消费 CLIP 图像条件，支持 i2v / ti2v 两种结构。编码器、VAE 与网络通道需对应。",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan Transformer 层数",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.num_layers",
+          "type": "number",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan 隐藏宽度",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.dim",
+          "type": "number",
+          "help": "必须可被 attention 头数整除，且每头宽度为偶数。",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan Attention 头数",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.num_heads",
+          "type": "number",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan FFN 宽度",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.ffn_dim",
+          "type": "number",
+          "section": "生成骨干"
+        },
+        {
+          "label": "拼接首帧 latent",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.concat_first_frame_latent",
+          "options": [
+            true,
+            false
+          ],
+          "type": "boolean",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan Query／Key 归一化",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.qk_norm",
+          "section": "算子与执行"
+        },
+        {
+          "label": "Wan 交叉注意力前归一化",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.cross_attn_norm",
+          "section": "算子与执行"
+        },
+        {
+          "label": "UMT5 隐藏宽度",
+          "path": "generator_init_config.generator_cfg.config.text_encoder_cfg.dim",
+          "type": "number",
+          "help": "UMT5 是一个可配置编码器；例如 XXL 为 4096，Large 为 1024。",
+          "section": "文本编码器"
+        },
+        {
+          "label": "UMT5 Attention 宽度",
+          "path": "generator_init_config.generator_cfg.config.text_encoder_cfg.dim_attn",
+          "type": "number",
+          "section": "文本编码器"
+        },
+        {
+          "label": "UMT5 FFN 宽度",
+          "path": "generator_init_config.generator_cfg.config.text_encoder_cfg.dim_ffn",
+          "type": "number",
+          "section": "文本编码器"
+        },
+        {
+          "label": "UMT5 Attention 头数",
+          "path": "generator_init_config.generator_cfg.config.text_encoder_cfg.num_heads",
+          "type": "number",
+          "section": "文本编码器"
+        },
+        {
+          "label": "UMT5 层数",
+          "path": "generator_init_config.generator_cfg.config.text_encoder_cfg.num_layers",
+          "type": "number",
+          "section": "文本编码器"
+        },
+        {
+          "label": "CLIP 骨架",
+          "path": "generator_init_config.generator_cfg.config.image_encoder_cfg.clip_arch",
+          "options": [
+            "vit_h_14",
+            "vit_l_14"
+          ],
+          "section": "图像编码器"
+        },
+        {
+          "label": "视频 VAE 骨架",
+          "path": "generator_init_config.generator_cfg.config.vae_cfg.component_type",
+          "options": [
+            "wan_video_vae",
+            "wan_video_vae_38"
+          ],
+          "help": "当前已注册的两种 VAE；latent 宽度及 Wan 输入 / 输出通道需对应。",
+          "section": "视频 VAE"
+        },
+        {
+          "label": "VAE 隐藏宽度",
+          "path": "generator_init_config.generator_cfg.config.vae_cfg.dim",
+          "type": "number",
+          "when": {
+            "path": "generator_init_config.generator_cfg.config.vae_cfg.component_type",
+            "equals": "wan_video_vae_38"
+          },
+          "section": "视频 VAE"
+        },
+        {
+          "label": "最大状态宽度",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.max_state_dim",
+          "type": "number",
+          "help": "Wan 状态编码器的真实输入宽度。",
+          "section": "生成骨干"
+        },
+        {
+          "label": "目标视频高度",
+          "path": "generator_init_config.generator_cfg.config.target_video_height",
+          "type": "number",
+          "section": "Generator 结构"
+        },
+        {
+          "label": "目标视频宽度",
+          "path": "generator_init_config.generator_cfg.config.target_video_width",
+          "type": "number",
+          "section": "Generator 结构"
+        },
+        {
+          "label": "Wan 动作输出 MLP 宽度",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.hidden_size",
+          "type": "number",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan 每块动作 Token 数",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.num_action_per_block",
+          "type": "number",
+          "help": "Data 的完整 action_horizon 必须为此数的整数倍。",
+          "section": "生成骨干"
+        },
+        {
+          "label": "Wan 每块状态 Token 数",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.num_state_per_block",
+          "type": "number",
+          "section": "生成骨干"
+        },
+        {
+          "label": "原始尺寸每帧 Token 数",
+          "path": "generator_init_config.generator_cfg.config.diffusion_model_cfg.frame_seqlen",
+          "type": "number",
+          "help": "保留原始尺寸时必填。设置目标高度和宽度后自动推导。",
+          "when": {
+            "all": [
+              {"path": "generator_init_config.generator_cfg.config.target_video_height", "exists": false},
+              {"path": "generator_init_config.generator_cfg.config.target_video_width", "exists": false}
+            ]
+          },
+          "section": "生成骨干"
+        },
+        {
+          "label": "Generator 每块视频帧数",
+          "path": "generator_init_config.generator_cfg.config.num_frame_per_block",
+          "type": "number",
+          "help": "同时设置 Generator 和 Wan 的每块视频帧数。",
+          "section": "Generator 结构"
+        },
+        {
+          "label": "目标视频帧数",
+          "path": "generator_init_config.generator_cfg.config.num_frames",
+          "type": "number",
+          "help": "从空白新建时需显式设置；现有 DROID 结构模板为 33。",
+          "section": "Generator 结构"
+        }
+      ]
+    },
+    {
+      "id": "tiny",
+      "scope": "models",
+      "when": {
+        "path": "model_type",
+        "equals": "tiny"
+      },
+      "title": "tiny · CPU 接口诊断",
+      "fragments": [],
+      "nodes": [
+        {
+          "id": "input",
+          "title": "规范输入",
+          "details": [
+            "图像 / 状态 / 指令"
+          ],
+          "role": "neutral",
+          "x": 70,
+          "y": 165,
+          "width": 210,
+          "height": 104,
+          "kind": "data"
+        },
+        {
+          "id": "smoke-model",
+          "title": "Tiny 诊断模型",
+          "details": [
+            "确定性测试计算"
+          ],
+          "role": "generation",
+          "x": 390,
+          "y": 165,
+          "width": 210,
+          "height": 104,
+          "kind": "module"
+        },
+        {
+          "id": "action-output",
+          "title": "动作输出",
+          "details": [
+            "用于接口 smoke"
+          ],
+          "role": "output",
+          "x": 710,
+          "y": 165,
+          "width": 210,
+          "height": 104,
+          "kind": "data"
+        }
+      ],
+      "edges": [
+        {
+          "from": "input",
+          "to": "smoke-model",
+          "label": "规范输入",
+          "role": "condition"
+        },
+        {
+          "from": "smoke-model",
+          "to": "action-output",
+          "label": "诊断输出",
+          "role": "output"
+        }
+      ],
+      "caption": "此模型用于软件合同检查，不能据此判断真实模型能力。",
+      "fields": []
+    },
+    {
+      "id": "data",
+      "scope": "data",
+      "title": "数据源 → 统一样本 → 训练输入",
+      "fragments": [],
+      "nodes": [
+        {
+          "id": "source-{{item.index}}",
+          "title": "{{item.name??item.adapter|数据源}}",
+          "details": [
+            "{{item.path|未配置路径}}",
+            "采样比例 {{item.sample_fraction|1}}"
+          ],
+          "role": "neutral",
+          "column": 0,
+          "row": 0,
+          "repeat": {
+            "path": "datasets",
+            "limit": 8
+          }
+        },
+        {
+          "id": "adapters",
+          "title": "Adapter registry",
+          "details": [
+            "按 adapter 读取和转换样本",
+            "不连接在线执行后端"
+          ],
+          "role": "condition",
+          "column": 1,
+          "row": 1
+        },
+        {
+          "id": "canonical",
+          "title": "Canonical sample",
+          "details": [
+            "state · image · instruction",
+            "post-transform action"
+          ],
+          "role": "condition",
+          "column": 2,
+          "row": 1
+        },
+        {
+          "id": "action-window",
+          "title": "动作窗口",
+          "details": [
+            "H{{action_horizon|未设置}}",
+            "{{trajectory_representation|数据源合同}}"
+          ],
+          "role": "generation",
+          "column": 3,
+          "row": 1
+        },
+        {
+          "id": "collator",
+          "title": "共享 Collator",
+          "details": [
+            "batch + masks + labels"
+          ],
+          "role": "generation",
+          "column": 4,
+          "row": 1
+        },
+        {
+          "id": "training-input",
+          "title": "Trainer 输入",
+          "details": [
+            "规范训练样本"
+          ],
+          "role": "output",
+          "column": 5,
+          "row": 1
+        },
+        {
+          "id": "joint-coordinates", "title": "关节动作坐标",
+          "details": ["joint_action_coordinates", "逐轴掩码、范围与标定"],
+          "role": "condition", "column": 4, "row": 0,
+          "when": {"path": "joint_action_coordinates", "exists": true}
+        },
+        {
+          "id": "joint-metadata", "title": "Checkpoint 动作元数据",
+          "details": ["joint_position", "用于匹配离线示范"],
+          "role": "output", "column": 5, "row": 0,
+          "when": {"path": "joint_action_coordinates", "exists": true}
+        }
+      ],
+      "edges": [
+        {
+          "from": "source-{{item.index}}",
+          "to": "adapters",
+          "label": "{{item.adapter|未选择 adapter}}",
+          "role": "condition",
+          "repeat": {
+            "path": "datasets",
+            "limit": 8
+          }
+        },
+        {
+          "from": "adapters",
+          "to": "canonical",
+          "label": "统一字段",
+          "role": "condition"
+        },
+        {
+          "from": "canonical",
+          "to": "action-window",
+          "label": "动作合同",
+          "role": "condition"
+        },
+        {
+          "from": "action-window",
+          "to": "collator",
+          "label": "窗口化样本",
+          "role": "generation"
+        },
+        {
+          "from": "collator",
+          "to": "training-input",
+          "label": "batch",
+          "role": "output"
+        },
+        {
+          "from": "joint-coordinates", "to": "joint-metadata", "label": "随策略保存",
+          "when": {"path": "joint_action_coordinates", "exists": true}
+        }
+      ],
+      "caption": "最多展开 8 个数据源；完整列表在原始 JSON 中。Action horizon 只由 Data 配置拥有。",
+      "fields": []
+    },
+    {
+      "id": "runtime",
+      "scope": "runtime",
+      "title": "训练目标与更新路径",
+      "fragments": [],
+      "nodes": [
+        {
+          "id": "objectives",
+          "title": "训练目标",
+          "details": [
+            "{{runtime.objectives|未显式配置}}"
+          ],
+          "role": "condition",
+          "column": 0,
+          "row": 0
+        },
+        {
+          "id": "prompt",
+          "title": "Prompt / 上下文",
+          "details": [
+            "{{runtime.prompt_path|未显式配置}}",
+            "{{runtime.context_mix|未显式配置}}"
+          ],
+          "role": "condition",
+          "column": 0,
+          "row": 2
+        },
+        {
+          "id": "precision",
+          "title": "精度合同",
+          "details": [
+            "compute · {{runtime.compute_precision|fp32}}",
+            "load · {{runtime.parameter_precision|按 compute 默认}}",
+            "optimizer · {{runtime.optimizer_precision|fp32}}",
+            "reduce · {{runtime.reduction_precision|跟随 optimizer}}",
+            "export · {{runtime.export_precision|保留加载精度}}"
+          ],
+          "role": "condition",
+          "column": 1,
+          "row": 0,
+          "width": 236,
+          "height": 130
+        },
+        {
+          "id": "optimizer",
+          "title": "优化器",
+          "details": [
+            "lr · {{training.learning_rate|未设置}}",
+            "batch · {{training.per_device_train_batch_size|未设置}}"
+          ],
+          "role": "generation",
+          "column": 1,
+          "row": 2
+        },
+        {
+          "id": "trainer",
+          "title": "共享 Trainer",
+          "details": [
+            "forward → loss → backward",
+            "optimizer step"
+          ],
+          "role": "generation",
+          "column": 2,
+          "row": 1
+        },
+        {
+          "id": "checkpoint",
+          "title": "Checkpoint",
+          "details": [
+            "模型 config + 参数",
+            "manifest + normalization"
+          ],
+          "role": "output",
+          "column": 3,
+          "row": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "objectives",
+          "to": "trainer",
+          "label": "loss 权重",
+          "role": "condition"
+        },
+        {
+          "from": "prompt",
+          "to": "trainer",
+          "label": "上下文",
+          "role": "condition"
+        },
+        {
+          "from": "precision",
+          "to": "trainer",
+          "label": "计算 / 存储 / 更新精度",
+          "role": "condition"
+        },
+        {
+          "from": "optimizer",
+          "to": "trainer",
+          "label": "参数更新",
+          "role": "generation"
+        },
+        {
+          "from": "trainer",
+          "to": "optimizer",
+          "label": "梯度 → 下一次参数更新",
+          "role": "generation",
+          "kind": "feedback"
+        },
+        {
+          "from": "trainer",
+          "to": "checkpoint",
+          "label": "保存",
+          "role": "output"
+        }
+      ],
+      "caption": "SFT 组合 Model、Data 和 Runtime，可另选 Accelerate 拓扑。RLT Stage 1 用 pi05-rlt 训练 VLA 和表征分支，产出 Stage 2 使用的冻结特征 checkpoint。",
+      "fields": []
+    },
+    {
+      "id": "offline_actor_critic",
+      "scope": "offline_actor_critic",
+      "when": {"all": [{"path": "runtime.recipe", "equals": "offline_actor_critic"}, {"path": "runtime.bc_mc", "exists": false}, {"path": "runtime.actor", "exists": false}, {"path": "runtime.critic", "exists": false}, {"path": "rl_config", "exists": false}]},
+      "fragments": ["offline-actor-critic-fit"],
+      "nodes": [
+        {"id": "recipe", "title": "离线训练 Runtime", "details": ["{{runtime.recipe}}", "设备 · {{runtime.device}}", "动作块 · {{runtime.chunk_size}}", "特征计算 / 参数 · {{runtime.feature_compute_precision}} / {{runtime.feature_parameter_precision}}"], "role": "condition", "column": 0, "row": 2, "width": 238},
+        {"id": "model", "title": "Stage 2 完整 Model", "details": ["由 --model 选择，例如 pi05-rlt-actor-critic", "冻结结构与 --init 匹配", "model.rlt_head 声明 Actor 与 Critic"], "role": "condition", "column": 2, "row": 0, "width": 238},
+        {"id": "behavior_cloning", "title": "行为克隆", "details": ["behavior_cloning", "权重 · {{runtime.objectives.behavior_cloning.weight}}", "参考动作丢弃率 · {{runtime.objectives.behavior_cloning.reference_dropout_prob}}"], "role": "condition", "column": 2, "row": 2, "width": 238},
+        {"id": "monte_carlo_return", "title": "蒙特卡洛回报", "details": ["monte_carlo_return", "权重 · {{runtime.objectives.monte_carlo_return.weight}}", "折扣 γ · {{runtime.objectives.monte_carlo_return.gamma}}"], "role": "condition", "column": 2, "row": 3, "width": 238}
+      ],
+      "edges": [
+        {"from": "model", "to": "fit", "label": "只训练 rlt_head"},
+        {"from": "behavior_cloning", "to": "fit", "label": "示范动作监督"},
+        {"from": "monte_carlo_return", "to": "fit", "label": "区间回报监督"}
+      ],
+      "fields": [
+        {"path": "runtime.device", "label": "特征提取设备", "section": "准备示范特征", "help": "仅指定提取设备。准备阶段从冻结的 Stage 1 checkpoint 取特征，不传 --model。"},
+        {"path": "runtime.chunk_size", "label": "动作块长度", "type": "number", "section": "准备示范特征"},
+        {"path": "runtime.feature_compute_precision", "label": "特征计算精度", "section": "准备示范特征"},
+        {"path": "runtime.feature_parameter_precision", "label": "冻结参数精度", "section": "准备示范特征"},
+        {"path": "runtime.num_inference_steps", "label": "参考动作推理步数", "type": "number", "section": "准备示范特征"},
+        {"path": "runtime.objectives.behavior_cloning.weight", "label": "行为克隆权重", "type": "number", "required": true, "section": "行为克隆", "help": "调节示范动作监督，不改变 Actor 网络或动作标准差。"},
+        {"path": "runtime.objectives.behavior_cloning.reference_dropout_prob", "label": "参考动作丢弃概率", "type": "number", "section": "行为克隆"},
+        {"path": "runtime.objectives.behavior_cloning.weight_schedule", "label": "权重调度", "type": "json", "section": "行为克隆"},
+        {"path": "runtime.objectives.monte_carlo_return.weight", "label": "回报损失权重", "type": "number", "required": true, "section": "蒙特卡洛回报"},
+        {"path": "runtime.objectives.monte_carlo_return.gamma", "label": "回报折扣 γ", "type": "number", "section": "蒙特卡洛回报", "help": "用于计算示范区间的折扣回报，不选择 Critic 投影或 Q 头数。"}
+      ],
+      "caption": "准备时用冻结的 Stage 1 checkpoint、匹配 Data 和审核区间提取特征。拟合命令为 enactive train --model STAGE2_MODEL --runtime RUNTIME --init STAGE1 --features CACHE --output RUN。RUN/model 保存 Actor 与 Critic，可作为新在线 episode 作业的 training.component_init_dir，校验匹配后载入。"
+    },
+    {
+      "id": "legacy-offline-runtime",
+      "scope": "offline_actor_critic",
+      "when": {"all": [{"path": "runtime.bc_mc", "exists": true}, {"path": "runtime.recipe", "exists": false}, {"path": "rl_config", "exists": false}]},
+      "fragments": ["offline-actor-critic-fit"],
+      "nodes": [{"id": "recipe", "title": "旧 Runtime · runtime.bc_mc", "details": ["标准差 · {{runtime.bc_mc.action_std}}", "输出激活 · {{runtime.bc_mc.output_activation}}", "折扣 γ · {{runtime.bc_mc.gamma}}"], "role": "condition", "column": 0, "row": 2, "width": 238}],
+      "caption": "旧 runtime.bc_mc 自带设置，按原结构编辑；不传 --model，也不与 runtime.recipe 或 runtime.objectives 混写。"
+    },
+    {
+      "id": "legacy-offline-job",
+      "scope": "offline_actor_critic",
+      "when": {"all": [{"path": "rl_config", "exists": true}, {"path": "runtime", "exists": false}]},
+      "fragments": ["offline-actor-critic-fit"],
+      "nodes": [{"id": "recipe", "title": "旧作业引用", "details": ["{{rl_config}}"], "role": "condition", "column": 0, "row": 2}],
+      "caption": "旧作业通过 rl_config 引用训练设置；相对路径基于作业文件所在目录。"
+    },
+    {
+      "id": "legacy-standalone-fit",
+      "scope": "offline_actor_critic",
+      "when": {"all": [{"path": "features", "exists": true}, {"path": "output_dir", "exists": true}, {"path": "runtime", "exists": false}, {"path": "rl_config", "exists": false}, {"path": "prepare", "exists": false}]},
+      "nodes": [
+        {"id": "features", "title": "已有特征缓存", "details": ["{{features}}"], "role": "condition", "column": 0, "row": 0},
+        {"id": "fit", "title": "旧作业 · 离线拟合", "details": ["BC 权重 · {{objective.bc_weight|旧作业默认值}}", "折扣 γ · {{objective.gamma|旧作业默认值}}", "步数 · {{training.max_steps|旧作业默认值}}"], "role": "generation", "column": 1, "row": 0},
+        {"id": "component", "title": "拟合输出", "details": ["{{output_dir}}"], "role": "output", "column": 2, "row": 0}
+      ],
+      "edges": [{"from": "features", "to": "fit", "label": "训练数据"}, {"from": "fit", "to": "component", "label": "保存"}],
+      "caption": "旧独立作业直接读取缓存，不运行 prepare，也不传 --model。features 与 output_dir 的相对路径基于启动命令的工作目录。"
+    },
+    {
+      "id": "rlt-episode",
+      "scope": "rl",
+      "when": {"all": [{"path": "algorithm.name", "equals": "rlt_ac"}, {"not": {"path": "env.backend", "equals": "maniskill"}}, {"not": {"path": "contract.execution", "equals": "native_batched"}}]},
+      "fragments": ["online-environment"],
+      "nodes": [
+        {"id": "model", "title": "Stage 2 Model · model.config", "details": ["{{model.config}}"], "role": "condition", "column": 0, "row": 0, "when": {"path": "model.config", "type": "string"}},
+        {"id": "model", "title": "Stage 2 Model · model.config", "details": ["内联 Model · {{model.config.model.model_type|未声明模型类型}}"], "role": "condition", "column": 0, "row": 0, "when": {"path": "model.config.model", "exists": true}},
+        {"id": "model", "title": "请选择完整的 Stage 2 Model", "details": ["model.config 需要预设、文件或带 model 外层的内联配置"], "role": "neutral", "column": 0, "row": 0, "when": {"all": [{"not": {"path": "model.config", "type": "string"}}, {"path": "model.config.model", "exists": false}]}},
+        {"id": "rlt-head", "title": "所选 Model 需要的头", "details": ["Actor · model.rlt_head.actor", "Critic · model.rlt_head.critic", "检查作业时解析 Model 引用"], "role": "condition", "column": 2, "row": 0,
+          "when": {"path": "model.config", "type": "string"}},
+        {"id": "rlt-head", "title": "Actor / Critic · rlt_head", "details": ["Actor 隐藏层 · {{model.config.model.rlt_head.actor.hidden_dims|组件默认值}}", "输出激活 · {{model.config.model.rlt_head.actor.output_activation|组件默认值}} · 标准差 {{model.config.model.rlt_head.actor.action_std|组件默认值}}", "Critic 隐藏层 · {{model.config.model.rlt_head.critic.hidden_dims|组件默认值}}", "Q 头数 · {{model.config.model.rlt_head.critic.num_q_heads|组件默认值}}", "输入投影 · {{model.config.model.rlt_head.critic.input_projection|见 Model 声明}}"], "role": "condition", "column": 2, "row": 0,
+          "when": {"path": "model.config.model.rlt_head.component_type", "equals": "rlt_actor_critic"}},
+        {"id": "missing-head", "title": "内联 Model 缺少 Actor–Critic 头", "details": ["请在 Stage 2 Model 声明 model.rlt_head"], "role": "neutral", "column": 2, "row": 0,
+          "when": {"all": [{"path": "model.config.model", "exists": true}, {"not": {"path": "model.config.model.rlt_head.component_type", "equals": "rlt_actor_critic"}}]}},
+        {"id": "algorithm", "title": "在线学习目标", "details": ["{{algorithm.name}}", "BC 权重 · {{algorithm.bc_weight|算法默认值}}", "Q 权重 · {{algorithm.q_weight|算法默认值}}"], "role": "condition", "column": 3, "row": 2},
+        {"id": "backend-encoding", "title": "后端物理动作转换", "details": ["env.{{env.backend}}.action_encoding", "核对 checkpoint 显式坐标"], "role": "condition", "column": 0, "row": 2,
+          "when": {"any": [
+            {"all": [{"path": "env.backend", "equals": "arx"}, {"path": "env.arx.action_encoding", "exists": true}]},
+            {"all": [{"path": "env.backend", "equals": "agx_cobot"}, {"path": "env.agx_cobot.action_encoding", "exists": true}]},
+            {"all": [{"path": "env.backend", "equals": "mujoco"}, {"path": "env.mujoco.action_encoding", "exists": true}]}
+          ]}},
+        {"id": "retired-action-std", "title": "迁移错误 · algorithm.action_std", "details": ["删除旧字段，改在 model.rlt_head.actor.action_std 声明"], "role": "neutral", "column": 0, "row": 3, "when": {"any": [{"path": "algorithm.action_std", "exists": true}, {"path": "algorithm.action_std", "in": [null, ""]}]}},
+        {"id": "retired-activation", "title": "迁移错误 · algorithm.output_activation", "details": ["删除旧字段，改在 model.rlt_head.actor.output_activation 声明"], "role": "neutral", "column": 1, "row": 3, "when": {"any": [{"path": "algorithm.output_activation", "exists": true}, {"path": "algorithm.output_activation", "in": [null, ""]}]}},
+        {"id": "retired-projection", "title": "迁移错误 · algorithm.critic_input_projection", "details": ["删除旧字段，改在 model.rlt_head.critic.input_projection 声明"], "role": "neutral", "column": 2, "row": 3, "when": {"any": [{"path": "algorithm.critic_input_projection", "exists": true}, {"path": "algorithm.critic_input_projection", "in": [null, ""]}]}},
+        {"id": "retired-encoding", "title": "迁移错误 · algorithm.action_encoding", "details": ["物理转换移至 env.{{env.backend}}.action_encoding", "输出激活移至 model.rlt_head.actor.output_activation"], "role": "neutral", "column": 3, "row": 3, "when": {"any": [{"path": "algorithm.action_encoding", "exists": true}, {"path": "algorithm.action_encoding", "in": [null, ""]}]}},
+        {"id": "rollout", "title": "环境交互 / Rollout", "details": ["{{rollout.mode|observe}}"], "role": "generation", "column": 2, "row": 1},
+        {"id": "observations", "title": "观测与特征检查", "details": ["不下发动作，不更新参数"], "role": "output", "column": 3, "row": 1, "when": {"any": [{"path": "rollout.mode", "equals": "observe"}, {"path": "rollout.mode", "exists": false}]}},
+        {"id": "samples", "title": "回合采样", "role": "output", "column": 3, "row": 1, "when": {"path": "rollout.mode", "in": ["vla", "train"]}},
+        {"id": "component-init", "title": "离线拟合的 Actor 与 Critic", "details": ["training.component_init_dir", "{{training.component_init_dir}}", "核对特征、Model、输入与权重"], "role": "condition", "column": 3, "row": 0, "when": {"path": "training.component_init_dir", "exists": true}},
+        {"id": "actor-init", "title": "通过验证的模仿 Actor", "details": ["training.actor_init_dir", "{{training.actor_init_dir}}", "仅初始化 Actor"], "role": "condition", "column": 3, "row": 4, "when": {"path": "training.actor_init_dir", "exists": true}},
+        {"id": "init-conflict", "title": "初始化来源互斥", "details": ["只保留 component_init_dir 或 actor_init_dir 中的一项"], "role": "neutral", "column": 4, "row": 0, "when": {"all": [{"path": "training.component_init_dir", "exists": true}, {"path": "training.actor_init_dir", "exists": true}]}},
+        {"id": "learner", "title": "在线学习器", "details": ["通过组件工厂构建所选模型的头", "按作业调度更新"], "role": "generation", "column": 4, "row": 1, "when": {"path": "rollout.mode", "equals": "train"}}
+      ],
+      "edges": [
+        {"from": "model", "to": "rlt-head", "label": "声明结构", "when": {"any": [{"path": "model.config", "type": "string"}, {"path": "model.config.model.rlt_head.component_type", "equals": "rlt_actor_critic"}]}},
+        {"from": "backend-encoding", "to": "environment", "label": "物理标度", "when": {"any": [
+          {"all": [{"path": "env.backend", "equals": "arx"}, {"path": "env.arx.action_encoding", "exists": true}]},
+          {"all": [{"path": "env.backend", "equals": "agx_cobot"}, {"path": "env.agx_cobot.action_encoding", "exists": true}]},
+          {"all": [{"path": "env.backend", "equals": "mujoco"}, {"path": "env.mujoco.action_encoding", "exists": true}]}
+        ]}},
+        {"from": "rollout", "to": "observations", "label": "只观测", "when": {"any": [{"path": "rollout.mode", "equals": "observe"}, {"path": "rollout.mode", "exists": false}]}},
+        {"from": "rollout", "to": "samples", "label": "采样数据", "when": {"path": "rollout.mode", "in": ["vla", "train"]}},
+        {"from": "samples", "to": "learner", "label": "回放", "when": {"path": "rollout.mode", "equals": "train"}},
+        {"from": "algorithm", "to": "learner", "label": "学习目标", "when": {"path": "rollout.mode", "equals": "train"}},
+        {"from": "component-init", "to": "learner", "label": "初始化 Actor 与 Critic", "when": {"all": [{"path": "rollout.mode", "equals": "train"}, {"path": "training.component_init_dir", "exists": true}, {"path": "training.actor_init_dir", "exists": false}, {"path": "training.resume_dir", "exists": false}]}},
+        {"from": "actor-init", "to": "learner", "label": "初始化 Actor", "when": {"all": [{"path": "rollout.mode", "equals": "train"}, {"path": "training.actor_init_dir", "exists": true}, {"path": "training.component_init_dir", "exists": false}, {"path": "training.resume_dir", "exists": false}]}},
+        {"from": "rlt-head", "to": "learner", "label": "构建 Actor / Critic", "when": {"all": [{"path": "rollout.mode", "equals": "train"}, {"any": [{"path": "model.config", "type": "string"}, {"path": "model.config.model.rlt_head.component_type", "equals": "rlt_actor_critic"}]}]}}
+      ],
+      "fields": [
+        {"path": "model.config", "label": "Stage 2 完整 Model", "section": "模型与特征", "required": true, "suggestions": {"scope": "models", "when": {"all": [{"path": "model.model_type", "exists": true}, {"path": "model.rlt", "exists": true}, {"path": "model.rlt_head.component_type", "equals": "rlt_actor_critic"}]}}, "help": "选择预设或输入 Model YAML 路径。相对文件优先按作业目录查找。也可在原始 JSON 写入带 model 外层的内联配置。"},
+        {"path": "model.model_path", "label": "冻结的 Stage 1 checkpoint", "section": "模型与特征", "required": true},
+        {"path": "training.component_init_dir", "label": "离线拟合的 Actor 与 Critic", "section": "在线初始化", "placeholder": "offline-fit/model", "help": "新作业可载入离线拟合的 RUN/model。检查时核对完整 Model、冻结特征、输入合同和权重。相对目录按作业文件解析。"},
+        {"path": "training.actor_init_dir", "label": "通过验证的模仿 Actor", "section": "在线初始化", "help": "此目录提供通过模仿验证的 Actor 权重。与 training.component_init_dir 互斥。"}
+      ],
+      "caption": "model.config 选择与冻结特征匹配的 Stage 2 完整 Model，model.rlt_head 声明 Actor 与 Critic。后端声明物理转换，algorithm 定义学习目标。新作业的可选权重来源是离线拟合组件或单独验证的模仿 Actor。"
+    },
+    {
+      "id": "rl",
+      "scope": "rl",
+      "when": {"any": [{"not": {"path": "algorithm.name", "equals": "rlt_ac"}}, {"path": "env.backend", "equals": "maniskill"}, {"path": "contract.execution", "equals": "native_batched"}]},
+      "fragments": ["online-environment"],
+      "nodes": [
+        {"id": "algorithm", "title": "在线算法", "details": ["{{algorithm.name}}"], "role": "condition", "column": 1, "row": 3},
+        {"id": "rollout", "title": "环境交互 / Rollout", "details": ["{{rollout.mode|按作业采样}}"], "role": "generation", "column": 2, "row": 2},
+        {"id": "observations", "title": "观测与特征检查", "details": ["不下发动作，不更新参数"], "role": "output", "column": 3, "row": 2, "when": {"path": "rollout.mode", "equals": "observe"}},
+        {"id": "samples", "title": "回合采样", "details": ["按作业调度评估或更新"], "role": "output", "column": 3, "row": 2, "when": {"not": {"path": "rollout.mode", "equals": "observe"}}}
+      ],
+      "edges": [
+        {"from": "algorithm", "to": "rollout", "label": "作业选择"},
+        {"from": "rollout", "to": "observations", "label": "只观测", "when": {"path": "rollout.mode", "equals": "observe"}},
+        {"from": "rollout", "to": "samples", "label": "采样数据", "when": {"not": {"path": "rollout.mode", "equals": "observe"}}}
+      ],
+      "caption": "作业显式选择执行后端和算法。ManiSkill 的原生批量作业使用原生同步训练协议。"
+    },
+    {
+      "id": "accelerate",
+      "scope": "accelerate",
+      "title": "训练进程组",
+      "fragments": [],
+      "nodes": [
+        {
+          "id": "launcher",
+          "title": "Accelerate",
+          "details": [
+            "{{distributed_type|未设置}}",
+            "{{num_machines|未设置}} machines · {{num_processes|未设置}} processes"
+          ],
+          "role": "condition",
+          "column": 0,
+          "row": 0
+        },
+        {
+          "id": "sharding",
+          "title": "分片配置",
+          "details": [
+            "FSDP · {{fsdp_config.fsdp_sharding_strategy|未配置}}",
+            "ZeRO · {{deepspeed_config.zero_stage|未配置}}"
+          ],
+          "role": "generation",
+          "column": 1,
+          "row": 0
+        },
+        {
+          "id": "worker-{{item.index}}",
+          "title": "Rank {{item.index}}",
+          "details": [
+            "训练进程"
+          ],
+          "role": "generation",
+          "column": 2,
+          "row": 0,
+          "repeat": {
+            "path": "num_processes",
+            "limit": 8
+          }
+        },
+        {
+          "id": "collectives",
+          "title": "进程组通信",
+          "details": [
+            "梯度同步 / 参数聚合"
+          ],
+          "role": "output",
+          "column": 3,
+          "row": 0
+        }
+      ],
+      "edges": [
+        {
+          "from": "launcher",
+          "to": "sharding",
+          "label": "启动配置",
+          "role": "condition"
+        },
+        {
+          "from": "sharding",
+          "to": "worker-{{item.index}}",
+          "label": "参数 / 梯度归属",
+          "role": "generation",
+          "repeat": {
+            "path": "num_processes",
+            "limit": 8
+          }
+        },
+        {
+          "from": "worker-{{item.index}}",
+          "to": "collectives",
+          "label": "通信",
+          "role": "output",
+          "repeat": {
+            "path": "num_processes",
+            "limit": 8
+          }
+        }
+      ],
+      "caption": "最多展开 8 个 rank；标题保留总进程数。机器与进程数只由 Accelerate 配置拥有。",
+      "fields": []
+    }
+  ]
+}

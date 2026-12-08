@@ -1,0 +1,15 @@
+# Task statistics: explicit stats_paths > checkpoint task bounds > this run's data.
+# Resume uses checkpoint statistics. See docs/data/configuration.md.
+
+action_horizon: 16
+
+cot_source_key: extra.cot2
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 1.5
+shard_size: 256
+
+datasets:
+- adapter: habitat_discrete_pose
+  path: ./datasets/realworld_upload_datasets/go2-realworld
+  navigation_task: vln
+  cot_source_key: extra.cot2

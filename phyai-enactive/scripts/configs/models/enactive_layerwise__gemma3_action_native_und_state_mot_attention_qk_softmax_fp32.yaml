@@ -1,0 +1,21 @@
+model:
+  # The imported checkpoint owns its 1024/4096 action-expert width; grouped
+  # FP32 is an Enactive attention comparison.
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: qk_softmax_fp32
+      backend: torch_eager
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: gemma3
+  action_dim: 32
+  state_input_mode: und
+  adarms_layout: split_per_norm
+  generator_attention_layout: match_understander
+  visual_memory: {type: native}

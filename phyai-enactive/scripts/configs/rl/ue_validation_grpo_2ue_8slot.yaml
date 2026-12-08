@@ -1,0 +1,85 @@
+cluster:
+  component_placement:
+    actor: 0-3
+    rollout: 4-7
+    env:
+      node_group: node
+      placement: 0-0
+algorithm:
+  name: grpo
+  reward_type: action_level
+  logprob_type: token_level
+  entropy_type: token_level
+  group_size: 8
+  update_epoch: 1
+  filter_rewards: false
+  calculate_entropy: true
+  entropy_bonus: 0.0
+  kl_beta: 0.0
+reward:
+  type: navigation_progress
+  progress_scale: 1.0
+  success_bonus: 1.0
+  collision_penalty: 0.5
+model:
+  compute_precision: bf16
+  trainable_scope: expert
+  model_path: ${ENACTIVE_RL_MODEL_PATH}
+  encoder_seq_length: 512
+rollout:
+  num_inference_steps: 4
+  noise_method: flow_sde
+  noise_level: 0.5
+  joint_logprob: true
+env:
+  backend: ue
+  auto_reset: false
+  video_cfg:
+    save_video: true
+    fps: 10
+  max_steps_per_rollout_epoch: 512
+  max_episode_steps: 512
+  ue:
+    chunk_execute_horizon: 16
+    gateway_url: "http://${ENACTIVE_UE_LINUX_HOST}:{port}"
+    dataset_id: navbench_navigation
+    split: val_seen
+    gateway_host: 0.0.0.0
+    gateway_port: 5810
+    timeout: 600
+    worker_obs_cfg:
+      save_windows_observations: true
+      save_windows_rgb: true
+      save_windows_depth: true
+      windows_image_views:
+      - front
+      image_save_interval: 1
+    outcome_log_layout: task_jsonl
+    worker_supervisor:
+      url: "http://${ENACTIVE_UE_WINDOWS_HOST}:5799"
+      start_services: true
+      stop_services_on_close: true
+      ue_ready_timeout: 240
+      ready_poll_interval: 1
+training:
+  learning_rate: 1.0e-05
+  micro_batch_size: 16
+  global_batch_size: 256
+  max_epochs: 5
+  max_steps: -1
+  save_interval: -1
+  output_dir: outputs/rl/ue
+  experiment_name: validation_grpo_2ue_8slot
+  log_processor_lengths: true
+  fsdp_use_orig_params: true
+workers:
+- env_id: "windows-${ENACTIVE_UE_WINDOWS_HOST}-5851"
+  url: "http://${ENACTIVE_UE_WINDOWS_HOST}:5851"
+  ue_worker_url: http://127.0.0.1:5851
+  slots_per_worker: 8
+- env_id: "windows-${ENACTIVE_UE_WINDOWS_HOST}-5852"
+  url: "http://${ENACTIVE_UE_WINDOWS_HOST}:5852"
+  ue_worker_url: http://127.0.0.1:5852
+  slots_per_worker: 8
+data:
+  rollout_batch_size: 4

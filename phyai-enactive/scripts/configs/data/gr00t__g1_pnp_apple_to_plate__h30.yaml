@@ -1,0 +1,6 @@
+trajectory_representation: absolute_target
+action_horizon: 30
+# Visual history sampling belongs to Model visual_memory.history.
+datasets:
+- adapter: enactive_g1
+  path: ./datasets/gr00t/unitree_g1.LMPnPAppleToPlateDC

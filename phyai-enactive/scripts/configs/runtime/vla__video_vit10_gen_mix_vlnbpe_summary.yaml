@@ -1,0 +1,72 @@
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  expected_global_batch_size: 80
+  prompt_path: scripts/configs/prompts/cot_summary_10img.py
+  enable_summary: true
+  group_by_vla_length: true
+
+  context_mix:
+    cot_only: 0.15
+    cot_fut: 0.35
+    fut_only: 0.35
+    none: 0.15
+  fast_tokenizer_type: pi_fast
+  fast_num_bins: 1000
+  fast_bpe_dir: enactive/modeling/components/fast_tokenizer/bpe_assets_vln_h16_v1
+
+  tune_bridge: false
+  tune_dit: true
+  tune_vlm: true
+  tune_understander_lora: false
+  lora_r: 128
+  lora_alpha: 256
+  lora_dropout: 0.05
+  freeze_vlm_visual_encoder: false
+  understander_action_grad_last_n_layers: -1
+
+  objectives:
+    action: 10.0
+    language:
+      weight: 1.0
+      target: language
+  enable_relative_aux_abs_loss: false
+  relative_aux_abs_loss_apply_above_t_min: false
+  relative_aux_abs_loss_t_min: 0.4
+  relative_aux_abs_loss_use_timestep_reweight: false
+  relative_aux_abs_loss_use_circular_yaw: false
+  loss_use_timestep_reweight: false
+  velocity_smooth_weight: 0.0
+  loss_yaw_weight: 1.0
+  relative_aux_endpoint_loss_weight: 0.0
+  relative_aux_heading_loss_weight: 0.0
+  relative_aux_yaw_range_loss_weight: 0.0
+  relative_loss_small_action_boost: 0.0
+  enable_knowledge_insulation: true
+  vlm_und_causal: true
+  bridge_diversity_loss_weight: 0.0
+  bridge_branch_consistency_loss_weight: 0.0
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  lr_scheduler_type: cosine
+  num_train_epochs: 1
+  warmup_steps: 1000
+  max_grad_norm: 0.5
+  seed: 42
+  dataloader_num_workers: 4
+  dataloader_pin_memory: true
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 2
+  ddp_timeout: 7200
+  memory_step: 4
+  goal_step: 60
+  logging_steps: 10
+  eval_strategy: "no"
+  eval_steps: -1
+  save_steps: 1000
+  report_to: wandb

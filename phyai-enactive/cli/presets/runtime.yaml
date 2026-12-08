@@ -1,0 +1,96 @@
+# 训练 runtime 短名；不携带 Horizon、GPU 数、batch 或 GA 标量。
+aliases:
+  default: mix-vlnbpe
+  mix: mix-vlnbpe
+  openpi-pi05: openpi-pi05-libero
+  pi05-joint: pi05-joint-position
+  pi05-joint-diagnostics: pi05-joint-position-diagnostics
+  pi05-joint-bf16-diagnostics: pi05-joint-position-bf16-reduce-diagnostics
+  pi05-joint-cot-fut-gen: pi05-joint-position-cot-fut-gen
+  cognitive-map: cognitive-map-mix-vlnbpe
+  summary: mix-vlnbpe-summary
+  dagger: mix-vlnbpe-dagger
+  upload: navigation-fut70-none30
+
+entries:
+  rlt-offline-actor-critic:
+    path: scripts/configs/runtime/rlt__offline_actor_critic.yaml
+    description: Fit an Actor to demonstrated actions and twin critics to observed returns on frozen RLT features
+  autoregressive-action-fast:
+    path: scripts/configs/runtime/vla__autoregressive_action_fast.yaml
+    description: Action-token cross entropy with native FAST BPE and no auxiliary language objective
+  smoke-tiny:
+    path: scripts/configs/runtime/smoke__cpu.yaml
+    description: CPU-only runtime contract for installation smoke tests
+  mix-vlnbpe:
+    path: scripts/configs/runtime/vla__video_vit10_gen_mix_vlnbpe_nosummary.yaml
+    description: video_vit10 gen-state mix VLN BPE, no summary
+  cognitive-map-mix-vlnbpe:
+    path: scripts/configs/runtime/vla__video_vit10_cognitive_map_gen_mix_vlnbpe_nosummary.yaml
+    description: video_vit10 + CognitiveMap-v0 gen-state mix VLN BPE, no summary
+  mix-vlnbpe-summary:
+    path: scripts/configs/runtime/vla__video_vit10_gen_mix_vlnbpe_summary.yaml
+    description: video_vit10 gen-state mix VLN BPE, summary pipeline
+  mix-vlnbpe-dagger:
+    path: scripts/configs/runtime/vla__video_vit10_gen_mix_vlnbpe_nosummary_dagger.yaml
+    description: video_vit10 gen-state mix VLN BPE + DAgger
+  navigation-fut70-none30:
+    path: scripts/configs/runtime/vla__navigation_fut70_none30.yaml
+    description: navigation future-only 0.7 / no-context 0.3 recipe with global batch 128
+  navigation-current4view-mix:
+    path: scripts/configs/runtime/vla__navigation_current4view_mix.yaml
+    description: navigation current-four-view mixed-context recipe with global batch 128
+  vggt-geometry-mix:
+    path: scripts/configs/runtime/vla__vggt_geometry_mix_vlnbpe_nosummary.yaml
+    description: VGGT geometry memory runtime
+  vggt-geometry-fut70-none30-parity:
+    path: scripts/configs/runtime/vla__vggt_geometry_fut70_none30_parity.yaml
+    description: VGGT geometry future-only 0.7 / no-context 0.3 parity recipe
+  vggt-geometry-text-und-fut70-none30:
+    path: scripts/configs/runtime/vla__vggt_geometry_text_und_fut70_none30_vlnbpe_nosummary.yaml
+    description: VGGT geometry text-und runtime, fut_only 0.7 / none 0.3
+  video-vit-vggt-additive:
+    path: scripts/configs/runtime/vla__video_vit10_vggt_geometry_gen_mix_vlnbpe_nosummary.yaml
+    description: video_vit10 + VGGT geometry additive runtime (paper §4.4 dual pathway)
+  und-state:
+    path: scripts/configs/runtime/vla__video_vit10_und_state_nosummary.yaml
+    description: und-state no-summary runtime
+  openpi-pi05-base:
+    path: scripts/configs/runtime/vla__openpi_pi05_base.yaml
+    description: OpenPI pi0.5 base input recipe and training runtime
+  joint-attention-dit-posttrain:
+    path: scripts/configs/runtime/vla__joint_attention_dit_posttrain.yaml
+    description: BF16-compute joint attention DiT post-training with a frozen BF16 understander and FP32 generator
+  pi05-joint-position:
+    path: scripts/configs/runtime/vla__pi05_joint_position.yaml
+    description: Pi0.5 joint-position action-only context_mix none runtime, global batch 48
+  pi05-joint-position-bf16-reduce:
+    path: scripts/configs/runtime/vla__pi05_joint_position_bf16_reduce.yaml
+    description: Pi0.5 joint-position action-only training with BF16 gradient reduction, global batch 48
+  pi05-joint-position-bf16-reduce-diagnostics:
+    path: scripts/configs/runtime/vla__pi05_joint_position_bf16_reduce_diagnostics.yaml
+    description: Pi0.5 joint-position action-only training with BF16 gradient reduction, extended diagnostics, and global batch 1088
+  pi05-joint-position-diagnostics:
+    path: scripts/configs/runtime/vla__pi05_joint_position_diagnostics.yaml
+    description: Pi0.5 joint-position action-only context_mix none runtime with extended diagnostics, global batch 128
+  pi05-joint-position-cot-fut-gen:
+    path: scripts/configs/runtime/vla__pi05_joint_position_cot_fut_gen.yaml
+    description: Pi0.5 joint-position subtask + FAST labels visible to the action generator, global batch 48
+  pi05-joint-position-cot-fut-gen-diagnostics:
+    path: scripts/configs/runtime/vla__pi05_joint_position_cot_fut_gen_diagnostics.yaml
+    description: Pi0.5 subtask + FAST labels with extended diagnostics, global batch 128 and topology-derived local batch
+  openpi-pi05-libero:
+    path: scripts/configs/runtime/vla__openpi_pi05_libero.yaml
+    description: OpenPI pi0.5 LIBERO input recipe and training runtime
+  distill:
+    path: scripts/configs/runtime/vla__video_vit10_gen_distill_nosummary.yaml
+    description: distillation no-summary runtime
+  futonly:
+    path: scripts/configs/runtime/vla__video_vit10_gen_futonly_none_vlnbpe_nosummary.yaml
+    description: future-only / none context runtime
+  wam-droid:
+    path: scripts/configs/runtime/wam__droid.yaml
+    description: Generator-owned Wan video/action DROID full fine-tune (ZeRO-2, lr 1e-5, smoke max_steps=5; shared by 14B / 5B variants)
+  wam-droid-lora:
+    path: scripts/configs/runtime/wam__droid_lora.yaml
+    description: Generator-owned Wan video/action DROID LoRA (train_architecture=lora — freeze base DiT, single GPU, no CPU offload)

@@ -1,0 +1,38 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  understander_backend: paligemma
+  understander_architecture:
+    text_config: {hidden_size: 2048, intermediate_size: 16384, num_hidden_layers: 18, num_attention_heads: 8, num_key_value_heads: 1}
+    vision_config: {hidden_size: 1152, num_hidden_layers: 27, patch_size: 14, image_size: 224}
+  action_dim: 32
+  state_input_mode: und
+  visual_memory: {type: native}
+  operators:
+    mot_attention:
+      numerics: qk_softmax_fp32
+      backend: torch_eager
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  rlt:
+    embed_dim: 2048
+    prefix_seq_len: 1024
+    num_layers: 2
+    num_heads: 8
+    mlp_ratio: 4.0
+    dropout_rate: 0.0
+  rlt_head:
+    component_type: rlt_actor_critic
+    component_version: 1
+    actor:
+      hidden_dims: [256, 256, 256]
+      output_activation: tanh
+      action_std: 0.002
+    critic:
+      hidden_dims: [256, 256, 256]
+      num_q_heads: 2
+      input_projection: null

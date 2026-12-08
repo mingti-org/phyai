@@ -1,0 +1,50 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: qwen3_vl
+  # Historical default pair: Qwen keeps its native SiLU gated MLP.
+  # This backend does not support non-default GELU/GLU implementations.
+  action_dim: 32
+  # 1024/4096 action-flow generator（不设则 deepcopy full-size 2.1B）
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  state_input_mode: gen
+
+  # video_vit 10imgs current_only temporal pathway (same as Run31 baseline).
+  visual_memory:
+    type: video_vit
+    temporal_attention_every: 4
+    temporal_causal: true
+    temporal_attn_mode: joint_causal_replace
+    cross_frame_bias_start: -10.0
+    cross_frame_bias_hold_steps: 1500
+    cross_frame_bias_warmup_steps: 2500
+    output_mode: current_only
+    # Modality dropout on current-image tokens leaves VGGT as the sole visual evidence for dropped samples.
+    current_dropout_prob: 0.20
+    history:
+      num_frames: 10
+      views: [front]
+      sampling:
+        mode: frame_ebbinghaus
+        k: 3.0
+
+  # VGGT-Omega paper-aligned geometry pathway (same as Run33b).
+  # VLA recipe per VGGT-Ω paper §4.4: frozen 1B 256-text + registers + text
+  # alignment readout, concatenate as additional input tokens. Run34 is the
+  # "additive" route — keeping video_vit ego-motion path AND adding VGGT
+  # geometry, instead of replacing video_vit (which is what Run33b did).
+  geometry_memory:
+    type: vggt_omega
+    model_path: output/VGGT-Omega
+    vlm_current_image_only: true

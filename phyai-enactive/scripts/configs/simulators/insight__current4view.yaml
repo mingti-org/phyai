@@ -1,0 +1,19 @@
+# Fill the two deployment paths in a local copy; relative paths use this file's directory.
+episodes_path: ""
+scene_root: ""
+camera:
+  width: 640
+  height: 480
+  hfov_deg: 120.0
+  height_m: 1.5
+  view_yaw_offsets_deg:
+    front: 0.0
+    left: 90.0
+    right: -90.0
+    rear: 180.0
+control:
+  dt_sec: 0.1
+  max_steps: 300
+  max_horizontal_step_m: 0.25
+  max_yaw_step_deg: 30.0
+chunk_execute_horizon: 8

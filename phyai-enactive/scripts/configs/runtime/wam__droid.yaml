@@ -1,0 +1,42 @@
+# Generator DROID training runtime (short smoke variant).
+#
+# Generator now enters through the same train builder/collator surface as other
+# Enactive models. Generator uses the same runtime-selected prompt contract;
+# layerwise/conditioned-specific context/action-token and auxiliary-loss fields remain omitted.
+#
+# reference DROID generator full fine-tune: lr=1e-5, weight_decay=1e-5,
+# grad_clip=1.0, bf16, ZeRO-2 + CPU optimizer offload, train_architecture=full.
+
+runtime:
+  use_gradient_checkpointing: true
+  compute_precision: bf16
+  parameter_precision: bf16
+  expected_global_batch_size: 8
+  objectives:
+    action: 1.0
+    language:
+      weight: 1.0
+      target: language
+  prompt_path: scripts/configs/prompts/wam_cotrain.py
+
+training:
+  per_device_train_batch_size: auto
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-5
+  weight_decay: 1.0e-5
+  lr_scheduler_type: constant_with_warmup
+  warmup_ratio: 0.05
+  max_grad_norm: 1.0
+  max_steps: 5            # short smoke; raise / switch to num_train_epochs for real runs
+  seed: 42
+  dataloader_num_workers: 2
+  dataloader_pin_memory: false   # 22.9B + CUDA pinned memory: avoid pin_memory invalid-arg
+  dataloader_persistent_workers: false
+  ddp_timeout: 7200
+  tf32: true
+  logging_steps: 1
+  eval_strategy: "no"
+  eval_steps: -1
+  save_steps: 1000
+  save_total_limit: 2
+  report_to: none

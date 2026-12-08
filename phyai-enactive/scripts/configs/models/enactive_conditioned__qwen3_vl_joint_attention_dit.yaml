@@ -1,0 +1,13 @@
+model:
+  # conditioned keeps its component-owned MLP implementations.
+  model_type: conditioned
+
+  understander_backend: qwen3_vl
+  conditioned_action_core: joint_attention_dit
+  conditioned_condition_source: understander_hidden_states
+  conditioned_condition_layer_index: -1
+  conditioned_condition_visual_layer_index: null
+  conditioned_condition_projector: identity
+
+  action_dim: 36
+  state_input_mode: gen

@@ -1,0 +1,813 @@
+tensor,shape,unequal_fp32,unequal_bf16
+action_in_proj.bias,[1024],0,0
+action_in_proj.weight,"[1024, 32]",0,0
+action_out_proj.bias,[32],0,0
+action_out_proj.weight,"[32, 1024]",0,0
+paligemma_with_expert.gemma_expert.lm_head.weight,"[257152, 1024]",263322620,263086453
+paligemma_with_expert.gemma_expert.model.layers.0.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.0.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.0.mlp.down_proj.weight,"[1024, 4096]",4194245,0
+paligemma_with_expert.gemma_expert.model.layers.0.mlp.gate_proj.weight,"[4096, 1024]",4194239,0
+paligemma_with_expert.gemma_expert.model.layers.0.mlp.up_proj.weight,"[4096, 1024]",4194226,0
+paligemma_with_expert.gemma_expert.model.layers.0.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.0.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.0.self_attn.k_proj.weight,"[256, 1024]",262144,0
+paligemma_with_expert.gemma_expert.model.layers.0.self_attn.o_proj.weight,"[1024, 2048]",2097117,0
+paligemma_with_expert.gemma_expert.model.layers.0.self_attn.q_proj.weight,"[2048, 1024]",2097121,0
+paligemma_with_expert.gemma_expert.model.layers.0.self_attn.v_proj.weight,"[256, 1024]",262138,0
+paligemma_with_expert.gemma_expert.model.layers.1.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.1.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.1.mlp.down_proj.weight,"[1024, 4096]",4194244,0
+paligemma_with_expert.gemma_expert.model.layers.1.mlp.gate_proj.weight,"[4096, 1024]",4194248,0
+paligemma_with_expert.gemma_expert.model.layers.1.mlp.up_proj.weight,"[4096, 1024]",4194239,0
+paligemma_with_expert.gemma_expert.model.layers.1.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.1.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.1.self_attn.k_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.1.self_attn.o_proj.weight,"[1024, 2048]",2097120,0
+paligemma_with_expert.gemma_expert.model.layers.1.self_attn.q_proj.weight,"[2048, 1024]",2097115,0
+paligemma_with_expert.gemma_expert.model.layers.1.self_attn.v_proj.weight,"[256, 1024]",262140,0
+paligemma_with_expert.gemma_expert.model.layers.10.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.10.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.10.mlp.down_proj.weight,"[1024, 4096]",4194247,0
+paligemma_with_expert.gemma_expert.model.layers.10.mlp.gate_proj.weight,"[4096, 1024]",4194230,0
+paligemma_with_expert.gemma_expert.model.layers.10.mlp.up_proj.weight,"[4096, 1024]",4194244,0
+paligemma_with_expert.gemma_expert.model.layers.10.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.10.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.10.self_attn.k_proj.weight,"[256, 1024]",262143,0
+paligemma_with_expert.gemma_expert.model.layers.10.self_attn.o_proj.weight,"[1024, 2048]",2097126,0
+paligemma_with_expert.gemma_expert.model.layers.10.self_attn.q_proj.weight,"[2048, 1024]",2097122,0
+paligemma_with_expert.gemma_expert.model.layers.10.self_attn.v_proj.weight,"[256, 1024]",262142,0
+paligemma_with_expert.gemma_expert.model.layers.11.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.11.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.11.mlp.down_proj.weight,"[1024, 4096]",4194248,0
+paligemma_with_expert.gemma_expert.model.layers.11.mlp.gate_proj.weight,"[4096, 1024]",4194238,0
+paligemma_with_expert.gemma_expert.model.layers.11.mlp.up_proj.weight,"[4096, 1024]",4194236,0
+paligemma_with_expert.gemma_expert.model.layers.11.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.11.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.11.self_attn.k_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.11.self_attn.o_proj.weight,"[1024, 2048]",2097123,0
+paligemma_with_expert.gemma_expert.model.layers.11.self_attn.q_proj.weight,"[2048, 1024]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.11.self_attn.v_proj.weight,"[256, 1024]",262136,0
+paligemma_with_expert.gemma_expert.model.layers.12.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.12.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.12.mlp.down_proj.weight,"[1024, 4096]",4194232,0
+paligemma_with_expert.gemma_expert.model.layers.12.mlp.gate_proj.weight,"[4096, 1024]",4194239,0
+paligemma_with_expert.gemma_expert.model.layers.12.mlp.up_proj.weight,"[4096, 1024]",4194244,0
+paligemma_with_expert.gemma_expert.model.layers.12.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.12.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.12.self_attn.k_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.12.self_attn.o_proj.weight,"[1024, 2048]",2097121,0
+paligemma_with_expert.gemma_expert.model.layers.12.self_attn.q_proj.weight,"[2048, 1024]",2097120,0
+paligemma_with_expert.gemma_expert.model.layers.12.self_attn.v_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.13.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.13.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.13.mlp.down_proj.weight,"[1024, 4096]",4194247,0
+paligemma_with_expert.gemma_expert.model.layers.13.mlp.gate_proj.weight,"[4096, 1024]",4194226,0
+paligemma_with_expert.gemma_expert.model.layers.13.mlp.up_proj.weight,"[4096, 1024]",4194243,0
+paligemma_with_expert.gemma_expert.model.layers.13.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.13.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.13.self_attn.k_proj.weight,"[256, 1024]",262140,0
+paligemma_with_expert.gemma_expert.model.layers.13.self_attn.o_proj.weight,"[1024, 2048]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.13.self_attn.q_proj.weight,"[2048, 1024]",2097118,0
+paligemma_with_expert.gemma_expert.model.layers.13.self_attn.v_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.14.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.14.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.14.mlp.down_proj.weight,"[1024, 4096]",4194245,0
+paligemma_with_expert.gemma_expert.model.layers.14.mlp.gate_proj.weight,"[4096, 1024]",4194240,0
+paligemma_with_expert.gemma_expert.model.layers.14.mlp.up_proj.weight,"[4096, 1024]",4194240,0
+paligemma_with_expert.gemma_expert.model.layers.14.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.14.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.14.self_attn.k_proj.weight,"[256, 1024]",262143,0
+paligemma_with_expert.gemma_expert.model.layers.14.self_attn.o_proj.weight,"[1024, 2048]",2097114,0
+paligemma_with_expert.gemma_expert.model.layers.14.self_attn.q_proj.weight,"[2048, 1024]",2097121,0
+paligemma_with_expert.gemma_expert.model.layers.14.self_attn.v_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.15.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.15.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.15.mlp.down_proj.weight,"[1024, 4096]",4194248,0
+paligemma_with_expert.gemma_expert.model.layers.15.mlp.gate_proj.weight,"[4096, 1024]",4194238,0
+paligemma_with_expert.gemma_expert.model.layers.15.mlp.up_proj.weight,"[4096, 1024]",4194247,0
+paligemma_with_expert.gemma_expert.model.layers.15.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.15.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.15.self_attn.k_proj.weight,"[256, 1024]",262143,0
+paligemma_with_expert.gemma_expert.model.layers.15.self_attn.o_proj.weight,"[1024, 2048]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.15.self_attn.q_proj.weight,"[2048, 1024]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.15.self_attn.v_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.16.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.16.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.16.mlp.down_proj.weight,"[1024, 4096]",4194240,0
+paligemma_with_expert.gemma_expert.model.layers.16.mlp.gate_proj.weight,"[4096, 1024]",4194249,0
+paligemma_with_expert.gemma_expert.model.layers.16.mlp.up_proj.weight,"[4096, 1024]",4194250,0
+paligemma_with_expert.gemma_expert.model.layers.16.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.16.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.16.self_attn.k_proj.weight,"[256, 1024]",262142,0
+paligemma_with_expert.gemma_expert.model.layers.16.self_attn.o_proj.weight,"[1024, 2048]",2097110,0
+paligemma_with_expert.gemma_expert.model.layers.16.self_attn.q_proj.weight,"[2048, 1024]",2097112,0
+paligemma_with_expert.gemma_expert.model.layers.16.self_attn.v_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.17.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.17.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.17.mlp.down_proj.weight,"[1024, 4096]",4194244,0
+paligemma_with_expert.gemma_expert.model.layers.17.mlp.gate_proj.weight,"[4096, 1024]",4194248,0
+paligemma_with_expert.gemma_expert.model.layers.17.mlp.up_proj.weight,"[4096, 1024]",4194234,0
+paligemma_with_expert.gemma_expert.model.layers.17.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.17.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.17.self_attn.k_proj.weight,"[256, 1024]",262134,0
+paligemma_with_expert.gemma_expert.model.layers.17.self_attn.o_proj.weight,"[1024, 2048]",2097123,0
+paligemma_with_expert.gemma_expert.model.layers.17.self_attn.q_proj.weight,"[2048, 1024]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.17.self_attn.v_proj.weight,"[256, 1024]",262137,0
+paligemma_with_expert.gemma_expert.model.layers.2.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.2.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.2.mlp.down_proj.weight,"[1024, 4096]",4194241,0
+paligemma_with_expert.gemma_expert.model.layers.2.mlp.gate_proj.weight,"[4096, 1024]",4194247,0
+paligemma_with_expert.gemma_expert.model.layers.2.mlp.up_proj.weight,"[4096, 1024]",4194246,0
+paligemma_with_expert.gemma_expert.model.layers.2.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.2.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.2.self_attn.k_proj.weight,"[256, 1024]",262142,0
+paligemma_with_expert.gemma_expert.model.layers.2.self_attn.o_proj.weight,"[1024, 2048]",2097124,0
+paligemma_with_expert.gemma_expert.model.layers.2.self_attn.q_proj.weight,"[2048, 1024]",2097129,0
+paligemma_with_expert.gemma_expert.model.layers.2.self_attn.v_proj.weight,"[256, 1024]",262143,0
+paligemma_with_expert.gemma_expert.model.layers.3.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.3.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.3.mlp.down_proj.weight,"[1024, 4096]",4194239,0
+paligemma_with_expert.gemma_expert.model.layers.3.mlp.gate_proj.weight,"[4096, 1024]",4194236,0
+paligemma_with_expert.gemma_expert.model.layers.3.mlp.up_proj.weight,"[4096, 1024]",4194253,0
+paligemma_with_expert.gemma_expert.model.layers.3.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.3.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.3.self_attn.k_proj.weight,"[256, 1024]",262136,0
+paligemma_with_expert.gemma_expert.model.layers.3.self_attn.o_proj.weight,"[1024, 2048]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.3.self_attn.q_proj.weight,"[2048, 1024]",2097124,0
+paligemma_with_expert.gemma_expert.model.layers.3.self_attn.v_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.4.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.4.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.4.mlp.down_proj.weight,"[1024, 4096]",4194246,0
+paligemma_with_expert.gemma_expert.model.layers.4.mlp.gate_proj.weight,"[4096, 1024]",4194240,0
+paligemma_with_expert.gemma_expert.model.layers.4.mlp.up_proj.weight,"[4096, 1024]",4194239,0
+paligemma_with_expert.gemma_expert.model.layers.4.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.4.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.4.self_attn.k_proj.weight,"[256, 1024]",262139,0
+paligemma_with_expert.gemma_expert.model.layers.4.self_attn.o_proj.weight,"[1024, 2048]",2097121,0
+paligemma_with_expert.gemma_expert.model.layers.4.self_attn.q_proj.weight,"[2048, 1024]",2097118,0
+paligemma_with_expert.gemma_expert.model.layers.4.self_attn.v_proj.weight,"[256, 1024]",262142,0
+paligemma_with_expert.gemma_expert.model.layers.5.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.5.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.5.mlp.down_proj.weight,"[1024, 4096]",4194241,0
+paligemma_with_expert.gemma_expert.model.layers.5.mlp.gate_proj.weight,"[4096, 1024]",4194233,0
+paligemma_with_expert.gemma_expert.model.layers.5.mlp.up_proj.weight,"[4096, 1024]",4194243,0
+paligemma_with_expert.gemma_expert.model.layers.5.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.5.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.5.self_attn.k_proj.weight,"[256, 1024]",262138,0
+paligemma_with_expert.gemma_expert.model.layers.5.self_attn.o_proj.weight,"[1024, 2048]",2097124,0
+paligemma_with_expert.gemma_expert.model.layers.5.self_attn.q_proj.weight,"[2048, 1024]",2097121,0
+paligemma_with_expert.gemma_expert.model.layers.5.self_attn.v_proj.weight,"[256, 1024]",262143,0
+paligemma_with_expert.gemma_expert.model.layers.6.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.6.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.6.mlp.down_proj.weight,"[1024, 4096]",4194252,0
+paligemma_with_expert.gemma_expert.model.layers.6.mlp.gate_proj.weight,"[4096, 1024]",4194241,0
+paligemma_with_expert.gemma_expert.model.layers.6.mlp.up_proj.weight,"[4096, 1024]",4194236,0
+paligemma_with_expert.gemma_expert.model.layers.6.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.6.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.6.self_attn.k_proj.weight,"[256, 1024]",262137,0
+paligemma_with_expert.gemma_expert.model.layers.6.self_attn.o_proj.weight,"[1024, 2048]",2097113,0
+paligemma_with_expert.gemma_expert.model.layers.6.self_attn.q_proj.weight,"[2048, 1024]",2097117,0
+paligemma_with_expert.gemma_expert.model.layers.6.self_attn.v_proj.weight,"[256, 1024]",262140,0
+paligemma_with_expert.gemma_expert.model.layers.7.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.7.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.7.mlp.down_proj.weight,"[1024, 4096]",4194250,0
+paligemma_with_expert.gemma_expert.model.layers.7.mlp.gate_proj.weight,"[4096, 1024]",4194237,0
+paligemma_with_expert.gemma_expert.model.layers.7.mlp.up_proj.weight,"[4096, 1024]",4194234,0
+paligemma_with_expert.gemma_expert.model.layers.7.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.7.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.7.self_attn.k_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.7.self_attn.o_proj.weight,"[1024, 2048]",2097119,0
+paligemma_with_expert.gemma_expert.model.layers.7.self_attn.q_proj.weight,"[2048, 1024]",2097113,0
+paligemma_with_expert.gemma_expert.model.layers.7.self_attn.v_proj.weight,"[256, 1024]",262140,0
+paligemma_with_expert.gemma_expert.model.layers.8.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.8.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.8.mlp.down_proj.weight,"[1024, 4096]",4194229,0
+paligemma_with_expert.gemma_expert.model.layers.8.mlp.gate_proj.weight,"[4096, 1024]",4194263,0
+paligemma_with_expert.gemma_expert.model.layers.8.mlp.up_proj.weight,"[4096, 1024]",4194237,0
+paligemma_with_expert.gemma_expert.model.layers.8.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.8.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.8.self_attn.k_proj.weight,"[256, 1024]",262138,0
+paligemma_with_expert.gemma_expert.model.layers.8.self_attn.o_proj.weight,"[1024, 2048]",2097110,0
+paligemma_with_expert.gemma_expert.model.layers.8.self_attn.q_proj.weight,"[2048, 1024]",2097127,0
+paligemma_with_expert.gemma_expert.model.layers.8.self_attn.v_proj.weight,"[256, 1024]",262137,0
+paligemma_with_expert.gemma_expert.model.layers.9.input_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.9.input_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.9.mlp.down_proj.weight,"[1024, 4096]",4194231,0
+paligemma_with_expert.gemma_expert.model.layers.9.mlp.gate_proj.weight,"[4096, 1024]",4194254,0
+paligemma_with_expert.gemma_expert.model.layers.9.mlp.up_proj.weight,"[4096, 1024]",4194248,0
+paligemma_with_expert.gemma_expert.model.layers.9.post_attention_layernorm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.layers.9.post_attention_layernorm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.gemma_expert.model.layers.9.self_attn.k_proj.weight,"[256, 1024]",262141,0
+paligemma_with_expert.gemma_expert.model.layers.9.self_attn.o_proj.weight,"[1024, 2048]",2097125,0
+paligemma_with_expert.gemma_expert.model.layers.9.self_attn.q_proj.weight,"[2048, 1024]",2097122,0
+paligemma_with_expert.gemma_expert.model.layers.9.self_attn.v_proj.weight,"[256, 1024]",262138,0
+paligemma_with_expert.gemma_expert.model.norm.dense.bias,[3072],0,0
+paligemma_with_expert.gemma_expert.model.norm.dense.weight,"[3072, 1024]",0,0
+paligemma_with_expert.paligemma.lm_head.weight,"[257152, 2048]",526639278,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.mlp.down_proj.weight,"[2048, 16384]",33553921,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.mlp.gate_proj.weight,"[16384, 2048]",33553879,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.mlp.up_proj.weight,"[16384, 2048]",33553897,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.self_attn.k_proj.weight,"[256, 2048]",524285,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.self_attn.o_proj.weight,"[2048, 2048]",4194228,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.self_attn.q_proj.weight,"[2048, 2048]",4194226,0
+paligemma_with_expert.paligemma.model.language_model.layers.0.self_attn.v_proj.weight,"[256, 2048]",524284,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.mlp.down_proj.weight,"[2048, 16384]",33553874,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.mlp.gate_proj.weight,"[16384, 2048]",33553938,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.mlp.up_proj.weight,"[16384, 2048]",33553929,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.self_attn.k_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.self_attn.o_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.self_attn.q_proj.weight,"[2048, 2048]",4194243,0
+paligemma_with_expert.paligemma.model.language_model.layers.1.self_attn.v_proj.weight,"[256, 2048]",524277,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.mlp.down_proj.weight,"[2048, 16384]",33553935,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.mlp.gate_proj.weight,"[16384, 2048]",33553889,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.mlp.up_proj.weight,"[16384, 2048]",33553912,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.self_attn.k_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.self_attn.o_proj.weight,"[2048, 2048]",4194241,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.self_attn.q_proj.weight,"[2048, 2048]",4194240,0
+paligemma_with_expert.paligemma.model.language_model.layers.10.self_attn.v_proj.weight,"[256, 2048]",524278,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.mlp.down_proj.weight,"[2048, 16384]",33553899,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.mlp.gate_proj.weight,"[16384, 2048]",33553902,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.mlp.up_proj.weight,"[16384, 2048]",33553911,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.self_attn.k_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.self_attn.o_proj.weight,"[2048, 2048]",4194245,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.self_attn.q_proj.weight,"[2048, 2048]",4194239,0
+paligemma_with_expert.paligemma.model.language_model.layers.11.self_attn.v_proj.weight,"[256, 2048]",524276,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.mlp.down_proj.weight,"[2048, 16384]",33553945,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.mlp.gate_proj.weight,"[16384, 2048]",33553930,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.mlp.up_proj.weight,"[16384, 2048]",33553925,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.self_attn.k_proj.weight,"[256, 2048]",524277,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.self_attn.o_proj.weight,"[2048, 2048]",4194241,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.self_attn.q_proj.weight,"[2048, 2048]",4194229,0
+paligemma_with_expert.paligemma.model.language_model.layers.12.self_attn.v_proj.weight,"[256, 2048]",524282,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.mlp.down_proj.weight,"[2048, 16384]",33553912,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.mlp.gate_proj.weight,"[16384, 2048]",33553953,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.mlp.up_proj.weight,"[16384, 2048]",33553909,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.self_attn.k_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.self_attn.o_proj.weight,"[2048, 2048]",4194227,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.self_attn.q_proj.weight,"[2048, 2048]",4194241,0
+paligemma_with_expert.paligemma.model.language_model.layers.13.self_attn.v_proj.weight,"[256, 2048]",524279,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.mlp.down_proj.weight,"[2048, 16384]",33553945,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.mlp.gate_proj.weight,"[16384, 2048]",33553886,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.mlp.up_proj.weight,"[16384, 2048]",33553914,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.self_attn.k_proj.weight,"[256, 2048]",524277,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.self_attn.o_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.self_attn.q_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.14.self_attn.v_proj.weight,"[256, 2048]",524282,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.mlp.down_proj.weight,"[2048, 16384]",33553909,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.mlp.gate_proj.weight,"[16384, 2048]",33553882,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.mlp.up_proj.weight,"[16384, 2048]",33553936,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.self_attn.k_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.self_attn.o_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.self_attn.q_proj.weight,"[2048, 2048]",4194236,0
+paligemma_with_expert.paligemma.model.language_model.layers.15.self_attn.v_proj.weight,"[256, 2048]",524274,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.mlp.down_proj.weight,"[2048, 16384]",33553935,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.mlp.gate_proj.weight,"[16384, 2048]",33553929,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.mlp.up_proj.weight,"[16384, 2048]",33553941,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.self_attn.k_proj.weight,"[256, 2048]",524278,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.self_attn.o_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.self_attn.q_proj.weight,"[2048, 2048]",4194240,0
+paligemma_with_expert.paligemma.model.language_model.layers.16.self_attn.v_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.mlp.down_proj.weight,"[2048, 16384]",33553892,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.mlp.gate_proj.weight,"[16384, 2048]",33553915,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.mlp.up_proj.weight,"[16384, 2048]",33553896,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.self_attn.k_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.self_attn.o_proj.weight,"[2048, 2048]",4194244,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.self_attn.q_proj.weight,"[2048, 2048]",4194235,0
+paligemma_with_expert.paligemma.model.language_model.layers.17.self_attn.v_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.mlp.down_proj.weight,"[2048, 16384]",33553962,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.mlp.gate_proj.weight,"[16384, 2048]",33553927,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.mlp.up_proj.weight,"[16384, 2048]",33553927,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.self_attn.k_proj.weight,"[256, 2048]",524276,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.self_attn.o_proj.weight,"[2048, 2048]",4194247,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.self_attn.q_proj.weight,"[2048, 2048]",4194257,0
+paligemma_with_expert.paligemma.model.language_model.layers.2.self_attn.v_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.mlp.down_proj.weight,"[2048, 16384]",33553877,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.mlp.gate_proj.weight,"[16384, 2048]",33553932,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.mlp.up_proj.weight,"[16384, 2048]",33553911,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.self_attn.k_proj.weight,"[256, 2048]",524281,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.self_attn.o_proj.weight,"[2048, 2048]",4194235,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.self_attn.q_proj.weight,"[2048, 2048]",4194240,0
+paligemma_with_expert.paligemma.model.language_model.layers.3.self_attn.v_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.mlp.down_proj.weight,"[2048, 16384]",33553929,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.mlp.gate_proj.weight,"[16384, 2048]",33553907,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.mlp.up_proj.weight,"[16384, 2048]",33553950,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.self_attn.k_proj.weight,"[256, 2048]",524282,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.self_attn.o_proj.weight,"[2048, 2048]",4194242,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.self_attn.q_proj.weight,"[2048, 2048]",4194235,0
+paligemma_with_expert.paligemma.model.language_model.layers.4.self_attn.v_proj.weight,"[256, 2048]",524282,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.mlp.down_proj.weight,"[2048, 16384]",33553916,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.mlp.gate_proj.weight,"[16384, 2048]",33553951,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.mlp.up_proj.weight,"[16384, 2048]",33553940,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.self_attn.k_proj.weight,"[256, 2048]",524276,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.self_attn.o_proj.weight,"[2048, 2048]",4194229,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.self_attn.q_proj.weight,"[2048, 2048]",4194246,0
+paligemma_with_expert.paligemma.model.language_model.layers.5.self_attn.v_proj.weight,"[256, 2048]",524280,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.mlp.down_proj.weight,"[2048, 16384]",33553898,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.mlp.gate_proj.weight,"[16384, 2048]",33553908,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.mlp.up_proj.weight,"[16384, 2048]",33553926,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.self_attn.k_proj.weight,"[256, 2048]",524279,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.self_attn.o_proj.weight,"[2048, 2048]",4194252,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.self_attn.q_proj.weight,"[2048, 2048]",4194227,0
+paligemma_with_expert.paligemma.model.language_model.layers.6.self_attn.v_proj.weight,"[256, 2048]",524286,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.mlp.down_proj.weight,"[2048, 16384]",33553880,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.mlp.gate_proj.weight,"[16384, 2048]",33553909,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.mlp.up_proj.weight,"[16384, 2048]",33553943,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.self_attn.k_proj.weight,"[256, 2048]",524278,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.self_attn.o_proj.weight,"[2048, 2048]",4194240,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.self_attn.q_proj.weight,"[2048, 2048]",4194245,0
+paligemma_with_expert.paligemma.model.language_model.layers.7.self_attn.v_proj.weight,"[256, 2048]",524275,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.mlp.down_proj.weight,"[2048, 16384]",33553942,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.mlp.gate_proj.weight,"[16384, 2048]",33553924,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.mlp.up_proj.weight,"[16384, 2048]",33553944,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.self_attn.k_proj.weight,"[256, 2048]",524285,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.self_attn.o_proj.weight,"[2048, 2048]",4194239,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.self_attn.q_proj.weight,"[2048, 2048]",4194232,0
+paligemma_with_expert.paligemma.model.language_model.layers.8.self_attn.v_proj.weight,"[256, 2048]",524279,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.input_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.mlp.down_proj.weight,"[2048, 16384]",33553867,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.mlp.gate_proj.weight,"[16384, 2048]",33553934,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.mlp.up_proj.weight,"[16384, 2048]",33553904,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.post_attention_layernorm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.self_attn.k_proj.weight,"[256, 2048]",524281,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.self_attn.o_proj.weight,"[2048, 2048]",4194238,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.self_attn.q_proj.weight,"[2048, 2048]",4194237,0
+paligemma_with_expert.paligemma.model.language_model.layers.9.self_attn.v_proj.weight,"[256, 2048]",524283,0
+paligemma_with_expert.paligemma.model.language_model.norm.weight,[2048],0,0
+paligemma_with_expert.paligemma.model.multi_modal_projector.linear.bias,[2048],2048,0
+paligemma_with_expert.paligemma.model.multi_modal_projector.linear.weight,"[2048, 1152]",2359264,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.embeddings.patch_embedding.bias,[1152],0,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.embeddings.patch_embedding.weight,"[1152, 3, 14, 14]",0,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.embeddings.position_embedding.weight,"[256, 1152]",0,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.mlp.fc1.weight,"[4304, 1152]",4958128,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.mlp.fc2.weight,"[1152, 4304]",4958129,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.k_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.out_proj.weight,"[1152, 1152]",1327078,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.q_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.0.self_attn.v_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.mlp.fc1.weight,"[4304, 1152]",4958127,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.mlp.fc2.weight,"[1152, 4304]",4958133,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.k_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.out_proj.weight,"[1152, 1152]",1327091,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.q_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.1.self_attn.v_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.layer_norm2.bias,[1152],1151,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.mlp.fc1.weight,"[4304, 1152]",4958133,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.mlp.fc2.weight,"[1152, 4304]",4958140,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.k_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.out_proj.weight,"[1152, 1152]",1327077,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.q_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.10.self_attn.v_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.mlp.fc1.weight,"[4304, 1152]",4958142,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.mlp.fc2.weight,"[1152, 4304]",4958115,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.k_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.out_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.q_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.11.self_attn.v_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.mlp.fc1.weight,"[4304, 1152]",4958129,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.mlp.fc2.weight,"[1152, 4304]",4958135,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.k_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.out_proj.weight,"[1152, 1152]",1327093,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.q_proj.weight,"[1152, 1152]",1327079,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.12.self_attn.v_proj.weight,"[1152, 1152]",1327091,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.mlp.fc1.weight,"[4304, 1152]",4958136,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.mlp.fc2.weight,"[1152, 4304]",4958131,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.k_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.out_proj.weight,"[1152, 1152]",1327078,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.q_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.13.self_attn.v_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.mlp.fc1.weight,"[4304, 1152]",4958130,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.mlp.fc2.weight,"[1152, 4304]",4958130,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.k_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.out_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.q_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.14.self_attn.v_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.mlp.fc1.weight,"[4304, 1152]",4958131,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.mlp.fc2.weight,"[1152, 4304]",4958129,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.k_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.out_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.q_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.15.self_attn.v_proj.weight,"[1152, 1152]",1327078,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.mlp.fc1.weight,"[4304, 1152]",4958141,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.mlp.fc2.weight,"[1152, 4304]",4958143,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.k_proj.weight,"[1152, 1152]",1327077,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.out_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.q_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.16.self_attn.v_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.mlp.fc1.weight,"[4304, 1152]",4958129,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.mlp.fc2.weight,"[1152, 4304]",4958128,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.k_proj.weight,"[1152, 1152]",1327076,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.out_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.q_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.17.self_attn.v_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.mlp.fc1.weight,"[4304, 1152]",4958121,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.mlp.fc2.weight,"[1152, 4304]",4958124,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.k_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.out_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.q_proj.weight,"[1152, 1152]",1327087,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.18.self_attn.v_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.mlp.fc1.bias,[4304],4303,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.mlp.fc1.weight,"[4304, 1152]",4958131,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.mlp.fc2.weight,"[1152, 4304]",4958155,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.k_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.out_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.q_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.19.self_attn.v_proj.weight,"[1152, 1152]",1327075,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.mlp.fc1.weight,"[4304, 1152]",4958143,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.mlp.fc2.weight,"[1152, 4304]",4958130,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.k_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.out_proj.weight,"[1152, 1152]",1327090,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.q_proj.weight,"[1152, 1152]",1327091,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.2.self_attn.v_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.mlp.fc1.weight,"[4304, 1152]",4958134,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.mlp.fc2.weight,"[1152, 4304]",4958125,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.k_proj.weight,"[1152, 1152]",1327090,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.out_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.q_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.20.self_attn.v_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.mlp.fc1.weight,"[4304, 1152]",4958130,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.mlp.fc2.weight,"[1152, 4304]",4958128,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.k_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.out_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.q_proj.weight,"[1152, 1152]",1327090,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.21.self_attn.v_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.mlp.fc1.weight,"[4304, 1152]",4958145,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.mlp.fc2.weight,"[1152, 4304]",4958149,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.k_proj.weight,"[1152, 1152]",1327079,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.out_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.q_proj.weight,"[1152, 1152]",1327087,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.22.self_attn.v_proj.weight,"[1152, 1152]",1327091,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.mlp.fc1.weight,"[4304, 1152]",4958123,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.mlp.fc2.weight,"[1152, 4304]",4958125,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.k_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.out_proj.weight,"[1152, 1152]",1327077,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.q_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.23.self_attn.v_proj.weight,"[1152, 1152]",1327072,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.mlp.fc1.weight,"[4304, 1152]",4958126,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.mlp.fc2.weight,"[1152, 4304]",4958121,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.k_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.out_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.q_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.24.self_attn.v_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.mlp.fc1.weight,"[4304, 1152]",4958122,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.mlp.fc2.weight,"[1152, 4304]",4958142,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.k_proj.weight,"[1152, 1152]",1327077,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.out_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.q_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.25.self_attn.v_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.mlp.fc1.weight,"[4304, 1152]",4958133,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.mlp.fc2.weight,"[1152, 4304]",4958155,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.k_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.out_proj.weight,"[1152, 1152]",1327087,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.q_proj.weight,"[1152, 1152]",1327091,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.26.self_attn.v_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.mlp.fc1.weight,"[4304, 1152]",4958146,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.mlp.fc2.weight,"[1152, 4304]",4958130,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.k_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.out_proj.weight,"[1152, 1152]",1327089,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.q_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.3.self_attn.v_proj.weight,"[1152, 1152]",1327073,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.mlp.fc1.weight,"[4304, 1152]",4958132,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.mlp.fc2.weight,"[1152, 4304]",4958138,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.k_proj.weight,"[1152, 1152]",1327080,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.out_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.q_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.4.self_attn.v_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.mlp.fc1.weight,"[4304, 1152]",4958135,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.mlp.fc2.weight,"[1152, 4304]",4958131,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.k_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.out_proj.bias,[1152],1151,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.out_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.q_proj.weight,"[1152, 1152]",1327082,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.5.self_attn.v_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.mlp.fc1.weight,"[4304, 1152]",4958125,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.mlp.fc2.weight,"[1152, 4304]",4958131,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.k_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.out_proj.weight,"[1152, 1152]",1327079,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.q_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.6.self_attn.v_proj.weight,"[1152, 1152]",1327085,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.mlp.fc1.weight,"[4304, 1152]",4958142,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.mlp.fc2.weight,"[1152, 4304]",4958139,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.k_proj.weight,"[1152, 1152]",1327090,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.out_proj.weight,"[1152, 1152]",1327083,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.q_proj.weight,"[1152, 1152]",1327081,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.7.self_attn.v_proj.weight,"[1152, 1152]",1327079,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.layer_norm1.weight,[1152],1151,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.layer_norm2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.mlp.fc1.weight,"[4304, 1152]",4958144,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.mlp.fc2.weight,"[1152, 4304]",4958143,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.k_proj.weight,"[1152, 1152]",1327084,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.out_proj.weight,"[1152, 1152]",1327088,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.q_proj.weight,"[1152, 1152]",1327078,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.8.self_attn.v_proj.weight,"[1152, 1152]",1327086,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.layer_norm1.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.layer_norm1.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.layer_norm2.bias,[1152],1151,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.layer_norm2.weight,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.mlp.fc1.bias,[4304],4304,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.mlp.fc1.weight,"[4304, 1152]",4958150,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.mlp.fc2.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.mlp.fc2.weight,"[1152, 4304]",4958138,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.k_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.k_proj.weight,"[1152, 1152]",1327087,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.out_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.out_proj.weight,"[1152, 1152]",1327097,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.q_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.q_proj.weight,"[1152, 1152]",1327079,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.v_proj.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.encoder.layers.9.self_attn.v_proj.weight,"[1152, 1152]",1327078,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.post_layernorm.bias,[1152],1152,0
+paligemma_with_expert.paligemma.model.vision_tower.vision_model.post_layernorm.weight,[1152],1152,0
+time_mlp_in.bias,[1024],0,0
+time_mlp_in.weight,"[1024, 1024]",0,0
+time_mlp_out.bias,[1024],0,0
+time_mlp_out.weight,"[1024, 1024]",0,0

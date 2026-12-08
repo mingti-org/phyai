@@ -1,0 +1,9 @@
+provider: codex_harness
+
+codex_harness:
+  model: gpt-5.6-sol
+  vla_tool_contract: single_chunk
+  completion_mode: planner_visual_environment_scored
+  memory_mode: none
+  max_planner_turns: 100
+  strict: true

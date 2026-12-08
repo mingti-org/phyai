@@ -1,0 +1,53 @@
+# Pi05 numerical-comparison operators. Import compatible weights first;
+# loading semantics, normalization, precision and inference runtime are separate.
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  understander_backend: paligemma
+  understander_architecture:
+    text_config: {hidden_size: 2048, intermediate_size: 16384, num_hidden_layers: 18, num_attention_heads: 8, num_key_value_heads: 1}
+    vision_config: {hidden_size: 1152, num_hidden_layers: 27, patch_size: 14, image_size: 224}
+  action_dim: 32
+  state_input_mode: und
+  visual_memory: {type: native}
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  adarms_layout: split_per_norm
+  generator_attention_layout: match_understander
+  operators:
+    mot_attention:
+      numerics: qk_softmax_fp32
+      backend: torch_eager
+    prefix_attention:
+      numerics: qk_softmax_fp32
+      backend: torch_eager
+    vision_attention:
+      numerics: packed_qkv
+      backend: torch_mha
+    gelu:
+      numerics: erf
+      backend: torch_gelu
+    glu:
+      numerics: activation_product
+      backend: torch_compile
+    rms_norm:
+      numerics: fp32_rms
+      backend: torch_eager
+    rotary_embedding:
+      numerics: fp32_rotation
+      backend: torch_compile
+    gated_residual:
+      numerics: gated_add
+      backend: torch_compile
+    pixel_normalization:
+      numerics: fp32_divide
+      backend: torch_eager
+    vision_attention_scaling:
+      numerics: scalar_multiply
+      backend: torch_eager
+    text_embedding_scaling:
+      numerics: scalar_multiply
+      backend: torch_eager
+  training_attention_execution: joint
+  vision_qkv_layout: packed
+  flow_matching_loss_reduction: dense_mean

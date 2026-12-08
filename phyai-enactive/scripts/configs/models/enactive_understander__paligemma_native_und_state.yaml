@@ -1,0 +1,8 @@
+model:
+  # understander keeps its component-owned MLP implementations.
+  model_type: understander
+  understander_backend: paligemma
+  visual_memory: {type: native}
+  state_input_mode: und
+  action_dim: 32
+  action_token_max_length: 256

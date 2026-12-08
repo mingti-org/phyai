@@ -1,0 +1,5 @@
+action_horizon: 4
+
+datasets:
+  - adapter: smoke_navigation
+    path: enactive/evaluation/diagnostics/fixtures/smoke/episodes.jsonl

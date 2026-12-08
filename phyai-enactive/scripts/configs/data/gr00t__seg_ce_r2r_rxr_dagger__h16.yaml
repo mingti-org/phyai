@@ -1,0 +1,13 @@
+action_horizon: 16
+
+# Visual history sampling belongs to Model visual_memory.history.
+datasets:
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/r2r
+  key_action_horizon: 8
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/rxr
+  key_action_horizon: 8
+- adapter: dagger_replay
+  path: "${ENACTIVE_DAGGER_REPLAY_PATH:-datasets/dagger/habitat/r2r/replay/dagger_replay.jsonl}"
+  correction_only: true

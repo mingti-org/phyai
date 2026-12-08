@@ -1,0 +1,54 @@
+model:
+  model_type: generator
+  generator_init_config:
+    hidden_size: 0
+    understander_cfg:
+      component_type: null_understander
+    generator_cfg:
+      config:
+        decouple_inference_noise: false
+        decouple_video_action_noise: false
+        diffusion_model_cfg:
+          dim: 5120
+          eps: 1e-06
+          ffn_dim: 13824
+          freq_dim: 256
+          max_chunk_size: 4
+          model_type: i2v
+          num_action_per_block: 24
+          num_heads: 40
+          num_layers: 40
+          num_state_per_block: 1
+        high_noise_beta_alpha: 3.0
+        image_encoder_cfg:
+          clip_arch: vit_h_14
+        init_lora_weights: kaiming
+        lora_alpha: 4
+        lora_rank: 4
+        lora_target_modules: q,k,v,o,ffn.0,ffn.2
+        noise_beta_alpha: 1.5
+        noise_beta_beta: 1.0
+        noise_s: 0.999
+        num_frame_per_block: 2
+        num_frames: 33
+        num_inference_timesteps: 4
+        text_encoder_cfg:
+          dim: 4096
+        tile_size_height: 34
+        tile_size_width: 34
+        tile_stride_height: 18
+        tile_stride_width: 16
+        tiled: false
+        use_high_noise_emphasis: false
+        vae_cfg:
+          component_type: wan_video_vae
+        video_inference_final_noise: 0.8
+        video_noise_beta_alpha: 3.0
+        video_noise_beta_beta: 1.0
+        target_video_height: 352
+        target_video_width: 640
+  embodiment_tag: oxe_droid
+  # Generator WAN core trains on 32-wide padded action tensors; the DROID
+  # dataset's real joint+gripper width is declared as valid_action_dim=8 in
+  # scripts/configs/data/gr00t__droid__h24.yaml.
+  action_dim: 32

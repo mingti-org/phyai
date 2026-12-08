@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enactive · Config Studio</title><link rel="stylesheet" href="config-studio.css"></head><body>
+<div class="app-shell"><header class="topbar"><div class="brand"><span class="mark" aria-hidden="true">✦</span><h1>Config Studio</h1></div><div class="top-actions"><span id="server-state" class="status">连接中…</span><button id="theme" class="ghost" type="button" aria-label="主题：跟随系统">◐ 跟随系统</button><button id="save" class="primary">保存配置</button></div></header>
+<main class="layout"><aside class="library"><h2 class="library-title">配置库</h2><div class="library-tabs"><button class="lib-tab active" data-kind="models" title="pi05-rlt 是 Stage 1 特征策略。离线拟合和在线 episode 使用带 rlt_head 的 Stage 2 完整 Model，例如 pi05-rlt-actor-critic。">模型</button><button class="lib-tab" data-kind="data">数据</button><button class="lib-tab" data-kind="runtime">运行时</button><button class="lib-tab" data-kind="accelerate">分布式</button><button class="lib-tab" data-kind="rl">在线 RL</button><button class="lib-tab" data-kind="offline_actor_critic" title="Stage 2 Runtime 选择离线拟合目标与优化参数，只在冻结的特征上训练 Model 的 rlt_head。">离线 Actor–Critic</button></div><input id="filter" class="filter" aria-label="搜索配置" placeholder="搜索配置"><div id="config-list" class="config-list"><div class="empty">正在读取配置…</div></div><div class="library-foot"><button id="new-config" class="ghost wide">＋ 新建配置</button></div></aside>
+<section class="workspace"><div class="workspace-head"><h2 id="canvas-title">模型结构图</h2><div class="canvas-actions"><button id="fit" class="ghost">适配视图</button><button id="preview-yaml" class="primary">生成 YAML</button><button id="download" class="ghost">下载 YAML</button></div></div><div class="config-start"><label>结构模板<select id="structure-template"><option value="">选择模板</option></select></label><button id="use-template" class="ghost" disabled>填入模板</button></div><div class="canvas fit" id="canvas"></div><div class="graph-legend"><span><i class="legend-dot teal"></i>输入与条件</span><span><i class="legend-dot amber"></i>计算与更新</span><span><i class="legend-dot blue"></i>输出</span></div></section>
+<aside class="inspector" aria-labelledby="inspector-title">
+  <div class="inspector-head">
+    <h2 id="inspector-title">模型配置</h2>
+    <span id="dirty" class="dirty" hidden>未保存修改</span>
+  </div>
+  <p id="inspector-aliases" class="config-aliases" hidden></p>
+  <div class="inspector-tabs" role="group" aria-label="配置视图">
+    <button class="ins-tab active" data-panel="structured" aria-controls="structured-panel" aria-pressed="true">组件与参数</button>
+    <button class="ins-tab" data-panel="parameters" aria-controls="parameter-panel" aria-pressed="false">全部参数</button>
+    <button class="ins-tab" data-panel="raw" aria-controls="raw-panel" aria-pressed="false">原始 JSON</button>
+  </div>
+  <div class="inspector-validation">
+    <div class="validation-actions">
+      <button id="validate" class="ghost" disabled>检查配置结构</button>
+      <button id="validate-training" class="ghost hidden" disabled>检查训练入口</button>
+    </div>
+    <div class="validation-meta">
+      <p id="inspector-validation-status" class="field-note" role="status"></p>
+      <details class="field-details">
+        <summary>检查范围</summary>
+        <p id="validation-scope" class="field-note">仅检查当前页配置。</p>
+      </details>
+    </div>
+    <pre id="validation-results" aria-live="polite" hidden></pre>
+  </div>
+  <div id="field-visibility" hidden>
+    <label><input id="show-unset" type="checkbox" aria-controls="structured-panel">显示未设置字段</label>
+  </div>
+  <div id="structured-panel"></div>
+  <div id="parameter-panel" class="hidden"></div>
+  <div id="raw-panel" class="hidden">
+    <textarea id="raw-json" spellcheck="false" aria-label="原始 JSON 配置"></textarea>
+    <button id="apply-raw" class="primary wide">应用 JSON 修改</button>
+  </div>
+  <div class="inspector-footer">
+    <label>保存名称<input id="config-name" value="my_model_composition"></label>
+  </div>
+</aside></main><dialog id="yaml-dialog"><div class="yaml-dialog-head"><h2>YAML 预览</h2><button id="close-yaml" class="ghost" aria-label="关闭预览">关闭</button></div><textarea id="yaml-preview" readonly aria-label="生成的 YAML 配置"></textarea><button id="download-preview" class="primary">下载 YAML</button></dialog><div id="toast"></div></div><script src="config-graph.js"></script><script src="config-studio.js"></script></body></html>

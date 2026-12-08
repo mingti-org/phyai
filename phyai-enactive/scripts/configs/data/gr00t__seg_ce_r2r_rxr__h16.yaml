@@ -1,0 +1,9 @@
+action_horizon: 16
+
+# Visual history sampling belongs to Model visual_memory.history.
+traj_align_length_m: 0  # auto: infer target from per-dataset h-path median
+datasets:
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/r2r
+- adapter: enactive_seg_ce
+  path: ./datasets/InternData-N1/seg-reannotated/rxr

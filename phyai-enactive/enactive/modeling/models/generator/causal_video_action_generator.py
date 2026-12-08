@@ -1,0 +1,1183 @@
+import logging
+import os
+import time
+from typing import TypeAlias, cast
+
+from einops import rearrange
+from peft import LoraConfig, get_peft_model
+from peft.utils.other import ModulesToSaveWrapper
+import torch
+import torch.distributed as dist
+from torch.distributed.device_mesh import DeviceMesh
+from torch import nn
+from torch.distributions import Beta
+from torchvision.transforms import v2
+from transformers.feature_extraction_utils import BatchFeature
+
+from enactive.modeling.models.generator import checkpoint_loading as checkpoint_loading
+from enactive.modeling.models.common.component_factory import build_component
+from enactive.modeling.models.generator.component_registry import register_generator_component_types
+from enactive.modeling.models.generator.checkpoint_loading import (
+    WAN_HF_REPO_ID,
+    load_wan_component_weights,
+)
+from enactive.modeling.models.generator.backbone_config import CausalVideoActionGeneratorConfig
+from enactive.modeling.models.generator.flow_match_scheduler import FlowMatchScheduler
+from enactive.modeling.models.generator.flow_unipc_multistep_scheduler import FlowUniPCMultistepScheduler
+
+
+logger = logging.getLogger(__name__)
+
+
+def hf_download(filename: str, repo_id: str = WAN_HF_REPO_ID) -> str:
+    return checkpoint_loading.hf_download(filename, repo_id)
+
+
+def ensure_file(path: str | None, hf_filename: str, repo_id: str = WAN_HF_REPO_ID) -> str:
+    return checkpoint_loading.ensure_file(path, hf_filename, repo_id, downloader=hf_download)
+
+
+KVCacheType: TypeAlias = torch.Tensor
+
+
+def _build_dit_step_mask(num_inference_steps: int, num_dit_steps: int) -> list[bool]:
+    """Select DiT evaluations without assuming a 16-step sampler schedule."""
+
+    if num_inference_steps <= 0:
+        raise ValueError("num_inference_timesteps must be a positive integer")
+    if num_dit_steps <= 0:
+        raise ValueError("NUM_DIT_STEPS must be a positive integer")
+
+    compute_steps = min(num_dit_steps, num_inference_steps)
+    if compute_steps == num_inference_steps:
+        return [True] * num_inference_steps
+    if compute_steps == 1:
+        return [True] + [False] * (num_inference_steps - 1)
+
+    # Preserve both endpoints and distribute the remaining evaluations across
+    # the active scheduler. This also supports schedules other than the old
+    # fixed 16-step layout.
+    selected = {
+        round(index * (num_inference_steps - 1) / (compute_steps - 1))
+        for index in range(compute_steps)
+    }
+    return [index in selected for index in range(num_inference_steps)]
+
+
+class CausalVideoActionGenerator(nn.Module):
+    config_class = CausalVideoActionGeneratorConfig
+    supports_gradient_checkpointing = True
+
+    def get_action(
+        self,
+        understander_output: BatchFeature,
+        generator_input: BatchFeature,
+        num_action_samples: int = 1,
+        inference_batch_size: int = 32,
+    ) -> BatchFeature:
+        return self.forward(understander_output, generator_input)
+
+    def __init__(
+        self,
+        config: CausalVideoActionGeneratorConfig,
+    ):
+        super().__init__()
+        from enactive.modeling.models.generator.composition import normalize_generator_structure
+
+        for name, value in normalize_generator_structure(config.to_dict()).items():
+            setattr(config, name, value)
+        register_generator_component_types()
+        self.tiled = config.tiled
+        self.tile_size_height = config.tile_size_height
+        self.tile_size_width = config.tile_size_width
+        self.tile_stride_height = config.tile_stride_height
+        self.tile_stride_width = config.tile_stride_width
+        self.num_frame_per_block = config.num_frame_per_block
+        self.num_frames = config.num_frames
+        self.text_encoder = build_component(config.text_encoder_cfg)
+        self.image_encoder = build_component(config.image_encoder_cfg)
+        self.vae = build_component(config.vae_cfg)
+        self.scheduler = FlowMatchScheduler(shift=5, sigma_min=0.0, extra_one_step=True)
+
+        try:
+            self.num_inference_timesteps = int(config.num_inference_timesteps)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "num_inference_timesteps must be a positive integer, "
+                f"got {config.num_inference_timesteps!r}"
+            ) from exc
+        if self.num_inference_timesteps <= 0:
+            raise ValueError(
+                "num_inference_timesteps must be a positive integer, "
+                f"got {config.num_inference_timesteps!r}"
+            )
+        self.seed = 1140
+        self.cfg_scale = 5.0
+        self.denoising_strength = 1.0
+        self.sigma_shift = 5.0
+        self.kv_cache1: KVCacheType | None = None
+        self.kv_cache_neg: KVCacheType | None = None
+        self.crossattn_cache: KVCacheType | None = None
+        self.crossattn_cache_neg: KVCacheType | None = None
+
+        self.global_step = 0
+        self.max_steps = 0
+        self.lora_rank = config.lora_rank
+        self.lora_alpha = config.lora_alpha
+        self.lora_target_modules = config.lora_target_modules
+        self.init_lora_weights = config.init_lora_weights
+        self.train_architecture = config.train_architecture
+        self.clip_feas = None
+        self.ys = None
+        self.current_start_frame = 0
+        self.language = None
+
+        self.ip_rank = 0
+        self.ip_size = 1
+        self.ip_group = None
+        
+        self._device = "cuda"
+        self.dynamic_cache_schedule = os.getenv("DYNAMIC_CACHE_SCHEDULE", "False").lower() == "true"
+
+
+        num_dit_steps = int(os.getenv("NUM_DIT_STEPS", "8"))
+        self.dit_step_mask = _build_dit_step_mask(
+            self.num_inference_timesteps,
+            num_dit_steps,
+        )
+
+        self.normalize_video = v2.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
+
+
+        self.use_gradient_checkpointing = config.use_gradient_checkpointing
+        if self.training:
+            self.scheduler.set_timesteps(1000, training=True)
+        
+        
+
+        self.model = build_component(config.diffusion_model_cfg)
+        self.action_dim = config.action_dim
+        self.action_horizon = config.action_horizon
+        if not config.skip_component_loading:
+            config.prior_initialized_modules = list(load_wan_component_weights(self, downloader=hf_download))
+        else:
+            print("Skipping individual component loading (loading from full pretrained model)")
+        self.beta_dist = Beta(config.noise_beta_alpha, config.noise_beta_beta)
+        # Video noise Beta distribution (biased towards high noise levels when enabled)
+        self.video_beta_dist = Beta(config.video_noise_beta_alpha, config.video_noise_beta_beta)
+        # High noise emphasis Beta distribution for coupled training (applies to both video and action)
+        self.high_noise_beta_dist = Beta(config.high_noise_beta_alpha, 1.0)
+        self.config = config
+        self._noise_logged = False
+        self.defer_lora_injection = config.defer_lora_injection
+        print("defer_lora_injection@@", self.defer_lora_injection)
+        self.set_trainable_parameters(config.tune_projector, config.tune_diffusion_model)
+
+    def _set_action_projectors_trainable(self, enabled: bool) -> None:
+        for name in ("state_encoder", "action_encoder", "action_decoder"):
+            module = getattr(self.model, name, None)
+            if module is None:
+                raise AttributeError(f"Generator diffusion model is missing required {name}")
+            if isinstance(module, ModulesToSaveWrapper):
+                module.requires_grad_(False)
+                module.set_adapter(module.active_adapter, inference_mode=not enabled)
+            else:
+                module.requires_grad_(bool(enabled))
+
+    def set_trainable_parameters(self, tune_projector: bool, tune_diffusion_model: bool):
+        self.tune_projector = bool(tune_projector)
+        self.tune_diffusion_model = bool(tune_diffusion_model)
+        self.requires_grad_(False)
+        self.model.requires_grad_(self.tune_diffusion_model)
+        self._set_action_projectors_trainable(self.tune_projector)
+        print(f"Tune action head projector: {self.tune_projector}")
+        print(f"Tune action head diffusion model: {self.tune_diffusion_model}")
+        if not any(p.requires_grad for p in self.parameters()):
+            print("Warning: No action head trainable parameters found.")
+
+        if self.train_architecture == "lora" and not self.defer_lora_injection:
+            print("Adding LoRA to model")
+            self.requires_grad_(False)
+            self.model = self.add_lora_to_model(
+                self.model,
+                lora_rank=self.lora_rank,
+                lora_alpha=self.lora_alpha,
+                lora_target_modules=self.lora_target_modules,
+                init_lora_weights=self.init_lora_weights,
+            )
+            self._set_action_projectors_trainable(self.tune_projector)
+        elif self.train_architecture == "lora" and self.defer_lora_injection:
+            print("Deferring LoRA injection until after pretrained weights are loaded")
+        else:
+            self.print_trainable_params()
+
+        self.text_encoder.requires_grad_(False)
+        self.image_encoder.requires_grad_(False)
+        self.vae.requires_grad_(False)
+        if not self.defer_lora_injection:
+            self.print_trainable_params()
+
+
+    def print_trainable_params(self):
+        """Print trainable parameters of the diffusion model."""
+        trainable_params = []
+        total_params = 0
+        trainable_total = 0
+        
+        for name, param in self.model.named_parameters():
+            total_params += param.numel()
+            if param.requires_grad:
+                trainable_params.append(name)
+                trainable_total += param.numel()
+                
+        print(f"Total parameters in diffusion model: {total_params:,}")
+        print(f"Trainable parameters in diffusion model: {trainable_total:,}")
+        # print(trainable_params)
+
+
+    def inject_lora_after_loading(self):
+        """
+        Inject LoRA adapters after pretrained weights have been loaded.
+        This should be called when defer_lora_injection=True.
+        """
+        if self.train_architecture == "lora":
+            print("Injecting LoRA after loading pretrained weights")
+            self.requires_grad_(False)
+            if not hasattr(self.model, "peft_config"):
+                self.model = self.add_lora_to_model(
+                    self.model,
+                    lora_rank=self.lora_rank,
+                    lora_alpha=self.lora_alpha,
+                    lora_target_modules=self.lora_target_modules,
+                    init_lora_weights=self.init_lora_weights,
+                )
+            else:
+                for name, parameter in self.model.named_parameters():
+                    if "lora_" in name or ".modules_to_save." in name:
+                        parameter.requires_grad_(True)
+            self._set_action_projectors_trainable(self.tune_projector)
+            # self.model.registers.requires_grad_(True)
+            # self.model.time_modality_projection.requires_grad_(True)
+            
+            self.text_encoder.requires_grad_(False)
+            self.image_encoder.requires_grad_(False)
+            self.vae.requires_grad_(False)
+            self.print_trainable_params()
+        else:
+            print("LoRA injection not needed (train_architecture != 'lora')")
+
+    def configure_training_architecture(self, train_architecture: str) -> None:
+        """Apply full or LoRA trainability while preserving frozen encoders."""
+        architecture = str(train_architecture).strip().lower()
+        if architecture not in {"full", "lora"}:
+            raise ValueError(f"Unsupported Generator train_architecture={train_architecture!r}")
+        if architecture == "full" and hasattr(self.model, "peft_config"):
+            raise ValueError(
+                "Generator checkpoint contains LoRA adapters; resume with train_architecture='lora'"
+            )
+        self.train_architecture = architecture
+        self.config.train_architecture = architecture
+        self.tune_projector = bool(self.config.tune_projector)
+        self.tune_diffusion_model = bool(self.config.tune_diffusion_model)
+        if architecture == "lora":
+            self.inject_lora_after_loading()
+        else:
+            self.set_trainable_parameters(
+                bool(self.config.tune_projector),
+                bool(self.config.tune_diffusion_model),
+            )
+        self.text_encoder.requires_grad_(False)
+        self.image_encoder.requires_grad_(False)
+        self.vae.requires_grad_(False)
+
+    def set_frozen_modules_to_eval_mode(self):
+        """
+        Huggingface will call model.train() at each training_step. To ensure
+        the expected behaviors for modules like dropout, batchnorm, etc., we
+        need to call model.eval() for the frozen modules.
+        """
+        if self.training:
+            if not self.tune_diffusion_model:
+                self.model.eval()
+            for name in ("state_encoder", "action_encoder", "action_decoder"):
+                getattr(self.model, name).train(self.tune_projector)
+            self.text_encoder.eval()
+            self.image_encoder.eval()
+            self.vae.eval()
+    
+    
+    def _create_kv_caches(
+        self,
+        batch_size: int,
+        dtype: torch.dtype,
+        device: torch.device,
+        frame_seqlen: int,
+    ) -> tuple[KVCacheType, KVCacheType]:
+        """
+        Initialize a Per-GPU KV cache for the Wan model.
+        Use the model's num_heads and head_dim (5B has 24 heads, 14B has 40).
+        """
+        num_heads = self.model.num_heads
+        head_dim = self.model.dim // num_heads
+        kv_cache1: KVCacheType = []
+        kv_cache_neg: KVCacheType = []
+        for _ in range(self.model.num_layers):
+            kv_cache1.append(
+                torch.zeros([2, batch_size, 0, num_heads, head_dim], dtype=dtype, device=device),
+            )
+            kv_cache_neg.append(
+                torch.zeros([2, batch_size, 0, num_heads, head_dim], dtype=dtype, device=device),
+            )
+
+        return kv_cache1, kv_cache_neg
+
+    def _create_crossattn_caches(
+        self, batch_size: int, dtype: torch.dtype, device: torch.device,
+    ) -> tuple[KVCacheType, KVCacheType]:
+        """
+        Initialize a Per-GPU cross-attention cache for the Wan model.
+        Use the model's num_heads and head_dim (5B has 24 heads, 14B has 40).
+        """
+        num_heads = self.model.num_heads
+        head_dim = self.model.dim // num_heads
+        crossattn_cache: KVCacheType = []
+        crossattn_cache_neg: KVCacheType = []
+
+        for _ in range(self.model.num_layers):
+            crossattn_cache.append(
+                torch.zeros([2, batch_size, self.model.text_len, num_heads, head_dim], dtype=dtype, device=device),
+            )
+            crossattn_cache_neg.append(
+                torch.zeros([2, batch_size, self.model.text_len, num_heads, head_dim], dtype=dtype, device=device),
+            )
+
+        return crossattn_cache, crossattn_cache_neg
+        
+    def sample_time(self, batch_size, device, dtype):
+        sample = self.beta_dist.sample([batch_size]).to(device, dtype=dtype)
+        return (self.config.noise_s - sample) / self.config.noise_s
+
+    def prepare_input(self, batch: dict) -> BatchFeature:
+        return BatchFeature(data=batch)
+
+    def preprocess_image(self, image):
+        image = (image * (2 / 255) - 1).permute(0, 1, 4, 2, 3)
+        return image
+
+    def encode_prompt(self, input_ids, attention_mask):
+        seq_lens = attention_mask.gt(0).sum(dim=1).long()
+        prompt_emb = self.text_encoder(input_ids, attention_mask)
+        prompt_emb = prompt_emb.clone().to(dtype=torch.bfloat16)
+        for i, v in enumerate(seq_lens):
+            prompt_emb[i, v:] = 0
+        return prompt_emb
+
+    def _ensure_vae_on_device(self, ref_tensor):
+        """Lazily place the VAE without changing its declared parameter precision."""
+        if not getattr(self, '_vae_device_ready', False):
+            self.vae.to(device=ref_tensor.device)
+            self.vae.eval()
+            self._vae_device_ready = True
+
+    def encode_video(self, input_video, tiled=True, tile_size=(34, 34), tile_stride=(18, 16)):
+        self._ensure_vae_on_device(input_video)
+        with torch.no_grad():
+            latents = self.vae.encode(input_video, tiled=tiled, tile_size=tile_size, tile_stride=tile_stride)
+        return latents
+
+    def _resize_video(self, videos: torch.Tensor) -> torch.Tensor:
+        """Resize BCTHW video frames using the same explicit target in train and inference."""
+        target_height = self.config.target_video_height
+        target_width = self.config.target_video_width
+        if target_height is None and target_width is None:
+            return videos
+        if target_height is None or target_width is None:
+            raise ValueError("target_video_height and target_video_width must be configured together")
+        if videos.shape[-2:] == (target_height, target_width):
+            return videos
+        batch, channels, frames, height, width = videos.shape
+        resized = torch.nn.functional.interpolate(
+            videos.transpose(1, 2).reshape(batch * frames, channels, height, width),
+            size=(target_height, target_width),
+            mode="bilinear",
+            align_corners=False,
+        )
+        return resized.reshape(batch, frames, channels, target_height, target_width).transpose(1, 2)
+
+    def encode_image(self, image, num_frames, height, width):
+        with torch.amp.autocast(dtype=torch.bfloat16, device_type=torch.device(self._device).type):
+            batch_size = image.shape[0]
+            clip_context = self.image_encoder.encode_image(image)
+            image_input = image.transpose(1, 2)
+            image_zeros = torch.zeros(batch_size, 3, num_frames-1, height, width, dtype=torch.bfloat16, device=self._device)
+            self._ensure_vae_on_device(image_input)
+            with torch.no_grad():
+                y = self.vae.encode(torch.concat([image_input, image_zeros], dim=2))
+            # Build mask to match VAE output shape (VAE may use different spatial downsampling, e.g. WanVideoVAE38 uses patch_size=2 -> height/16)
+            # y shape is B * 16 * (1+(T-1)/4) * H_latent * W_latent
+            num_t = y.shape[2]
+            h_latent, w_latent = y.shape[3], y.shape[4]
+            msk = torch.zeros(batch_size, 4, num_t, h_latent, w_latent, dtype=y.dtype, device=self._device)
+            msk[:, :, 0:1, :, :] = 1
+            new_image = y[:, :, 0:1]
+            # concat: B * (4+16) * (1+(T-1)/4) * H_latent * W_latent
+            y = torch.concat([msk, y], dim=1)
+        return clip_context, y, new_image
+    
+    def prepare_extra_input(self, latents=None):
+        return {}
+
+    def add_lora_to_model(self, model, lora_rank=4, lora_alpha=4, lora_target_modules="q,k,v,o,ffn.0,ffn.2", init_lora_weights="kaiming") -> nn.Module:
+        # Add LoRA to UNet
+        self.lora_alpha = lora_alpha
+        if init_lora_weights == "kaiming":
+            init_lora_weights = True
+
+        lora_config = LoraConfig(
+            r=lora_rank,
+            lora_alpha=lora_alpha,
+            init_lora_weights=init_lora_weights,
+            target_modules=lora_target_modules.split(","),
+            modules_to_save=list(self.config.prior_initialized_modules),
+        )
+        model = get_peft_model(model, lora_config)
+        for param in model.parameters():
+            param.data = param.to(torch.float32)
+        return model
+
+    def forward(self, understander_output: BatchFeature, generator_input: BatchFeature) -> BatchFeature:
+        # Set frozen modules to eval
+        self.set_frozen_modules_to_eval_mode()
+
+        data = generator_input
+        # Get embodiment ID.
+        embodiment_id = generator_input.embodiment_id
+        # print("embodiment_id", embodiment_id)
+        has_real_action = generator_input.has_real_action
+        action_mask = generator_input.action_mask
+
+        state_features = generator_input.state
+
+        actions = generator_input.action
+        # assert the values of action is in between -1 and 1
+        if actions.numel() > 0:
+            assert actions.min() >= -1.0 and actions.max() <= 1.0, "actions must be in [-1,1] range"
+        videos = data["images"]
+
+        videos = rearrange(videos, "b t h w c -> b c t h w")
+        print("videos", videos.shape)
+        
+
+        if videos.dtype == torch.uint8:
+            videos = videos.float() / 255.0
+            b, c, t, h, w = videos.shape
+            videos = videos.permute(0, 2, 1, 3, 4)  # [b, t, c, h, w]
+            videos = videos.reshape(b * t, c, h, w)
+            videos = self.normalize_video(videos)
+            videos = videos.reshape(b, t, c, h, w).permute(0, 2, 1, 3, 4)  # back to [b, c, t, h, w]
+            assert videos.min() >= -1.0 and videos.max() <= 1.0, "videos must be in [-1,1] range"
+            videos = videos.to(dtype=self.dtype)
+        
+        # shape of B * max_length * dim
+        prompt_embs = self.encode_prompt(data["text"], data["text_attention_mask"])
+
+        videos = self._resize_video(videos)
+
+        latents = self.encode_video(videos, self.tiled, (self.tile_size_height, self.tile_size_width), (self.tile_stride_height, self.tile_stride_width))
+
+        # print("latents shape", latents.shape, self.dtype)
+        _, _, num_frames, height, width = videos.shape
+        image = videos[:, :, :1].transpose(1, 2)
+
+        clip_feas, ys, _ = self.encode_image(image, num_frames, height, width)
+
+        latents = latents.to(self._device)
+        clip_feas = clip_feas.to(self._device)
+        ys = ys.to(self._device)
+        prompt_embs = prompt_embs.to(self._device)
+       
+        # Loss
+        noise = torch.randn_like(latents)
+
+        # specific to autoregressive 
+        noise = noise.transpose(1, 2)
+        latents = latents.transpose(1, 2)
+        
+        # ============ VIDEO TIMESTEP SAMPLING ============
+        if self.config.decouple_video_action_noise:
+            # Decoupled mode: sample video from Beta distribution biased towards HIGH noise
+            video_noise_ratio = self.video_beta_dist.sample([noise.shape[0], noise.shape[1]])
+            timestep_id = ((1.0 - video_noise_ratio) * self.scheduler.num_train_timesteps).long()
+            timestep_id = torch.clamp(timestep_id, 0, self.scheduler.num_train_timesteps - 1)
+            noise_mode = "DECOUPLED"
+        elif self.config.use_high_noise_emphasis:
+            # High noise emphasis mode (coupled): BOTH video and action use Beta distribution
+            noise_ratio = self.high_noise_beta_dist.sample([noise.shape[0], noise.shape[1]])
+            timestep_id = ((1.0 - noise_ratio) * self.scheduler.num_train_timesteps).long()
+            timestep_id = torch.clamp(timestep_id, 0, self.scheduler.num_train_timesteps - 1)
+            noise_mode = "HIGH_NOISE_EMPHASIS"
+        else:
+            # Original: uniform sampling over full range
+            timestep_id = torch.randint(0, self.scheduler.num_train_timesteps, (noise.shape[0], noise.shape[1]))
+            noise_mode = "STANDARD"
+        
+        timestep_id_block = timestep_id[:, 1:].reshape(
+                    timestep_id.shape[0], -1, self.num_frame_per_block)
+        timestep_id_block[:, :, 1:] = timestep_id_block[:, :, 0:1]
+        
+        if actions.numel() > 0:
+            noise_action = torch.randn_like(actions)
+            assert actions.shape[1] / (noise.shape[1]-1) == (self.model.num_action_per_block // self.num_frame_per_block), f"actions.shape, {actions.shape}, noise.shape, {noise.shape}, video.shape, {videos.shape}, latents.shape, {latents.shape}"
+            assert (noise.shape[1]-1) / state_features.shape[1] == (self.num_frame_per_block // self.model.num_state_per_block), f"state_features.shape, {state_features.shape}, noise.shape, {noise.shape}, video.shape, {videos.shape}, latents.shape, {latents.shape}"
+            
+            # ============ ACTION TIMESTEP SAMPLING ============
+            if self.config.decouple_video_action_noise:
+                # Decoupled: sample action timestep independently with full range
+                timestep_action_id = torch.randint(
+                    0, 
+                    self.scheduler.num_train_timesteps, 
+                    (actions.shape[0], actions.shape[1])
+                )
+                action_mode = "INDEPENDENT"
+            else:
+                # Original coupled: action timestep derived from video timestep
+                timestep_action_id = timestep_id_block.repeat(1, 1, actions.shape[1]//(noise.shape[1]-1))
+                timestep_action_id = timestep_action_id.reshape(timestep_action_id.shape[0], -1)
+                action_mode = "COUPLED"
+            
+            # Log noise mode once
+            if not self._noise_logged:
+                video_mean = timestep_id.float().mean().item()
+                action_mean = timestep_action_id.float().mean().item()
+                if noise_mode == "DECOUPLED":
+                    print(f"[NOISE] Mode={noise_mode} | Video: Beta({self.config.video_noise_beta_alpha},1) mean_t={video_mean:.0f} | Action: {action_mode} Uniform mean_t={action_mean:.0f}")
+                elif noise_mode == "HIGH_NOISE_EMPHASIS":
+                    print(f"[NOISE] Mode={noise_mode} | Video+Action: Beta({self.config.high_noise_beta_alpha},1) mean_t={video_mean:.0f} | Action: {action_mode}")
+                else:
+                    print(f"[NOISE] Mode={noise_mode} | Video+Action: Uniform mean_t={video_mean:.0f} | Action: {action_mode}")
+                self._noise_logged = True
+        else:
+            noise_action = None
+            timestep_action_id = None
+            
+        timestep_id_block = timestep_id_block.reshape(timestep_id_block.shape[0], -1)
+        timestep_id = torch.concat([timestep_id[:, :1], timestep_id_block], dim=1)
+        _, num_frames, num_channels, height, width = noise.shape
+        tokens_per_frame = self.model.video_tokens_per_frame(height, width)
+        seq_len = num_frames * tokens_per_frame
+
+        timestep = self.scheduler.timesteps[timestep_id].to(self._device)
+        noisy_latents = self.scheduler.add_noise(latents.flatten(0, 1), noise.flatten(0, 1), timestep.flatten(0, 1)).unflatten(0, (noise.shape[0], noise.shape[1]))
+        training_target = self.scheduler.training_target(latents, noise, timestep).transpose(1, 2)
+        
+        if actions.numel() > 0:
+            timestep_action = self.scheduler.timesteps[timestep_action_id].to(self._device)
+            noisy_actions = self.scheduler.add_noise(
+                actions.flatten(0, 1),
+                noise_action.flatten(0, 1),
+                timestep_action.flatten(0, 1),
+            ).unflatten(0, (noise_action.shape[0], noise_action.shape[1]))
+            training_target_action = self.scheduler.training_target(actions, noise_action, timestep_action)
+        else:
+            timestep_action = None
+            noisy_actions = None
+            training_target_action = None
+
+        # Compute loss
+        with torch.amp.autocast(dtype=torch.bfloat16, device_type=torch.device(self._device).type):
+            if actions.numel() > 0:
+                video_noise_pred, action_noise_pred = self.model(
+                    noisy_latents.transpose(1, 2), timestep=timestep, clip_feature=clip_feas, y=ys, context=prompt_embs, seq_len=seq_len,
+                    state=state_features, embodiment_id=embodiment_id,
+                    action=noisy_actions, timestep_action=timestep_action, 
+                    clean_x=latents.transpose(1, 2),
+                )
+            else:
+                video_noise_pred, action_noise_pred = self.model(
+                    noisy_latents.transpose(1, 2), timestep=timestep, timestep_action=timestep_action, 
+                    clip_feature=clip_feas, y=ys, context=prompt_embs, seq_len=seq_len,
+                    state=state_features, embodiment_id=embodiment_id,
+                    clean_x=latents.transpose(1, 2),
+                )
+
+            # The DiT restores the complete latent spatial shape after unpatchifying.
+            dynamics_loss_per_sample = torch.nn.functional.mse_loss(
+                video_noise_pred.float(), training_target.float(), reduction='none'
+            ).mean(dim=(1,3,4))  # shape: [B, ...]
+
+            weight_dynamics = dynamics_loss_per_sample * self.scheduler.training_weight(timestep.flatten(0, 1)).unflatten(0, (noise.shape[0], noise.shape[1])).to(self._device)
+            weighted_dynamics_loss = weight_dynamics.mean()
+            
+            if actions.numel() > 0:
+                action_loss_per_sample = torch.nn.functional.mse_loss(
+                    action_noise_pred.float(), training_target_action.float(), reduction='none'
+                ) * action_mask  # shape: [B, ...]
+                action_loss_per_sample = has_real_action[:, None].float() * action_loss_per_sample  # apply has_real_action
+                weight_action = action_loss_per_sample.mean(dim=2) * self.scheduler.training_weight(
+                    timestep_action.flatten(0, 1),
+                ).unflatten(0, (noise_action.shape[0], noise_action.shape[1])).to(self._device)
+                weighted_action_loss = weight_action.mean()
+                loss = weighted_dynamics_loss + weighted_action_loss
+            else:
+                weighted_action_loss = torch.tensor(0.0, device=self._device)
+                loss = weighted_dynamics_loss
+            # loss = dynamics_loss_per_sample.mean()
+
+        # Record log
+        output_dict = {
+            "loss": loss,
+            "dynamics_loss": weighted_dynamics_loss,
+            "action_loss": weighted_action_loss,
+        }
+
+        return BatchFeature(data=output_dict)
+
+    def generate_noise(self, shape, seed=None, device="cpu", dtype=torch.float16):
+        generator = None if seed is None else torch.Generator(device).manual_seed(seed)
+        noise = torch.randn(shape, generator=generator, device=device, dtype=dtype)
+        return noise
+    
+    def _get_caches(
+        self, kv_caches_input: list[KVCacheType],
+    ) -> list[KVCacheType]:
+        if self.ip_size > 1:
+            assert self.cfg_scale != 1.0, "cfg_scale must be != 1.0 when ip_size > 1"
+            assert len(kv_caches_input) == 2
+            if self.ip_rank == 0:
+                kv_caches = [kv_caches_input[0]]
+            else:
+                kv_caches = [kv_caches_input[1]]
+        else:
+            assert len(kv_caches_input) <= 2
+            kv_caches = [kv_caches_input[0]]
+            if self.cfg_scale != 1.0:
+                kv_caches.append(kv_caches_input[1])
+        return kv_caches
+
+    def _prepare_text_inputs(self, data: BatchFeature) -> list[tuple[torch.Tensor, torch.Tensor]]:
+
+        if self.ip_size > 1:
+            assert self.cfg_scale != 1.0, "cfg_scale must be != 1.0 when ip_size > 1"
+            if self.ip_rank == 0:
+                text_inputs = [(data["text"], data["text_attention_mask"])]
+            else:
+                text_inputs = [(data["text_negative"], data["text_attention_mask_negative"])]
+        else:
+            text_inputs = [(data["text"], data["text_attention_mask"])]
+            if self.cfg_scale != 1.0:
+                text_inputs.append((data["text_negative"], data["text_attention_mask_negative"]))
+        return text_inputs
+
+
+    def _run_diffusion_steps(
+        self,
+        noisy_input: torch.Tensor,
+        timestep: torch.Tensor,
+        action: torch.Tensor,
+        timestep_action: torch.Tensor,
+        state: torch.Tensor,
+        embodiment_id: torch.Tensor,
+        context: torch.Tensor,
+        seq_len: int,
+        y: torch.Tensor,
+        clip_feature: torch.Tensor,
+        kv_caches: list[KVCacheType],
+        crossattn_caches: list[KVCacheType],
+        kv_cache_metadata: dict[str, bool | int],
+    ) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        predictions = []
+        for index, prompt_emb in enumerate(context):
+            kv_cache = kv_caches[index]
+            crossattn_cache = crossattn_caches[index]
+            obs_noise_pred, action_noise_pred, updated_kv_caches = self.model(
+                noisy_input,
+                timestep,
+                action=action,
+                timestep_action=timestep_action,
+                state=state,
+                embodiment_id=embodiment_id,
+                context=prompt_emb,
+                seq_len=seq_len,
+                y=y,
+                clip_feature=clip_feature,
+                kv_cache=kv_cache,
+                crossattn_cache=crossattn_cache,
+                current_start_frame=kv_cache_metadata["start_frame"],
+            )
+            if kv_cache_metadata["update_kv_cache"]:
+                for block_index, updated_kv_cache in enumerate(updated_kv_caches):
+                    kv_cache[block_index] = updated_kv_cache.clone()
+            obs_noise_pred = obs_noise_pred.clone()
+            if action_noise_pred is not None:
+                action_noise_pred = action_noise_pred.clone()
+            else:
+                action_noise_pred = torch.tensor(0.0, device=obs_noise_pred.device) # dummy action noise prediction
+            predictions.append((obs_noise_pred, action_noise_pred))
+        return self._exchange_predictions(predictions)
+
+    def _exchange_predictions(
+        self,
+        predictions: list[tuple[torch.Tensor, torch.Tensor]],
+    ) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        if self.ip_size == 1:
+            return predictions
+
+        assert len(predictions) == 1
+        my_predictions = list(predictions[0])
+
+        other_predictions = [torch.empty_like(pred) for pred in my_predictions]
+
+        send_ops = [
+            dist.P2POp(op=dist.isend, tensor=pred, group_peer=(self.ip_rank + 1) % self.ip_size, group=self.ip_group)
+            for pred in my_predictions
+        ]
+        recv_ops = [
+            dist.P2POp(op=dist.irecv, tensor=other_pred, group_peer=(self.ip_rank + 1) % self.ip_size, group=self.ip_group)
+            for other_pred in other_predictions
+        ]
+        ops = send_ops + recv_ops
+
+        reqs = dist.batch_isend_irecv(ops)
+        for req in reqs:
+            req.wait()
+
+        output_predictions: list[tuple[torch.Tensor, torch.Tensor] | None] = [None for _ in range(self.ip_size)]
+        output_predictions[self.ip_rank] = tuple(my_predictions)
+        output_predictions[(self.ip_rank + 1) % self.ip_size] = tuple(other_predictions)
+        assert all(isinstance(pred, tuple) for pred in output_predictions)
+        return cast(list[tuple[torch.Tensor, torch.Tensor]], output_predictions)
+    
+    def should_run_model(self, index, current_timestep, prev_predictions):
+
+        if not self.dynamic_cache_schedule:
+            return self.dit_step_mask[index]
+
+        # Always run first 2 steps to establish history
+        if len(prev_predictions) < 2:
+            return True
+
+        if self.skip_countdown > 1:
+            self.skip_countdown -= 1
+            return False
+        elif self.skip_countdown == 1:
+            self.skip_countdown = 0 
+            return True
+
+        v_last = prev_predictions[-1][1].flatten(1).float()
+        v_prev = prev_predictions[-2][1].flatten(1).float()
+        sim = torch.nn.functional.cosine_similarity(v_last, v_prev, dim=1).mean()
+
+        thresholds = [0.95, 0.93]
+        countdowns = [4, 2]
+
+        for threshold, countdown in zip(thresholds, countdowns):
+            if sim > threshold:
+                self.skip_countdown = countdown
+                return False
+
+        return True
+
+    def lazy_joint_video_action(self, understander_output: BatchFeature, generator_input: BatchFeature, latent_video: torch.Tensor | None = None) -> BatchFeature:
+        start_time = time.perf_counter()
+
+        # Tracking time taken on GPU for various operations.
+        start_text_encoder_event = torch.cuda.Event(enable_timing=True)
+        end_text_encoder_event = torch.cuda.Event(enable_timing=True)
+        start_image_encoder_event = torch.cuda.Event(enable_timing=True)
+        end_image_encoder_event = torch.cuda.Event(enable_timing=True)
+        start_vae_event = torch.cuda.Event(enable_timing=True)
+        end_vae_event = torch.cuda.Event(enable_timing=True)
+        start_kv_event = torch.cuda.Event(enable_timing=True)
+        end_kv_event = torch.cuda.Event(enable_timing=True)
+        start_diffusion_events = [torch.cuda.Event(enable_timing=True) for _ in range(self.num_inference_timesteps)]
+        end_diffusion_events = [torch.cuda.Event(enable_timing=True) for _ in range(self.num_inference_timesteps)]
+
+        self.set_frozen_modules_to_eval_mode()
+        data = generator_input
+
+        videos = data["images"]
+
+        embodiment_id = generator_input.embodiment_id
+        state_features = generator_input.state
+
+        videos = rearrange(videos, "b t h w c -> b c t h w")
+
+        if videos.dtype == torch.uint8:
+            videos = videos.float() / 255.0
+            videos = videos.to(dtype=self.dtype)
+            b, c, t, h, w = videos.shape
+            videos = videos.permute(0, 2, 1, 3, 4)  # [b, t, c, h, w]
+            videos = videos.reshape(b * t, c, h, w)
+            videos = self.normalize_video(videos)
+            videos = videos.reshape(b, t, c, h, w).permute(0, 2, 1, 3, 4)  # back to [b, c, t, h, w]
+            assert videos.min() >= -1.0 and videos.max() <= 1.0, "videos must be in [-1,1] range"
+            videos = videos.to(dtype=self.dtype)
+
+        state_features = state_features.to(dtype=torch.bfloat16)
+        videos = videos.to(dtype=torch.bfloat16)
+
+        videos = self._resize_video(videos)
+
+        if self.language is None:
+            print("language is None, reset current_start_frame to 0")
+            self.language = data["text"]
+            self.current_start_frame = 0
+        elif not torch.equal(self.language, data["text"]):
+            print("language changed, reset current_start_frame to 0")
+            self.current_start_frame = 0
+            self.language = data["text"]
+        elif videos.shape[2] == 1:
+            print("videos.shape[2] == 1, reset current_start_frame to 0")
+            self.current_start_frame = 0
+        elif self.current_start_frame >= self.model.local_attn_size:
+            print("current_start_frame >= local_attn_size, reset current_start_frame to 0")
+            self.current_start_frame = 0
+
+        if self.ip_rank == 0:
+            print("videos shape", videos.shape, self.num_frames)
+
+        start_text_encoder_event.record()
+
+        text_inputs = self._prepare_text_inputs(data)
+        prompt_embs = [self.encode_prompt(text, attention_mask) for text, attention_mask in text_inputs]
+
+        end_text_encoder_event.record()
+        
+        start_image_encoder_event.record()
+
+        _, _, num_frames, height, width = videos.shape
+        if videos.shape[2] == 4 or videos.shape[2] == 9:
+            # special case for real-world eval where language is updated
+            image = videos[:, :, -1:].transpose(1, 2)
+        else:
+            image = videos[:, :, :1].transpose(1, 2)
+
+        if self.current_start_frame == 0:
+            clip_feas, ys, image = self.encode_image(image, self.num_frames, height, width)
+            self.clip_feas = clip_feas.to(dtype=image.dtype)
+            self.ys = ys.to(dtype=image.dtype)
+        
+        assert self.clip_feas is not None and self.ys is not None, "clip_feas and ys must be set"
+
+        end_image_encoder_event.record()
+
+        start_vae_event.record()
+
+        if latent_video is not None and self.current_start_frame != 0:
+            image = latent_video
+            if self.ip_rank == 0:
+                print("image shape@@", image.shape)
+        elif self.current_start_frame != 0:
+            # this is for real world execution
+            if (videos.shape[2] - 1) // 4 == self.num_frame_per_block:
+                print("no further action")
+            elif videos.shape[2] // 4 != self.num_frame_per_block:
+                # Repeating videos along dim 2.
+                repeat_factor = self.num_frame_per_block // (videos.shape[2] // 4)
+                videos = torch.repeat_interleave(videos, repeat_factor, dim=2)
+            
+                first_frame = videos[:, :, 0:1]  # Extract first frame
+                videos = torch.cat([first_frame, videos], dim=2)
+            else: 
+                first_frame = videos[:, :, 0:1]  # Extract first frame
+                videos = torch.cat([first_frame, videos], dim=2)
+           
+            image = self.vae.encode(
+                videos,
+                tiled=self.tiled,
+                tile_size=(self.tile_size_height, self.tile_size_width),
+                tile_stride=(self.tile_stride_height, self.tile_stride_width),
+            )
+
+        end_vae_event.record()
+
+        noise_obs = self.generate_noise((image.shape[0], image.shape[1], self.num_frame_per_block, image.shape[3], image.shape[4]), seed=self.seed, device='cuda', dtype=torch.bfloat16)
+        noise_action = self.generate_noise((image.shape[0], self.action_horizon, self.model.action_dim), seed=self.seed, device='cuda', dtype=torch.bfloat16)
+        batch_size, num_channels, num_frames, height, width = noise_obs.shape
+        ######### Generate video #########
+        tokens_per_frame = self.model.video_tokens_per_frame(height, width)
+        frame_seqlen = tokens_per_frame
+        seq_len = num_frames * frame_seqlen
+
+        image = image.transpose(1, 2)
+        noise_obs = noise_obs.transpose(1, 2)
+
+        if self.current_start_frame == 0:
+            # Reinitialize KV cache and crossattn cache for each new sequence.
+            self.kv_cache1, self.kv_cache_neg = self._create_kv_caches(
+                batch_size=batch_size,
+                dtype=noise_obs.dtype,
+                device=noise_obs.device,
+                frame_seqlen=frame_seqlen,
+            )
+            self.crossattn_cache, self.crossattn_cache_neg = self._create_crossattn_caches(
+                batch_size=batch_size,
+                dtype=noise_obs.dtype,
+                device=noise_obs.device,
+            )
+
+        assert self.kv_cache1 is not None
+        assert self.kv_cache_neg is not None
+        assert self.crossattn_cache is not None
+        assert self.crossattn_cache_neg is not None
+        kv_caches = self._get_caches(
+            [self.kv_cache1, self.kv_cache_neg],
+        )
+        crossattn_caches = self._get_caches(
+            [self.crossattn_cache, self.crossattn_cache_neg],
+        )
+
+        start_kv_event.record()
+
+        if self.current_start_frame == 0:
+            timestep = torch.ones([batch_size, 1], device=noise_obs.device, dtype=torch.int64) * 0
+            self._run_diffusion_steps(
+                noisy_input=image.transpose(1, 2),
+                timestep=timestep * 0,
+                action=None,
+                timestep_action=None,
+                state=None,
+                embodiment_id=None,
+                context=prompt_embs,
+                seq_len=frame_seqlen,
+                y=self.ys[:, :, 0:1],
+                clip_feature=self.clip_feas,
+                kv_caches=kv_caches,
+                crossattn_caches=crossattn_caches,
+                kv_cache_metadata=dict(
+                    start_frame=0,
+                    update_kv_cache=True,
+                ),
+            )
+            self.current_start_frame += 1
+            
+        timestep = torch.ones([batch_size, self.num_frame_per_block], device=noise_obs.device, dtype=torch.int64) * 0
+
+        if self.current_start_frame != 1:
+            current_ref_latents = image[:, -self.num_frame_per_block:]
+            if self.current_start_frame <= self.ys.shape[2]:
+                y = self.ys[:, :, self.current_start_frame - self.num_frame_per_block : self.current_start_frame]
+            else:
+                y = self.ys[:, :, -self.num_frame_per_block:]
+            self._run_diffusion_steps(
+                noisy_input=current_ref_latents.transpose(1, 2),
+                timestep=timestep * 0,
+                action=None,
+                timestep_action=None,
+                state=None,
+                embodiment_id=None,
+                context=prompt_embs,
+                seq_len=seq_len,
+                y=y,
+                clip_feature=self.clip_feas,
+                kv_caches=kv_caches,
+                crossattn_caches=crossattn_caches,
+                kv_cache_metadata=dict(
+                    start_frame=self.current_start_frame - self.num_frame_per_block,
+                    update_kv_cache=True,
+                ),
+            )
+
+        end_kv_event.record()
+
+        noisy_input = noise_obs
+        noisy_input_action = noise_action
+
+        # Step 3.1: Spatial denoising loop
+
+        sample_scheduler = FlowUniPCMultistepScheduler(
+            num_train_timesteps=self.scheduler.num_train_timesteps,
+            shift=1,
+            use_dynamic_shifting=False)
+        sample_scheduler_action = FlowUniPCMultistepScheduler(
+            num_train_timesteps=self.scheduler.num_train_timesteps,
+            shift=1,
+            use_dynamic_shifting=False)
+        sample_scheduler.set_timesteps(
+            self.num_inference_timesteps, device=noise_obs.device, shift=self.sigma_shift)
+        sample_scheduler_action.set_timesteps(
+            self.num_inference_timesteps, device=noise_obs.device, shift=self.sigma_shift)
+
+        # Decoupled inference: video sigmas end at video_final_noise instead of 0
+        # This rescales the schedule so video still takes all denoising steps, 
+        # but ends at a higher noise level (e.g., 1.0 → 0.9 → 0.8 instead of 1.0 → 0.5 → 0.0)
+        if self.config.decouple_inference_noise:
+            video_final_noise = self.config.video_inference_final_noise
+            # Rescale video sigmas: map [sigma_max, 0] -> [sigma_max, video_final_noise]
+            sigma_max = sample_scheduler.sigmas[0].item()
+            sample_scheduler.sigmas = sample_scheduler.sigmas * (sigma_max - video_final_noise) / sigma_max + video_final_noise
+            sample_scheduler.timesteps = (sample_scheduler.sigmas[:-1] * 1000).to(torch.int64)
+            if self.ip_rank == 0:
+                print(f"Decoupled inference: video sigmas {sigma_max:.3f} -> {sample_scheduler.sigmas[-1].item():.3f}")
+
+        start_diffusion_events = [torch.cuda.Event(enable_timing=True) for _ in sample_scheduler.timesteps]
+        end_diffusion_events = [torch.cuda.Event(enable_timing=True) for _ in sample_scheduler.timesteps]
+        prev_predictions = [] 
+        self.skip_countdown = 0
+        dit_compute_steps = 0
+        for index, current_timestep in enumerate(sample_scheduler.timesteps):
+            start_diffusion_events[index].record()
+
+            # Get timesteps from respective schedulers
+            action_timestep = sample_scheduler_action.timesteps[index]
+            video_timestep = sample_scheduler.timesteps[index]  # Already rescaled if decoupled
+
+            # set current timestep
+            timestep = torch.ones(
+                [batch_size, self.num_frame_per_block],
+                device=noise_obs.device,
+                dtype=torch.int64,
+            ) * video_timestep
+            timestep_action = torch.ones(
+                [batch_size, self.action_horizon],
+                device=noise_obs.device,
+                dtype=torch.int64,
+            ) * action_timestep
+
+            # check if we need to run the DIT step
+            should_run_model = self.should_run_model(index, current_timestep, prev_predictions)
+            if should_run_model:
+                dit_compute_steps += 1
+                if self.current_start_frame + self.num_frame_per_block <= self.ys.shape[2]:
+                    y = self.ys[:, :, self.current_start_frame : self.current_start_frame + self.num_frame_per_block]
+                else:
+                    y = self.ys[:, :, -self.num_frame_per_block:]
+                predictions = self._run_diffusion_steps(
+                    noisy_input=noisy_input.transpose(1, 2),
+                    timestep=timestep,
+                    action=noisy_input_action,
+                    timestep_action=timestep_action,
+                    state=state_features,
+                    embodiment_id=embodiment_id,
+                    context=prompt_embs,
+                    seq_len=seq_len,
+                    y=y,
+                    clip_feature=self.clip_feas,
+                    kv_caches=kv_caches,
+                    crossattn_caches=crossattn_caches,
+                    kv_cache_metadata=dict(
+                        start_frame=self.current_start_frame,
+                        update_kv_cache=False,
+                    ),
+                )
+                flow_pred_cond, flow_pred_cond_action = predictions[0]
+                flow_pred_uncond, flow_pred_uncond_action = predictions[1]
+
+                flow_pred = flow_pred_uncond + self.cfg_scale * (flow_pred_cond - flow_pred_uncond)
+                prev_predictions.append((current_timestep, flow_pred, flow_pred_cond_action))
+                max_cache_size = 2
+                if len(prev_predictions) > max_cache_size:
+                    prev_predictions.pop(0)
+
+            else:
+                assert len(prev_predictions) > 0, "prev_predictions must be set when skipping"
+                _, flow_pred, flow_pred_cond_action = prev_predictions[-1]
+
+            end_diffusion_events[index].record()
+
+            # Video: denoising step (uses rescaled schedule if decoupled)
+            noisy_input = sample_scheduler.step(
+                model_output=flow_pred.transpose(1, 2),
+                timestep=video_timestep,
+                sample=noisy_input,
+                step_index=index,
+                return_dict=False,
+            )[0]
+            
+            # Action: always fully denoises with standard schedule (1000->0)
+            noisy_input_action = sample_scheduler_action.step(
+                model_output=flow_pred_cond_action,
+                timestep=action_timestep,
+                sample=noisy_input_action,
+                step_index=index,
+                return_dict=False,
+            )[0]
+
+        latents = noisy_input
+        latents_action = noisy_input_action
+        output = latents
+
+        if self.current_start_frame == 1:
+            output = torch.cat([image, output], dim=1)
+        self.current_start_frame += self.num_frame_per_block
+
+        # Do torch.cuda.synchronize() to ensure all operations are completed before timing.
+        # This isn't expected to affect inference performance since it's at the end of an inference step.
+        torch.cuda.synchronize()
+
+        total_time = time.perf_counter() - start_time
+        text_encoder_time = start_text_encoder_event.elapsed_time(end_text_encoder_event) / 1000
+        image_encoder_time = start_image_encoder_event.elapsed_time(end_image_encoder_event) / 1000
+        vae_time = start_vae_event.elapsed_time(end_vae_event) / 1000
+        kv_creation_time = start_kv_event.elapsed_time(end_kv_event) / 1000
+        diffusion_times = [s.elapsed_time(e) for s, e in zip(start_diffusion_events, end_diffusion_events)]
+        diffusion_time = sum(diffusion_times) / 1000
+        scheduler_time = total_time - kv_creation_time - diffusion_time - text_encoder_time - image_encoder_time - vae_time
+
+        if self.ip_rank == 0:
+            print(f"Time taken: Total {total_time:.2f} seconds, "
+                  f"Text Encoder {text_encoder_time:.2f} seconds, "
+                  f"Image Encoder {image_encoder_time:.2f} seconds, "
+                  f"VAE {vae_time:.2f} seconds, "
+                  f"KV Cache Creation {kv_creation_time:.2f} seconds, "
+                  f"Diffusion {diffusion_time:.2f} seconds, "
+                  f"DIT Compute Steps {dit_compute_steps} steps, "
+                  f"Scheduler {scheduler_time:.2f} seconds")
+
+        return BatchFeature(data={"action_pred": latents_action, "video_pred": output.transpose(1, 2)})
+    
+    def cache_predict_order1(self, current_timestep, timestep_1, f1, timestep_2, f2):
+        h_curr = current_timestep - timestep_1
+        h_past = timestep_1 - timestep_2
+
+        v_prime = (f1 - f2) / h_past
+
+        # Prediction 
+        damping_factor = 0.25
+        flow_pred = f1 + (v_prime * h_curr) * damping_factor
+        return flow_pred
+
+    def post_initialize(self):
+        # Move models to the cuda device and set the dtype to bfloat16.
+        print("Moving models to the cuda device and setting the dtype to bfloat16.")
+        self.model.to(device=self._device, dtype=torch.bfloat16)
+        self.text_encoder.to(device=self._device, dtype=torch.bfloat16)
+        self.image_encoder.to(device=self._device, dtype=torch.bfloat16)
+        self.vae.to(device=self._device, dtype=torch.bfloat16)
+        import os
+        DISABLE_COMPILE = os.getenv("GENERATOR_DISABLE_COMPILE", "0").lower() in ("1", "true")
+
+        # Torch compile the modules. Skip _forward_blocks: Dynamo with fullgraph can fail on
+        # shape variation (e.g. x [1,50,C] vs e [1,200,C]); the block aligns e to x at runtime.
+        if not DISABLE_COMPILE:
+            print("Torch compiling the TextEncoder, ImageEncoder, and VAE modules (Wan _forward_blocks not compiled).")
+
+            self.text_encoder.forward = torch.compile(
+                mode="reduce-overhead", fullgraph=True, dynamic=False,
+            )(self.text_encoder.forward)
+
+            self.image_encoder.model.visual.forward = torch.compile(
+                mode="reduce-overhead", fullgraph=True, dynamic=False,
+            )(self.image_encoder.model.visual.forward)
+
+            self.vae.model.encode = torch.compile(
+                mode="reduce-overhead", fullgraph=True, dynamic=False,
+            )(self.vae.model.encode)
+        
+
+    def parallelize(self, device_mesh: DeviceMesh) -> None:
+        ip_mesh = device_mesh["ip"]
+        self.ip_rank = ip_mesh.get_local_rank()
+        self.ip_size = ip_mesh.size()
+        self.ip_group = ip_mesh.get_group()
+
+        assert self.ip_size == 1 or self.ip_size == 2, "ip_size must be 1 or 2"
+        assert self.ip_rank >= 0 and self.ip_rank < self.ip_size, "ip_rank must be in [0, ip_size)"
+
+    @property
+    def device(self):
+        return next(iter(self.parameters())).device
+
+    @property
+    def dtype(self):
+        return next(iter(self.parameters())).dtype

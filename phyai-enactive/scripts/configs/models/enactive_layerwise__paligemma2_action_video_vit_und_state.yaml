@@ -1,0 +1,26 @@
+model:
+  model_type: layerwise
+  generator_core: action_flow
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  understander_backend: paligemma2
+  # Default pair preserves backend-native activations; it does not override GELU.
+  # This backend does not support non-default GELU/GLU implementations.
+  action_dim: 32
+  state_input_mode: und
+  visual_memory:
+    type: video_vit
+    temporal_attention_every: 4
+    temporal_causal: true
+    temporal_attn_mode: joint_causal
+    output_mode: current_only
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096

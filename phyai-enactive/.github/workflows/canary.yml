@@ -1,0 +1,63 @@
+name: Navigation canary
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      checkpoint:
+        description: Optional override for ENACTIVE_CANARY_CHECKPOINT
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navigation-canary
+  cancel-in-progress: false
+
+jobs:
+  open-loop-and-habitat:
+    if: ${{ inputs.checkpoint != '' || vars.ENACTIVE_CANARY_CHECKPOINT != '' }}
+    runs-on: [self-hosted, linux, x64, gpu, habitat]
+    timeout-minutes: 360
+    env:
+      CHECKPOINT: ${{ inputs.checkpoint || vars.ENACTIVE_CANARY_CHECKPOINT }}
+      PROMPT: ${{ vars.ENACTIVE_CANARY_PROMPT }}
+      HABITAT_PYTHON: ${{ vars.ENACTIVE_CANARY_HABITAT_PYTHON }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - name: Initialize Habitat benchmark
+        run: >-
+          git submodule update --init --recursive
+          benchmarks/Habitat-Navigation-Benchmark
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+      - name: Sync full evaluation environment
+        run: uv sync --group train --group inference --frozen
+      - name: Validate canary configuration
+        run: >-
+          uv run --no-sync python -c "import os;
+          required=['CHECKPOINT','PROMPT','HABITAT_PYTHON'];
+          missing=[name for name in required if not os.environ.get(name)];
+          assert not missing, f'missing repository variables: {missing}'"
+      - name: Fixed open-loop canary
+        run: >-
+          uv run --no-sync enactive eval data "$CHECKPOINT"
+          --sample-indices 70 76 89
+          --device cuda:0
+          --output "outputs/ci/canary/${{ github.run_id }}/open-loop"
+      - name: Fixed Habitat closed-loop canary
+        run: >-
+          uv run --no-sync enactive online habitat "$CHECKPOINT"
+          --prompt "$PROMPT"
+          --gpus 0
+          --base-port 9998
+          --target 3
+          --ids 70,76,89
+          --habitat-python "$HABITAT_PYTHON"
+          --out "outputs/ci/canary/${{ github.run_id }}/habitat"

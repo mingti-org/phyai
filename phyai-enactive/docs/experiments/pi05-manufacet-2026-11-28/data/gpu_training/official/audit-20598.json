@@ -1,0 +1,219 @@
+{
+  "status": "PASS",
+  "audit_backend": "CPU / NumPy",
+  "slurm_accounting": "20598|COMPLETED|0:0|H800-node14|billing=8,cpu=48,gres/gpu=8,mem=320G,node=1|118|gzqherry-emergency",
+  "gpu_inventory": [
+    "0, NVIDIA H800, GPU-abbdc73e-4727-0413-f50e-e78f40c13fe0",
+    "1, NVIDIA H800, GPU-68849d67-8c5d-7cf4-229f-538e2576c649",
+    "2, NVIDIA H800, GPU-b641a5c5-3cc9-51c1-a591-70659ed0c83a",
+    "3, NVIDIA H800, GPU-e04461b7-8344-90c2-2e07-d355d6532d8a",
+    "4, NVIDIA H800, GPU-4cf222e6-14e3-f35e-782a-9c27327bd87d",
+    "5, NVIDIA H800, GPU-f4d62a2a-9591-4191-6617-3b72139155d0",
+    "6, NVIDIA H800, GPU-c8f59b89-9994-137c-ea28-2c61ad000f5b",
+    "7, NVIDIA H800, GPU-e6c28b43-bc4a-4181-f398-3851101591b9"
+  ],
+  "native_control": {
+    "native_loss": 0.07291795313358307,
+    "paired_loss": 0.07291795313358307,
+    "max_abs_difference_over_400_terms": 0.0,
+    "seed": 42,
+    "rows": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "steps": [
+    {
+      "step": 1,
+      "file_sha256": "ed5eb90b514b8a4de5351cbb756c8c3f511401d17aa4a05b2d2f5b133d05e397",
+      "loss32": 0.06834408403473381,
+      "mse7": 0.14153312719199712,
+      "preclip_grad_norm": 2.2121288776397705,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 2,
+      "file_sha256": "6a934e42b80ea1667dac8422ab87fe982930c630cc5c6a2364445668954d4172",
+      "loss32": 0.05564136572169218,
+      "mse7": 0.17598859104114717,
+      "preclip_grad_norm": 1.0681617259979248,
+      "projection_adam_max_abs": 3.725290298461914e-09
+    },
+    {
+      "step": 3,
+      "file_sha256": "62644989002c33f6c24c852afb56a8d0e737fbec85a320b9169a862e2011fe37",
+      "loss32": 0.027946748657043514,
+      "mse7": 0.10510308278203906,
+      "preclip_grad_norm": 0.6702430248260498,
+      "projection_adam_max_abs": 7.450580596923828e-09
+    },
+    {
+      "step": 4,
+      "file_sha256": "15233b1a4f6a15068a41168d6fcf16878e3a83d4f1105609bf743e587270498d",
+      "loss32": 0.05099691246724092,
+      "mse7": 0.2161870987939949,
+      "preclip_grad_norm": 1.3692076206207275,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 5,
+      "file_sha256": "e82132a8d2f15ef7701c235537f2cafc180393e1549185d962d700d6495e789b",
+      "loss32": 0.029569249278707504,
+      "mse7": 0.11728326946290236,
+      "preclip_grad_norm": 0.6501414179801941,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 6,
+      "file_sha256": "64c54e3553a06c466ce463edd4ac839555740f1872af29a5a71cf599eb0afbfc",
+      "loss32": 0.02243361463190133,
+      "mse7": 0.09301869700243226,
+      "preclip_grad_norm": 0.5233141183853149,
+      "projection_adam_max_abs": 3.725290298461914e-09
+    },
+    {
+      "step": 7,
+      "file_sha256": "35c23f0b481bd0094b9c2b3750ea46330f00f620186c765152fabc3fa9f242fe",
+      "loss32": 0.022891049821513285,
+      "mse7": 0.09399992196338987,
+      "preclip_grad_norm": 0.3510943353176117,
+      "projection_adam_max_abs": 9.313225746154785e-10
+    },
+    {
+      "step": 8,
+      "file_sha256": "76800e09e1c071b1341541c1aeb5364358e95b7c3f2b1f71d53334b0c0213976",
+      "loss32": 0.013717991374950514,
+      "mse7": 0.05397741705110939,
+      "preclip_grad_norm": 0.2496614307165146,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 9,
+      "file_sha256": "f2d24f14d3b4e09896dd093f71642cc03a34e83baa56cb0f89e953e843063e98",
+      "loss32": 0.016672441213368076,
+      "mse7": 0.07111094763503284,
+      "preclip_grad_norm": 0.22795715928077698,
+      "projection_adam_max_abs": 9.313225746154785e-10
+    },
+    {
+      "step": 10,
+      "file_sha256": "b48fcea83bf27140f79819e50489bd1b39bcfad276afb87a928c39ff039916a5",
+      "loss32": 0.006029841327408196,
+      "mse7": 0.022396760650399875,
+      "preclip_grad_norm": 0.14592765271663666,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 11,
+      "file_sha256": "3995da6a25296c1de3509842d2ca4286b936481214bfc0bcaf3f166719e682f8",
+      "loss32": 0.012471369903518872,
+      "mse7": 0.04802086564742371,
+      "preclip_grad_norm": 0.20339785516262054,
+      "projection_adam_max_abs": 3.725290298461914e-09
+    },
+    {
+      "step": 12,
+      "file_sha256": "30bd872cb7b833449985b121b23f5a0a4eb014458b3e873a29f03bd9252e52dc",
+      "loss32": 0.00667952953510363,
+      "mse7": 0.026186132878338497,
+      "preclip_grad_norm": 0.14326733350753784,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 13,
+      "file_sha256": "b0d423186c239cb51840aa49cf9e154d4fdd94d3e0be8a0bda5ad36e548d9d34",
+      "loss32": 0.007482169338215971,
+      "mse7": 0.023374532169763238,
+      "preclip_grad_norm": 0.1787768304347992,
+      "projection_adam_max_abs": 3.725290298461914e-09
+    },
+    {
+      "step": 14,
+      "file_sha256": "894fd5c14a4c7d67028adbd1a404ba254d206a62965ee81382a8143a014508cf",
+      "loss32": 0.01174347275759422,
+      "mse7": 0.04975967802071227,
+      "preclip_grad_norm": 0.1713280826807022,
+      "projection_adam_max_abs": 4.656612873077393e-10
+    },
+    {
+      "step": 15,
+      "file_sha256": "fe5dd900689cdf23405468f5f64342305bc3e192a25a4024f832e8041a0cc5a9",
+      "loss32": 0.011464580749831553,
+      "mse7": 0.0478884315131239,
+      "preclip_grad_norm": 0.13163845241069794,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 16,
+      "file_sha256": "8022c3782874cf3f8f1a7d7039e3aa59937e37a121e3b1e42077d5406bc1efae",
+      "loss32": 0.006333742365340048,
+      "mse7": 0.02645063664241803,
+      "preclip_grad_norm": 0.12160176038742065,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 17,
+      "file_sha256": "4bf068b00e5ead1b014f5361456235cd3f3142109489c50e28fecc78521b6f82",
+      "loss32": 0.008394903323253253,
+      "mse7": 0.036436870546419246,
+      "preclip_grad_norm": 0.11010425537824631,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 18,
+      "file_sha256": "6eb16e0e4dab4d5162a788e923c5457898f8292dfdc506e5c407fe359486b5f5",
+      "loss32": 0.0034686574140480398,
+      "mse7": 0.014367363972197842,
+      "preclip_grad_norm": 0.1000923216342926,
+      "projection_adam_max_abs": 3.725290298461914e-09
+    },
+    {
+      "step": 19,
+      "file_sha256": "799e9b935d61aaf767cf5e683d238c24eb5ac04f70d7d802c0fe49b2ab18e906",
+      "loss32": 0.006380946173682145,
+      "mse7": 0.027180274336440574,
+      "preclip_grad_norm": 0.09420686215162277,
+      "projection_adam_max_abs": 1.862645149230957e-09
+    },
+    {
+      "step": 20,
+      "file_sha256": "45c46f66a40e7a3daad2e0edb33512a28e22597a5fc05e43ab7e1edef3898cae",
+      "loss32": 0.004284214817074744,
+      "mse7": 0.017515917159069427,
+      "preclip_grad_norm": 0.11112236231565475,
+      "projection_adam_max_abs": 9.313225746154785e-10
+    }
+  ],
+  "exact_consecutive_projection_links": 19,
+  "max_abs_projection_adam_residual": 7.450580596923828e-09,
+  "holdout_sha256": "3e96271de799b8951c3a5c8254c810e9a687709fcfb03dabc081c238b9a3a122",
+  "holdout": {
+    "job": 20598,
+    "node": "H800-node14",
+    "accelerator": "8 NVIDIA H800, JAX CUDA",
+    "artifact": "holdout.npz",
+    "before_update": 0,
+    "after_update": 20,
+    "batch_size": 8,
+    "horizon": 50,
+    "sampler": "openpi.models.pi0.Pi0.sample_actions",
+    "denoising_steps": 10,
+    "initial_noise": "Same full 32-channel FP32 tensors in both calls, CPU torch seed 271828 + window index, verified against job-20493 input hashes",
+    "before_state": "Reconstructed from the same in-memory BF16 Orbax arrays via the same FP32 initialization function used for training",
+    "after_state": "Live FP32 masters returned by optimizer update 20",
+    "score": "Equal-weight mean over 8 windows x 50 times x 7 normalized action coordinates",
+    "target_mae_before": 0.24176545834834023,
+    "target_mae_after": 0.14262096629744128,
+    "target_mse_before": 0.09524471021625402,
+    "target_mse_after": 0.0490212809584483,
+    "after_vs_before_rmse": 0.26931345721687766,
+    "windows_with_lower_mae": 7,
+    "window_with_higher_mae": 893
+  }
+}

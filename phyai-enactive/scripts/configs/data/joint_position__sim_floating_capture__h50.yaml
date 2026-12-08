@@ -1,0 +1,15 @@
+action_horizon: 50
+trajectory_representation: chunk_anchor
+understander_image_resolution: 224
+sampling:
+  mode: exhaustive
+datasets:
+- adapter: joint_position
+  path: "${ENACTIVE_SIM_DATA_ROOT}/floating_capture/2026-11-22_only_daylight_1000"
+  delta_action_mask: [true, true, true, true, true, true, false, true, true, true, true, true, true, false]
+  image_views:
+    base: observation.images.teleop_camera_spacecraft_overview
+    left_wrist: observation.images.teleop_camera_left_sarm_wrist_cam
+    right_wrist: observation.images.teleop_camera_right_sarm_wrist_cam
+  require_all_episodes: true
+  data_file_cache_size: 1

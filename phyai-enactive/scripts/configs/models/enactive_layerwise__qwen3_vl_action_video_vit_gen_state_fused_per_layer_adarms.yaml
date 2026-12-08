@@ -1,0 +1,33 @@
+model:
+  # Compatibility variant is named by its fused-per-layer adaRMS structure.
+  model_type: layerwise
+  generator_core: action_flow
+  understander_backend: qwen3_vl
+  # Historical default pair: Qwen keeps its native SiLU gated MLP.
+  # This backend does not support non-default GELU/GLU implementations.
+  operators:
+    mot_attention:
+      numerics: scaled_dot_product
+      backend: torch_sdpa
+    gelu:
+      numerics: flax_tanh
+      backend: torch_eager
+    glu:
+      numerics: activation_product
+      backend: torch_eager
+  action_dim: 32
+  generator_hidden_size: 1024
+  generator_intermediate_size: 4096
+  state_input_mode: gen
+  adarms_layout: fused_per_layer
+  visual_memory:
+    type: video_vit
+    temporal_attention_every: 4
+    temporal_causal: true
+    output_mode: current_only
+    history:
+      num_frames: 10
+      views: [front]
+      sampling:
+        mode: frame_ebbinghaus
+        k: 3.0

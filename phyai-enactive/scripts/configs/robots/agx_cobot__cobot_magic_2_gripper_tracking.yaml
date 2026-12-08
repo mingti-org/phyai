@@ -1,0 +1,64 @@
+schema: enactive_agx_cobot_v1
+
+ros:
+  setup_script: /opt/ros/humble/setup.bash
+  overlay_setup_scripts:
+    - ~/camera_ros/install/setup.bash
+    - ~/piper_ros/install/setup.bash
+  worker_python: /usr/bin/python3
+  domain_id: 0
+  localhost_only: false
+  node_name: enactive_agx_cobot_magic_2_gripper_tracking
+  image_topics:
+    base: /camera_f/color/image_raw
+    left_wrist: /camera_l/color/image_raw
+    right_wrist: /camera_r/color/image_raw
+  joint_state_topics:
+    left: /puppet/joint_left
+    right: /puppet/joint_right
+  joint_command_topics:
+    left: /joint_left_states
+    right: /joint_right_states
+  joint_names: [joint0, joint1, joint2, joint3, joint4, joint5, joint6]
+  observation_timeout_s: 15.0
+  max_sensor_age_s: 1.0
+  max_sensor_skew_s: 0.5
+
+bringup:
+  probe_timeout_s: 2.0
+  startup_timeout_s: 45.0
+  camera_command:
+    - ros2
+    - launch
+    - orbbec_camera
+    - multi_camera.launch.py
+    - front_serial:=CC1N16200JV
+    - left_serial:=CC1N162014D
+    - right_serial:=CC1N16201L1
+  joint_command:
+    - ros2
+    - launch
+    - piper
+    - start_two_piper.launch.py
+    - auto_enable:={motion_enabled}
+
+control:
+  model_hz: 30.0
+  publish_hz: 30.0
+  enabled_arms: [left, right]
+  command_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+safety:
+  # 14-D order: left J1-J6 + gripper, then right J1-J6 + gripper.
+  # Arm joints are not absolutely clamped. Gripper limits retain the calibrated
+  # feedback margin from the default profile so small zero-point noise is valid.
+  position_min: [-3.2, -3.2, -3.2, -3.2, -3.2, -3.2, -0.01, -3.2, -3.2, -3.2, -3.2, -3.2, -3.2, -0.01]
+  position_max: [3.2, 3.2, 3.2, 3.2, 3.2, 3.2, 0.12, 3.2, 3.2, 3.2, 3.2, 3.2, 3.2, 0.12]
+  position_limit_mask: [false, false, false, false, false, false, true, false, false, false, false, false, false, true]
+  initial_delta_mode: first_target_clip
+  max_initial_delta: [0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.04, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.04]
+  max_step_delta: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.01, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.01]
+  max_tracking_error: [0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.05, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.05]
+  tracking_error_mask: [false, false, false, false, false, false, true, false, false, false, false, false, false, true]
+  tracking_timeout_s: 0.25
+  wait_for_tracking_convergence: true

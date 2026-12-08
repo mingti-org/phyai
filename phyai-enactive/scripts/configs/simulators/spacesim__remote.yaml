@@ -1,0 +1,12 @@
+# Existing SpaceSim platform URL; this profile never starts a physics process.
+base_url: http://127.0.0.1:8000
+instruction: Open and close the drawer.
+task_name: drawer_cycle
+robot_id: sarm_service
+username_env: SPACESIM_USERNAME
+password_env: SPACESIM_PASSWORD
+timeout_s: 120.0
+idle_timeout_s: 180.0
+finalization_timeout_s: 720.0
+max_steps: 10000
+record: false

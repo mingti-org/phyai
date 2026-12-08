@@ -1,0 +1,58 @@
+action_horizon: 50
+trajectory_representation: chunk_anchor
+
+understander_image_resolution: 224
+distributed_sampler_seed: 0
+sampling:
+  mode: exhaustive
+datasets:
+- adapter: joint_position
+  path: datasets/vla_lerobot/blue_cube_on_green_20260817_lerobot_v3_rgb_fixed
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1
+- adapter: joint_position
+  path: datasets/vla_lerobot/green_cube_on_red_20260815_lerobot_v3_rgb_fixed
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1
+- adapter: joint_position
+  path: datasets/vla_lerobot/pull_the_water_20260818_lerobot_v3_rgb_fixed
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1
+- adapter: joint_position
+  path: datasets/vla_lerobot/white_cube_on_green_20260813_lerobot_v3_rgb_fixed
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1
+- adapter: joint_position
+  path: datasets/vla_lerobot/cube_pnp_merged_v3_rgb_fixed_h264_20260819
+  image_views:
+    base: observation.images.front
+    left_wrist: observation.images.left
+    right_wrist: observation.images.right
+  require_all_episodes: true
+  data_file_cache_size: 1
+  video_file_cache_size: 3
+  video_decode_threads: 1

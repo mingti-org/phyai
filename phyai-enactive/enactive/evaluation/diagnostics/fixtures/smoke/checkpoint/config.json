@@ -1,0 +1,60 @@
+{
+  "action_dim": 4,
+  "action_horizon": 4,
+  "cognitive_map": {
+    "dropout": 0.0,
+    "enabled": false,
+    "freeze_visual_vit": true,
+    "grid_dim": 48,
+    "hidden_dim": 256,
+    "max_nodes_from_window": 8,
+    "meta_dim": 8,
+    "num_slots": 8,
+    "num_tokens": 4,
+    "type": "none",
+    "use_grid": true,
+    "use_pose": true,
+    "use_visual": true,
+    "visual_dim": 256,
+    "zero_current_visual": true
+  },
+  "discrete_action_classifier": {
+    "enabled": false,
+    "ignore_index": -100,
+    "loss_weight": 0.1,
+    "num_classes": 4
+  },
+  "dit_config": {},
+  "dtype": "float32",
+  "enable_knowledge_insulation": false,
+  "geometry_memory": {
+    "enabled": false,
+    "frozen": true,
+    "fusion": {
+      "insert_after": "current_image",
+      "type": "qwen_placeholder_tokens"
+    },
+    "image_resolution": 256,
+    "model_path": null,
+    "projector": {
+      "dropout": 0.0,
+      "input_dim": null
+    },
+    "type": "none",
+    "use_text_alignment_embedding": true
+  },
+  "goal_dim": 4,
+  "has_understander_weights": false,
+  "inject_rel_pose_generator": false,
+  "model_type": "tiny",
+  "peft_config": null,
+  "prompt_path": null,
+  "state_dim": 4,
+  "transformers_version": "4.57.1",
+  "understander_backend": null,
+  "use_absolute_trajectory": false,
+  "visual_memory": {
+    "type": "native"
+  },
+  "vlm_config": {}
+}
