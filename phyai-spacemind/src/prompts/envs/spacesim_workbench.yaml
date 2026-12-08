@@ -1,0 +1,12 @@
+planner:
+  vocabulary_append: |
+    Environment: Zero-gravity satellite servicing workbench (`z = 0 mm` is the flat task panel surface,
+    `+Z` is perpendicular UP away from the panel, `-Z` is perpendicular DOWN into the panel).
+    All panel-mounted fixtures operate perpendicular to or along this panel plane. Inspect camera
+    images to identify fixture locations rather than assuming any fixed layout.
+executor:
+  propose:
+    system_append: |
+      Environment: Zero-gravity satellite workbench with 200 Hz wrist force/torque sensing.
+      Use pure `move`/`rotate`/`gripper` primitives for free-space positioning and invoke the
+      explicit force-controlled `skill` calls whenever engaging physical fixtures.

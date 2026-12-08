@@ -1,0 +1,98 @@
+# Declarative SpaceSim custom episode suite example.
+# Generate + physically verify on the SpaceSim host, and export a 6-column manifest for 4-UE parallel eval:
+#   python tools/spacesim_custom_suite.py \
+#     --suite tools/spacesim_custom_examples.yaml \
+#     --out-manifest tmp/spacesim-custom.tsv \
+#     --overwrite
+
+defaults:
+  verify: scripted            # 'scripted' runs full MuJoCo closed-loop grasp check; 'preflight' runs fast contact+approach check
+  max_attempts: 12
+  randomize_orbit_phase: false
+  reviewed_objects: false
+  drift_horizon_s: 15.0
+
+episodes:
+  # 1) Cross-midline reachable grasp: object placed slightly on right side (-X), grasped by LEFT arm
+  - episode_id: episode-custom-cross-plug-left-01
+    mode: cross-left
+    arm_sequence: [left]
+    left_task: floating_aviation_plug_capture
+    left_spawn:
+      x_m: [-0.12, -0.04]
+      y_m: [-0.40, -0.28]
+      z_m: [0.32, 0.42]
+    color_choices: [black, yellow]
+    seed: 101
+    max_steps: 4000
+    budget_s: 720
+    instruction: "With the left hand, catch the floating aviation plug, then bring it back above the workbench. Keep the right arm stationary."
+
+  # 2) Cross-midline reachable grasp: object placed slightly on left side (+X), grasped by RIGHT arm
+  - episode_id: episode-custom-cross-cyl-right-01
+    mode: cross-right
+    arm_sequence: [right]
+    right_task: floating_plug_capture
+    right_spawn:
+      x_m: [0.04, 0.12]
+      y_m: [-0.40, -0.28]
+      z_m: [0.32, 0.42]
+    color_choices: [purple, yellow]
+    seed: 102
+    max_steps: 4000
+    budget_s: 720
+    instruction: "With the right hand, catch the floating cylindrical plug, then bring it back above the workbench. Keep the left arm stationary."
+
+  # 3) Pure slow rotation (15 deg/s around Z)
+  - episode_id: episode-custom-spin-plug-left-01
+    mode: spin-left
+    arm_sequence: [left]
+    left_task: floating_aviation_plug_capture
+    left_spawn:
+      x_m: [0.28, 0.40]
+      y_m: [-0.40, -0.28]
+      z_m: [0.32, 0.42]
+    velocities:
+      left:
+        linear_m_s: [0.0, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 15.0]
+    seed: 103
+    max_steps: 4000
+    budget_s: 720
+    instruction: "With the left hand, catch the slowly rotating floating aviation plug, then bring it back above the workbench. Keep the right arm stationary."
+
+  # 4) Slow translation drift (0.8 cm/s along +X toward workspace center)
+  - episode_id: episode-custom-drift-cyl-right-01
+    mode: drift-right
+    arm_sequence: [right]
+    right_task: floating_plug_capture
+    right_spawn:
+      x_m: [-0.42, -0.32]
+      y_m: [-0.40, -0.30]
+      z_m: [0.32, 0.42]
+    velocities:
+      right:
+        linear_m_s: [0.008, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 0.0]
+    seed: 104
+    max_steps: 4000
+    budget_s: 720
+    instruction: "With the right hand, catch the slowly drifting cylindrical plug, then bring it back above the workbench. Keep the left arm stationary."
+
+  # 5) Combined spin + drift with autonomous arm selection (no arm specified in prompt)
+  - episode_id: episode-custom-spindrift-auto-01
+    mode: spindrift-auto
+    arm_sequence: [left]
+    left_task: floating_plug_capture
+    left_spawn:
+      x_m: [0.15, 0.28]
+      y_m: [-0.40, -0.30]
+      z_m: [0.32, 0.42]
+    velocities:
+      left:
+        linear_m_s: [-0.005, 0.0, 0.0]
+        angular_deg_s: [0.0, 0.0, 12.0]
+    seed: 105
+    max_steps: 4000
+    budget_s: 720
+    instruction: "Catch the floating cylindrical plug and bring it back above the workbench."

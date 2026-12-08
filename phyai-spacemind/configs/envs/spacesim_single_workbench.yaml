@@ -1,0 +1,45 @@
+name: spacesim_single_workbench
+adapter: spacesim_workbench
+frame_name: cubesat_bus
+has_table: true
+has_depth: true
+gravity: false
+default_action_mode: midlevel_ik
+prompt_env: spacesim_workbench
+skills:
+  - alignment_move
+  - linear_pull_push
+  - keyed_insertion
+  - fastener_actuation
+strip_part_nouns: false
+strip_foreign_labels: false
+has_printed_labels: false
+free_space_max_skew_mm: 50.0
+free_space_max_range_m: 1.40
+free_space_min_ray_angle_deg: 10.0
+camera_legend: >-
+  Flat satellite task panel lies at z = 0 mm in `cubesat_bus`:
+  `scene` views obliquely across the panel; `wrist` looks straight `-Z` onto the panel beneath the jaws.
+  UP (+Z) moves perpendicular away from the panel; DOWN (-Z) moves perpendicular toward the panel;
+  FORWARD (+X) / BACKWARD (-X) / LEFT (+Y) / RIGHT (-Y) move parallel to the panel plane.
+arms: [main]
+cameras: [scene, wrist]
+camera_id_map:
+  scene: base
+  wrist: left_wrist
+
+directions:
+  forward:  [ 1,  0,  0]
+  backward: [-1,  0,  0]
+  left:     [ 0,  1,  0]
+  right:    [ 0, -1,  0]
+  up:       [ 0,  0,  1]
+  down:     [ 0,  0, -1]
+
+rotations:
+  yaw_left:   {axis: [0, 0, 1], sign:  1}
+  yaw_right:  {axis: [0, 0, 1], sign: -1}
+  pitch_up:   {axis: [0, 1, 0], sign: -1}
+  pitch_down: {axis: [0, 1, 0], sign:  1}
+  roll_ccw:   {axis: [1, 0, 0], sign:  1}
+  roll_cw:    {axis: [1, 0, 0], sign: -1}

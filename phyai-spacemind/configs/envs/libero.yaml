@@ -1,0 +1,31 @@
+name: libero
+adapter: libero
+frame_name: robot0_base
+direction_frame: base
+has_table: true
+has_depth: true
+gravity: true
+default_action_mode: midlevel_osc
+prompt_env: libero_tabletop
+skills: []
+strip_part_nouns: true
+strip_foreign_labels: true
+has_printed_labels: true
+arms: [main]
+cameras: [scene, side, wrist]
+
+directions:
+  forward:  [ 1,  0,  0]
+  backward: [-1,  0,  0]
+  left:     [ 0,  1,  0]
+  right:    [ 0, -1,  0]
+  up:       [ 0,  0,  1]
+  down:     [ 0,  0, -1]
+
+rotations:
+  yaw_left:   {axis: [0, 0, 1], sign:  1}
+  yaw_right:  {axis: [0, 0, 1], sign: -1}
+  pitch_up:   {axis: [0, 1, 0], sign: -1}
+  pitch_down: {axis: [0, 1, 0], sign:  1}
+  roll_ccw:   {axis: [1, 0, 0], sign:  1}
+  roll_cw:    {axis: [1, 0, 0], sign: -1}

@@ -1,0 +1,8 @@
+planner:
+  vocabulary_append: |
+    Environment: LIBERO single-arm tabletop Panda in gravity (`base` frame, horizontal table plane).
+    Approach tabletop handles and graspable objects cleanly above the table surface before descending.
+executor:
+  propose:
+    system_append: |
+      Environment: LIBERO tabletop Panda (20 Hz OSC_POSE, gravity ON, 5 primitives only).

@@ -1,0 +1,44 @@
+name: spacesim_dual_floating
+adapter: spacesim_dual
+frame_name: cubesat_bus
+has_table: false
+has_depth: true
+gravity: false
+default_action_mode: midlevel_ik
+prompt_env: spacesim_dual_floating
+skills: []
+strip_part_nouns: false
+strip_foreign_labels: false
+has_printed_labels: false
+free_space_max_skew_mm: 50.0
+free_space_max_range_m: 1.65
+free_space_min_ray_angle_deg: 12.0
+landmarks:
+  workbench_above_left: [0.30, -0.05, 0.40]
+  workbench_above_right: [-0.30, -0.05, 0.40]
+camera_legend: >-
+  In `scene` (fixed spacecraft overview looking forward into space):
+  FORWARD (-Y) moves away from the camera, BACKWARD (+Y) moves toward the camera,
+  LEFT (+X) moves screen left, RIGHT (-X) moves screen right, UP (+Z) up, DOWN (-Z) down.
+arms: [left, right]
+cameras: [scene, left_wrist, right_wrist]
+camera_id_map:
+  scene: base
+  left_wrist: left_wrist
+  right_wrist: right_wrist
+
+directions:
+  forward:  [ 0, -1,  0]
+  backward: [ 0,  1,  0]
+  left:     [ 1,  0,  0]
+  right:    [-1,  0,  0]
+  up:       [ 0,  0,  1]
+  down:     [ 0,  0, -1]
+
+rotations:
+  yaw_left:   {axis: [ 0,  0,  1], sign:  1}
+  yaw_right:  {axis: [ 0,  0,  1], sign: -1}
+  pitch_up:   {axis: [-1,  0,  0], sign:  1}
+  pitch_down: {axis: [-1,  0,  0], sign: -1}
+  roll_cw:    {axis: [ 0, -1,  0], sign:  1}
+  roll_ccw:   {axis: [ 0, -1,  0], sign: -1}

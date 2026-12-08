@@ -1,0 +1,50 @@
+name: spacesim_capture_service
+adapter: spacesim_capture_service
+frame_name: target_panel
+has_table: true
+has_depth: true
+gravity: false
+default_action_mode: midlevel_ik
+prompt_env: spacesim_capture_service
+skills:
+  - capture_handoff
+  - alignment_move
+  - linear_pull_push
+  - keyed_insertion
+  - fastener_actuation
+strip_part_nouns: false
+strip_foreign_labels: false
+has_printed_labels: false
+free_space_max_skew_mm: 50.0
+free_space_max_range_m: 1.40
+free_space_min_ray_angle_deg: 10.0
+camera_legend: >-
+  Heterogeneous dual-arm capture-and-servicing robot (onboard cameras only):
+  - `scene`: fixed onboard service-spacecraft overview camera; the lower foreground is the service spacecraft's horizontal task deck (`service_panel`), and after capture handoff the captured target spacecraft's task panel (`target_panel`) sits in the upper workzone facing the operating arm.
+  - `capture_wrist`: mounted on the 4-jaw capture gripper looking forward along the capture axis toward the docking interface.
+  - `wrist` (or `operating_wrist` before handoff): mounted on the operating parallel-jaw gripper looking directly along `-Z` onto the active worksurface (`target_panel` or `service_panel`, z = 0 mm).
+  In the active worksurface frame (`target_panel` or `service_panel`), UP (+Z) moves perpendicular away from the active panel, DOWN (-Z) moves toward the active panel,
+  and FORWARD (+X) / BACKWARD (-X) / LEFT (+Y) / RIGHT (-Y) move parallel to the active panel plane.
+arms: [capture, operating]
+cameras: [scene, capture_wrist, wrist]
+camera_id_map:
+  scene: base
+  capture_wrist: capture_wrist
+  wrist: operating_wrist
+  operating_wrist: operating_wrist
+
+directions:
+  forward:  [ 1,  0,  0]
+  backward: [-1,  0,  0]
+  left:     [ 0,  1,  0]
+  right:    [ 0, -1,  0]
+  up:       [ 0,  0,  1]
+  down:     [ 0,  0, -1]
+
+rotations:
+  yaw_left:   {axis: [0, 0, 1], sign:  1}
+  yaw_right:  {axis: [0, 0, 1], sign: -1}
+  pitch_up:   {axis: [0, 1, 0], sign: -1}
+  pitch_down: {axis: [0, 1, 0], sign:  1}
+  roll_ccw:   {axis: [1, 0, 0], sign:  1}
+  roll_cw:    {axis: [1, 0, 0], sign: -1}

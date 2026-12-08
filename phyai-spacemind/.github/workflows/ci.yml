@@ -1,0 +1,24 @@
+name: SpaceMind Architecture & Unit Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install lightweight test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pydantic pyyaml pillow requests fastapi httpx imageio imageio-ffmpeg
+      - name: Architecture dependency & cycle gate
+        run: python scripts/check_architecture_deps.py
+      - name: Module hygiene & LOC gate
+        run: python scripts/check_module_hygiene.py
+      - name: Run full unit test suite
+        run: python -m unittest discover -s tests -t . -v

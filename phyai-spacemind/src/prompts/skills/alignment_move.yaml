@@ -1,0 +1,7 @@
+card: |
+  Use for protected approach or descent toward a surface/fixture when contact must halt motion safely.
+  Check `outcome == "contact_stopped"` and `displacement_xyz_mm` in the returned receipt.
+  Example:
+  ```json
+  {"actions": [{"type": "skill", "skill": "alignment_move", "params": {"direction": "down", "distance_mm": 40, "force_limit_n": 6.0}}]}
+  ```

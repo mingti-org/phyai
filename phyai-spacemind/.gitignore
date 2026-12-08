@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+logs/
+MUJOCO_LOG.TXT
+
+# The vendored LIBERO asset tree is 617 MB of binaries (meshes, textures) and the
+# HDF5 demonstration datasets; both are copied in, not authored here, so they are
+# not committed.
+adapters/libero/data/assets
+adapters/libero/data/datasets
+
+# Local credentials, private cluster env files, and personal experiment scripts never belong in git.
+bridge_token.txt
+*.env
+.env
+experiments/
+
+# Run output never goes in git.
+evals/runs/
+adapters/libero/data/.config
+configs/servers.yaml
+
+# Installed by scripts/setup_third_party.sh (LIBERO, cuRobo); never committed.
+third_party/
+
+# Project-local environment and temporary setup files.
+.venv/
+tmp/
+.pytest_cache/

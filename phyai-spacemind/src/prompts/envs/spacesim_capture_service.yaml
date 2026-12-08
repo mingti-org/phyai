@@ -1,0 +1,41 @@
+extends: spacesim_workbench
+planner:
+  vocabulary_append: |
+    Heterogeneous Dual-Arm Capture-Service Configuration:
+    - Phase 1 (`active_arm == "capture"`, `frame == "cubesat_bus"`): use `capture_handoff` skill
+      (`align` -> `grasp` -> `pull`) with the 4-jaw capture arm to dock, clamp/latch, and pull the target
+      spacecraft to the working pose and calibrate `target_panel`.
+    - Phase 2 (`active_arm == "operating"`, `frame == "target_panel"`): operate on the captured target
+      spacecraft's task panel (`z = 0 mm`) while the capture arm holds the target spacecraft steady.
+      For same-spacecraft tasks, stay in `target_panel` throughout.
+    - Cross-Spacecraft Transfer (`frame == "target_panel"` <-> `frame == "service_panel"`): ONLY when
+      the user instruction asks to transfer or install a part onto the service spacecraft, AFTER
+      extracting the part clear of the target spacecraft, add a dedicated transit subgoal that invokes
+      `capture_handoff` with `phase="switch_worksurface"` and `worksurface="service_panel"` (which
+      smoothly carries the held part to a clear overhead pose above the service spacecraft's horizontal
+      task deck and switches `frame_name` to `service_panel`, `z = 0 mm`). Use `worksurface="target_panel"`
+      only if the operating arm must return to the captured target spacecraft's panel.
+executor:
+  propose:
+    system_append: |
+      Check `active_arm` and `frame_name` in telemetry:
+      - During `capture`, use `capture_handoff` (`align` -> `grasp` -> `pull`).
+      - After handoff switches to `operating`, use `capture_handoff` with `phase="switch_worksurface"`
+        (`worksurface="service_panel"` or `"target_panel"`) whenever the subgoal asks to transit between
+        the captured target spacecraft panel and the service spacecraft's own task deck.
+      - Once in the desired worksurface frame (`target_panel` or `service_panel`), operate strictly on
+        that active panel (`z = 0 mm`) and prefer `alignment_move` for close approaches near the panel.
+  locate:
+    system_append: |
+      Strictly honor the active worksurface indicated by the scene/wrist views and subgoal context:
+      - When operating on `target_panel` (captured target spacecraft), locate requested objects ONLY on
+        the captured target spacecraft's task panel (upper region in `scene`, directly ahead in `wrist`).
+        In `wrist`, a duplicate green panel on the service spacecraft's lower deck may appear near the
+        bottom edge across a dark space/Earth gap — NEVER box that lower service deck while working on
+        `target_panel`.
+      - When operating on `service_panel` (service spacecraft's own horizontal task deck), locate
+        requested receivers/housings ONLY on the service spacecraft's lower horizontal deck (lower
+        foreground in `scene`, directly beneath the gripper in `wrist`) — NEVER box the captured target
+        spacecraft's upper panel while working on `service_panel`.
+      - If the requested feature on the active worksurface is out of frame in `wrist`, omit `wrist` and
+        box it in `scene` only.

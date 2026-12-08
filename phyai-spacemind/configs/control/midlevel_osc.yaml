@@ -1,0 +1,8 @@
+name: midlevel_osc
+action_schema: unified_v1
+control_backend: osc_pose
+control_hz: 20
+max_chunk_steps: 100
+default_linear_speed_m_s: 0.05
+default_angular_speed_rad_s: 1.0
+description: Unified primitives driven by 20 Hz OSC_POSE servo.
