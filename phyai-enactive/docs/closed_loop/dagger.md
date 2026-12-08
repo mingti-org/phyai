@@ -361,8 +361,7 @@ EVTBench DAgger episode；普通 eval、Habitat 和其他 benchmark 不受影响
 
 采集 worker 按场景管理 main/shadow 的资源：同场景复用，跨场景确认旧 native 进程退出后重建，模型副本保持驻留。main/shadow 首次加载都以当前目标 episode 为准；重建传递采集的 Python/NumPy RNG 状态，不改为逐 episode 重新设 seed。该生命周期规则与普通 EVTBench 评测共用，详见 [Simulator](simulator.md)。
 
-Habitat 默认使用 R2R 配置；采集 RxR English guide 时传`--habitat-config scripts/eval/configs/vln_rxr_en_no_oracle.yaml`。该文件属于保留 glx 版本的 Habitat
-submodule，主仓库不复制或改写 benchmark 配置。
+Habitat 默认使用 R2R 配置；采集 RxR English guide 时传`--habitat-config scripts/eval/configs/vln_rxr_en_no_oracle.yaml`。该文件属于固定版本的 Habitat benchmark 仓库，主仓库不复制或改写 benchmark 配置。
 
 UE 采集使用同一 Enactive DAgger 入口，但把生命周期调度交给 NavBench：
 

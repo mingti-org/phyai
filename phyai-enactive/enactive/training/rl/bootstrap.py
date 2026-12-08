@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
+
+from enactive.core.common.source_dependencies import verify_checkout
 
 
 SUPPORTED_SETUP_GROUPS = {"rl", "maniskill"}
@@ -15,6 +18,7 @@ def setup_commands(repo_root: Path, *, group: str = "rl") -> list[list[str]]:
     if group not in SUPPORTED_SETUP_GROUPS:
         raise ValueError(f"Unsupported RL dependency group: {group}")
     return [
+        [sys.executable, "scripts/fetch_deps.py", "rlinf"],
         [
             "uv",
             "sync",
@@ -37,20 +41,19 @@ def doctor_checks(repo_root: Path) -> list[dict[str, Any]]:
     root = Path(repo_root).resolve()
     rlinf = root / "third_party/RLinf"
     checks = [
-        _path_check("RLinf submodule", rlinf / "rlinf/models/embodiment/base_policy.py"),
+        _path_check("RLinf checkout", rlinf / "rlinf/models/embodiment/base_policy.py"),
         _path_check("uv project Python", root / ".venv/bin/python", executable=True),
     ]
     if (rlinf / ".git").exists():
-        checks.extend(
-            [
-                _command_check(
-                    "RLinf clean",
-                    ["git", "-C", str(rlinf), "status", "--porcelain"],
-                    expect_empty=True,
-                ),
-                _gitlink_check(root, rlinf),
-            ]
+        checks.append(
+            _command_check("RLinf clean", ["git", "-C", str(rlinf), "status", "--porcelain"], expect_empty=True)
         )
+    try:
+        verify_checkout(root, "rlinf")
+    except (ValueError, OSError) as exc:
+        checks.append({"name": "RLinf revision", "ok": False, "detail": str(exc)})
+    else:
+        checks.append({"name": "RLinf revision", "ok": True, "detail": "matches dependencies.toml"})
     checks.append(_api_check(root))
     return checks
 
@@ -69,29 +72,6 @@ def _command_check(name: str, command: list[str], *, expect_empty: bool = False,
     output = completed.stdout.strip()
     ok = completed.returncode == 0 and (not expect_empty or not output)
     return {"name": name, "ok": ok, "detail": output or completed.stderr.strip()}
-
-
-def _gitlink_check(root: Path, rlinf: Path) -> dict[str, Any]:
-    recorded = subprocess.run(
-        ["git", "ls-tree", "HEAD", "third_party/RLinf"],
-        cwd=root,
-        text=True,
-        capture_output=True,
-        check=False,
-    ).stdout.split()
-    actual = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=rlinf,
-        text=True,
-        capture_output=True,
-        check=False,
-    ).stdout.strip()
-    expected = recorded[2] if len(recorded) >= 3 else actual
-    return {
-        "name": "RLinf gitlink",
-        "ok": bool(actual) and actual == expected,
-        "detail": f"expected={expected} actual={actual}",
-    }
 
 
 def _api_check(root: Path) -> dict[str, Any]:

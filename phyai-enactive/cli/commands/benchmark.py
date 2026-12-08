@@ -13,33 +13,16 @@ from ..core.paths import python_executable
 from ..core.process import run_process
 
 
-NAVBENCH_RELATIVE_ROOT = Path("benchmarks/UE-Navigation-Benchmark")
-
-
 def resolve_navbench(args) -> tuple[Path, Path]:
+    from enactive.core.common.source_dependencies import verify_checkout
+
     repo = Path(args.repo).resolve()
-    root = repo / NAVBENCH_RELATIVE_ROOT
-    if not root.is_dir() or not (root / "pyproject.toml").is_file():
-        raise CliError(
-            f"NavBench submodule is missing or uninitialized at {NAVBENCH_RELATIVE_ROOT}; initialize it before launch"
-        )
-    if (repo / ".git").exists():
-        result = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(repo),
-                "ls-files",
-                "--stage",
-                "--",
-                NAVBENCH_RELATIVE_ROOT.as_posix(),
-            ],
-            capture_output=True,
-            check=False,
-            text=True,
-        )
-        if result.returncode or not result.stdout.startswith("160000 "):
-            raise CliError(f"{NAVBENCH_RELATIVE_ROOT} is not an Enactive gitlink")
+    try:
+        root = verify_checkout(repo, "navbench")
+    except (ValueError, OSError) as exc:
+        raise CliError(f"Cannot use NavBench: {exc}") from exc
+    if not (root / "pyproject.toml").is_file():
+        raise CliError(f"Missing NavBench project metadata at {root / 'pyproject.toml'}")
     requested = getattr(args, "navbench_python", None)
     if requested:
         interpreter = Path(requested).expanduser()
@@ -60,7 +43,7 @@ def resolve_navbench(args) -> tuple[Path, Path]:
     if not interpreter.is_file() or not os.access(interpreter, os.X_OK):
         raise CliError(
             f"NavBench interpreter is missing or not executable: {interpreter}; "
-            "install the submodule environment explicitly"
+            "install the NavBench environment explicitly"
         )
     return root.resolve(), interpreter
 
@@ -73,7 +56,7 @@ def resolve_navbench_config(root: Path, value: str | Path) -> Path:
     try:
         config.relative_to(root)
     except ValueError as exc:
-        raise CliError("NavBench config must be inside the initialized submodule") from exc
+        raise CliError("NavBench config must be inside the NavBench checkout") from exc
     if not config.is_file():
         raise CliError(f"NavBench config does not exist: {config}")
     return config
@@ -332,7 +315,7 @@ def register(parser: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--config",
         required=True,
-        help="Run config relative to the selected benchmark submodule.",
+        help="Run config relative to the selected benchmark checkout.",
     )
     run.add_argument(
         "--navbench-python",

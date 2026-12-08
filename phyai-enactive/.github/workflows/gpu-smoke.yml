@@ -176,7 +176,7 @@ jobs:
         run: uv sync --group ci-gpu --frozen
       - name: Initialize the recorded RLinf revision
         if: contains(inputs.suite, 'rlt')
-        run: git submodule update --init --depth 1 third_party/RLinf
+        run: uv run --no-project --python 3.11 scripts/fetch_deps.py rlinf
       - name: Sync GPU and RLinf environment
         if: contains(inputs.suite, 'rlt')
         run: uv sync --group ci-gpu --group rl --frozen

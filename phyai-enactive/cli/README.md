@@ -6,7 +6,7 @@ SFT 和 RLT Stage 1 使用 `enactive train [MODEL DATA] --runtime RUNTIME --init
 
 与 Model 和 Runtime 配置路径一样，`--config` 接受绝对路径或相对于 `--repo`（默认项目根目录）的 YAML 路径。在线作业内的 `runtime:` 文件引用以作业 YAML 所在目录为基准。
 
-`train validate JOB`、`train plan JOB` 和 `train --config JOB` 均接受相对于 `--repo` 的作业路径。使用 wheel 运行时，Model preset、RLinf 子模块和相对输出目录也从所选仓库解析。
+`train validate JOB`、`train plan JOB` 和 `train --config JOB` 均接受相对于 `--repo` 的作业路径。使用 wheel 运行时，Model preset、RLinf 源码目录和相对输出目录也从所选仓库解析。
 
 模型运行时按四种架构选择：`layerwise`、`conditioned`、`generator`、`understander`。
 普通 PaliGemma 初始化和官方 π₀-FAST 导入共用 `understander-paligemma-native-und` 与 `autoregressive-action-fast` Runtime。
@@ -39,7 +39,7 @@ enactive = "cli.main:main"
 推荐在项目根目录同步环境，然后激活虚拟环境：
 
 ```bash
-cd Enactive
+cd phyai-enactive  # 从 PhyAI 仓库根目录进入
 uv sync
 source .venv/bin/activate
 ```
@@ -1269,10 +1269,10 @@ ARX X5 / AC One 使用 `--backend arx --env-config scripts/configs/robots/arx__a
 
 ARX 真机在线 RLT 在 `online client` 上使用 `--rlt-executor-token-file`、`--dashboard` 和显式 `--action-execute-horizon`。在线作业租用这个执行器；用 ARX 录制示范做 Stage 1 或离线 Actor-Critic 都不需要启动它。
 
-LIBERO SDK 是独立的外部 benchmark submodule，不从 OpenPI 仓库借用运行时文件：
+LIBERO SDK 由固定版本的外部 benchmark 仓库提供：
 
 ```bash
-git submodule update --init benchmarks/LIBERO
+python scripts/fetch_deps.py libero
 enactive online client --backend mujoco \
   --server-url http://127.0.0.1:9998/act \
   --env-profile libero --env-config libero_spatial \
@@ -1412,7 +1412,7 @@ HM3D、OVON、INSIGHT 复用 `enactive online` 的 policy server、episode sched
 先按对应命令 `--help` 提供数据、场景、解释器及 profile；初始化代码依赖：
 
 ```bash
-git submodule update --init benchmarks/HM3D-ObjectNav benchmarks/HM3D-OVON benchmarks/Light-INSIGHT-Bench
+python scripts/fetch_deps.py hm3d ovon insight
 enactive online hm3d --help
 enactive online ovon --help
 enactive online insight --help
@@ -1973,15 +1973,15 @@ uv run --group rl python -m cli train habitat-farm-supervisor \
 
 然后在训练侧执行 `enactive train readiness JOB` 或 `enactive train --config JOB`，CLI 会按 YAML 自动管理 worker service 的启停。
 
-RLinf 固定为只读 `third_party/RLinf` submodule，并通过仓库 `.venv` 的 `rl` dependency
+RLinf 源码固定在 `third_party/RLinf`，并通过仓库 `.venv` 的 `rl` dependency
 group 安装。ManiSkill RLT 额外使用 `maniskill` group，仍复用同一个 `.venv`：
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --group maniskill
 ```
 
-不要通过 `RLINF_PATH`、`Enactive-envs` 或其他 Python 环境替换它。Habitat 和 UE submodule 均跟踪各自远端
-`main`，实际检出版本由 Enactive 提交中的 gitlink 固定，普通 submodule update 不会自动升级到最新提交。
+不要通过 `RLINF_PATH`、`Enactive-envs` 或其他 Python 环境替换它。Habitat 和 UE 后端分别用 `python scripts/fetch_deps.py habitat` 和 `python scripts/fetch_deps.py navbench` 下载，版本见 Enactive 目录下的 `dependencies.toml`。
 
 UE/Habitat backend、新增 backend 流程、Windows/remote Habitat supervisor、环境变量、Ray 临时目录和验收要求见
 [`docs/training/online_rl.md`](../docs/training/online_rl.md)。

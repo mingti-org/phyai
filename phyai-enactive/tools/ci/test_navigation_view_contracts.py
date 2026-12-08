@@ -90,7 +90,7 @@ def test_live_ue_missing_native_view_is_not_replaced_by_front(images, tmp_path, 
 def navbench(monkeypatch):
     # Import the checked-out supported benchmark, not a test reimplementation.
     if not (UE_ROOT / "src/navbench/agents/canonical_http.py").is_file():
-        pytest.skip("The UE benchmark submodule is not checked out")
+        pytest.skip("The UE benchmark checkout is unavailable")
     monkeypatch.syspath_prepend(str(UE_ROOT / "src"))
     return SimpleNamespace(
         config=importlib.import_module("navbench.agents.config"),

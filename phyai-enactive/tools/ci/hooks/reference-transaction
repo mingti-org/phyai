@@ -16,6 +16,6 @@ while read -r old new ref; do
     if [[ "$base" == "$new" ]]; then
         continue
     fi
-    driver=$(git show "$base:tools/ci/run_rlinf_cpu_slurm.sh")
+    driver=$(git show "$base:phyai-enactive/tools/ci/run_rlinf_cpu_slurm.sh")
     bash -c "$driver" run_rlinf_cpu_slurm.sh "$new" "$base" </dev/null
 done

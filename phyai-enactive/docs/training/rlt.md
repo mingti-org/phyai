@@ -590,7 +590,7 @@ worker 仅记录完成 `env.step()` 的调用。采集器会对照结果观测�
 
 ## Stage 2：Cobot 操作员 Episode {#stage-2-cobot-operator-episodes}
 
-先初始化固定版本的 `third_party/RLinf` 子模块，再运行 `enactive train setup` 与 `enactive train doctor`。以 `scripts/configs/rl/agx_cobot_phone_rlt_ac_1agx_cobot_1slot.yaml` 作为起始配方。将 `ENACTIVE_RLT_FEATURE_CHECKPOINT` 设为已训练的 Stage 1 checkpoint，将 `ENACTIVE_COBOT_CALIBRATION` 设为现场 master-to-puppet 标定报告。该 checkpoint 必须声明 `master` 参考系的绝对关节目标，并匹配作业引用的完整 Model。默认引用 `enactive_layerwise__paligemma_action_native_und_state_rlt_mot_attention_qk_softmax_fp32.yaml`，其头保留 `tanh`、标准差 `0.002` 与无投影的双 Q。Cobot 后端读取 `env.agx_cobot.action_encoding` 中的关节增量缩放与夹爪范围，结合 `env.agx_cobot.calibration` 推导 `chunk_anchor_v1` 编码；checkpoint 中显式声明的坐标须与之匹配。解析后的编码版本与数值投影随 learner 合同保存。
+先运行 `python scripts/fetch_deps.py rlinf` 获取固定版本的 RLinf 源码，再运行 `enactive train setup` 与 `enactive train doctor`。以 `scripts/configs/rl/agx_cobot_phone_rlt_ac_1agx_cobot_1slot.yaml` 作为起始配方。将 `ENACTIVE_RLT_FEATURE_CHECKPOINT` 设为已训练的 Stage 1 checkpoint，将 `ENACTIVE_COBOT_CALIBRATION` 设为现场 master-to-puppet 标定报告。该 checkpoint 必须声明 `master` 参考系的绝对关节目标，并匹配作业引用的完整 Model。默认引用 `enactive_layerwise__paligemma_action_native_und_state_rlt_mot_attention_qk_softmax_fp32.yaml`，其头保留 `tanh`、标准差 `0.002` 与无投影的双 Q。Cobot 后端读取 `env.agx_cobot.action_encoding` 中的关节增量缩放与夹爪范围，结合 `env.agx_cobot.calibration` 推导 `chunk_anchor_v1` 编码；checkpoint 中显式声明的坐标须与之匹配。解析后的编码版本与数值投影随 learner 合同保存。
 
 网关在机器人主机上通过常规 Cobot worker 运行：
 

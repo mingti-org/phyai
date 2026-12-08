@@ -88,7 +88,7 @@ Prefer the CLI wrapper when available. Otherwise use:
 bash scripts/entrypoints/eval/policy_server_eval.sh
 ```
 
-The wrapper starts the canonical entrypoint `enactive.runtime.inference.server` and the Habitat client from the benchmark submodule. `navigation/handler.py` is a task handler, not a second service host.
+The wrapper starts the canonical entrypoint `enactive.runtime.inference.server` and the Habitat client from the pinned benchmark checkout. `navigation/handler.py` is a task handler, not a second service host.
 
 ## Docs
 

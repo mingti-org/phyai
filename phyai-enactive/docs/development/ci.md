@@ -26,7 +26,7 @@ RLinf RLT 和 OpenPI 使用各自的训练基准。RLinf RLT 基准位于`tools/
 
 `rlinf-cpu` 从 `uv.lock` 导出 `ci-cpu` 和 `inference-server` 约束，再用
 `uv pip install --torch-backend=cpu` 一起解析这两组和 worker 所需的依赖。该 job 检查 Enactive
-worker 是否能导入父仓库 gitlink 固定的 RLinf API，并从 pytest 的 JUnit 报告拒绝意外跳过。
+worker 是否能导入Enactive 的 `dependencies.toml` 固定的 RLinf API，并从 pytest 的 JUnit 报告拒绝意外跳过。
 未设置 `RLINF_REFERENCE_ROOT` 时，只有 `test_rlt_weight_load_semantics.py` 中依赖原版 dtype 对照的
 两个测试函数及其参数化用例可以因缺少该对照而跳过。配置该变量后，任何跳过都会使 job 失败。
 
@@ -171,7 +171,7 @@ v3 保留 v2 的逐组通信选择，允许 `mean` 组可选 `reduction_tree`，
 | 验收状态 | 配置解析与进程退出分别记录 | 完整 GPU 对齐、配套检查点及闭环学习证据仍需独立验收 |
 
 原版入口通过干净的固定 revision source checkout 和仓库根目录 `.venv` 运行；子进程禁止导入
-Enactive。source checkout 优先使用本仓库的 `third_party/RLinf` submodule，不能再依赖`Enactive-envs` 或外部 Python。原版控制工具不会替换 learner、环境或 action 路由。
+Enactive。source checkout 优先使用按清单下载的 `third_party/RLinf` 源码，不能再依赖`Enactive-envs` 或外部 Python。原版控制工具不会替换 learner、环境或 action 路由。
 
 先在同一个仓库环境中按功能同步依赖。普通 RL 只需要 `rl`；ManiSkill RLT 和
 Enactive native-batched 需要额外的 `maniskill` 组，仍安装到同一个 `.venv`：
@@ -190,6 +190,7 @@ unzip "$PHYSX_DIR/linux-so.zip" -d "$PHYSX_DIR"
 原版 RLinf 的 standalone `openpi_rlinf` 参考推理还需要独立的 `openpi-reference` 组：
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --group maniskill --group openpi-reference
 ```
 
@@ -312,7 +313,7 @@ CI 上传小证据、日志与已有视频，不上传大权重；权重保留�
 
 GitHub 和 Slurm 共用 `tools/ci/run_rlinf_cpu.sh`。H800-11 集成 checkout 的 `reference-transaction`
 hook 会在 Git 更新本地 `master` 前，把即将写入的提交交给 Slurm。候选在独立的 detached checkout
-运行，使用其 gitlink 指定的 RLinf。H800 上所有候选均使用集成仓库根目录的 `.venv` 和其中的 CUDA 版 PyTorch。
+运行，使用候选提交中 `dependencies.toml` 指定的 RLinf。H800 上所有候选均使用集成仓库根目录的 `.venv` 和其中的 CUDA 版 PyTorch。
 `rlinf-cpu` 申请 CPU 资源并在测试进程中隐藏 GPU。候选目录中的 `.venv` 是指向仓库环境的临时符号链接，作业结束时移除。固定版本导入、golden 校验、pytest 和跳过检查通过后，Git 才会提交引用更新。
 报告保存在集成 checkout 的 `outputs/tmp/rlinf-master.*/`，包含 Slurm 作业号、日志和 JUnit。
 
@@ -354,7 +355,7 @@ segment/action-transport protocol tests。wheel 检查同时拒绝把 `enactive/
 runtime 和 closed-loop launcher/consolidation 合同；整体忽略的 `yrj_tests/` 只供本机临时验证，
 workflow 和文档中的可执行命令都不能引用它。
 workflow 直接运行整个 `tools/ci`，不手工枚举测试文件；新增长期合同放入该目录后会自动进入 CI。合同测试保护独立的行为和所有权边界；仅 dtype、shape 等输入不同的同一合同优先参数化，共用断言。文档检查保留公开符号、配置与 registry 对应关系、导航和资源可用性，不锁定说明文字、配色或 CSS 排版。依赖可用性由各 job 在干净环境中实际安装、收集并运行测试验证；依赖组的职责由`test_dependency_group_contract.py` 检查，不额外逐字匹配 workflow 的安装命令。其中 architecture job 会先单独运行纯静态 ownership tests，依赖很少、失败更快；CPU smoke 仍会再次运行整个目录，确保静态边界与真实 registry、配置组合、checkpoint 和运行时合同一起通过。仓库合同测试结束后，CPU job 单独安装可选 `checkpoint-import` SDK，并执行`test_openpi_fast_conversion.py` 的真实 Orbax 写入、转换、加载和继续训练测试；运行前显式 import SDK，防止缺少依赖时悄悄跳过。这些测试使用小型参数 fixture，不下载官方完整权重。SDK 在后续独立进程中初始化，避免 JAX 的线程池影响主测试套件的进程派生；普通 train/eval/server 依赖不包含该组。
-CPU smoke 总是浅克隆公开的 Habitat submodule。NavBench 是独立私有仓库，GitHub 自动生成的`GITHUB_TOKEN` 无权读取其他私有仓库；配置只读 repository secret `NAVBENCH_READ_TOKEN` 后，workflow才浅克隆 NavBench 并运行跨仓库 public worker round-trip。未配置 secret（包括来自 fork 的 PR）时仅跳过依赖 NavBench 源码的测试，主仓库内的 NavBench wire、CLI、配置和边界合同仍完整执行。禁止把 checkout改回无条件 `submodules: recursive`，否则无跨仓库凭据的 CI 会在 checkout 阶段失败。`tools/ci/test_config_validation.py` 遍历仓库 Model、Data、Inference、High Policy、Robot、Prompt、DAgger、RL配置和四类 CLI preset，阻止文件名与 scope owner 漂移；它先拒绝未知目录、额外嵌套、错误扩展名和 symlink，再校验 Data 文件名的 `hN` 与`data.action_horizon` 一致。`tools/ci/test_cli_train_gpu_contract.py` 遍历 Runtime 与 Accelerate：Runtime 必须拓扑中立。普通 SFT 配方使用 auto per-device batch；离线 Actor-Critic 配方用自己的 Runtime 校验器，batch 在 `training` 中指定。Accelerate 必须显式 `gN` 且不能拥有 batch、GA、clip 或 precision。这些是全量目录合同，不使用旧文件 allowlist；新增或重命名配置会自动进入门禁。完整人类可读规则见[配置命名合同](../configuration/index.md#config-naming-contract)。`tools/ci/test_public_surface_documentation.py` 把高风险公共表面的结构化事实与权威文档 anchor 绑定。当前覆盖
+CPU smoke 总是检出公开 Habitat 仓库的固定版本。NavBench 是独立私有仓库，GitHub 自动生成的`GITHUB_TOKEN` 无权读取其他私有仓库；配置只读 repository secret `NAVBENCH_READ_TOKEN` 后，workflow 才检出 NavBench 并运行跨仓库 public worker round-trip。未配置 secret（包括来自 fork 的 PR）时仅跳过依赖 NavBench 源码的测试，主仓库内的 NavBench wire、CLI、配置和边界合同仍完整执行。禁止把 checkout改回无条件 `submodules: recursive`，否则无跨仓库凭据的 CI 会在 checkout 阶段失败。`tools/ci/test_config_validation.py` 遍历仓库 Model、Data、Inference、High Policy、Robot、Prompt、DAgger、RL配置和四类 CLI preset，阻止文件名与 scope owner 漂移；它先拒绝未知目录、额外嵌套、错误扩展名和 symlink，再校验 Data 文件名的 `hN` 与`data.action_horizon` 一致。`tools/ci/test_cli_train_gpu_contract.py` 遍历 Runtime 与 Accelerate：Runtime 必须拓扑中立。普通 SFT 配方使用 auto per-device batch；离线 Actor-Critic 配方用自己的 Runtime 校验器，batch 在 `training` 中指定。Accelerate 必须显式 `gN` 且不能拥有 batch、GA、clip 或 precision。这些是全量目录合同，不使用旧文件 allowlist；新增或重命名配置会自动进入门禁。完整人类可读规则见[配置命名合同](../configuration/index.md#config-naming-contract)。`tools/ci/test_public_surface_documentation.py` 把高风险公共表面的结构化事实与权威文档 anchor 绑定。当前覆盖
 trained RTC 的 Runtime 字段、CLI modes/default、layerwise/conditioned action-prefix capability、backend temporal-subchunk 文档入口，以及离线 Actor-Critic 的准备与拟合命令。测试将[Stage 2 完整 RLT Model 的表征与头声明](../configuration/yaml-models.md#rlt-head)和离线 Runtime 示例与实际预设核对，确认 Stage 1（`pi05-rlt`）不含 `rlt_head`、准备不传 Model、拟合与在线 episode 共用带 `rlt_head` 的 Stage 2 Model（`pi05-rlt-actor-critic`），并记录 `training.component_init_dir` 的交接入口。每份公开 Model YAML 必须有 `model_type`，列在所属 family 的说明表格中，并保留索引与 MkDocs 导航。合同测试不比较整段文案；新增跨配置/CLI/checkpoint/eval/deployment 的稳定机制时，应扩展同类结构化合同，而不是只依赖 MkDocs build。`.github/pull_request_template.md` 同时要求作者按`agents/skills/enactive-docs/references/public_surface_change.md` 报告影响矩阵、新旧术语搜索和真实入口验证。
 checkbox 是 review 提示，结构化 CI contract 才是阻塞门禁。`tools/ci/test_dependency_boundaries.py` 同时把 `tools -> enactive` 固定为单向依赖：`enactive/` 和 `scripts/` 不能
 import、执行、拼接 `tools/` 路径，也不能通过 `enactive tool` / `cli tool` 间接调用工具脚本。`enactive model golden-path list`、`golden-path setup --dry-run` 和 `enactive openpi parity --help` 只验证公开入口随 wheel 安装且命令可展开，不下载真实权重。
@@ -377,7 +378,7 @@ Habitat 子仓库另有真实场景 `Evaluator` 集成测试，覆盖水平与�
 runner 与 `ENACTIVE_CANARY_HABITAT_PYTHON`。该 Python 必须预装兼容的 Habitat SDK、
 Enactive 导入依赖和 pytest/scipy。workflow 先验证原生相机姿态赋值，再运行 Habitat、HM3D、速度积分与半转的
 几何测试。未配置 Python 时整个原生 job 跳过。push/PR 路径过滤包含相机与几何源码、共享请求解析、
-测试及其 pytest fixture、项目配置、`.gitmodules` 和两个 benchmark 的 gitlink。
+测试及其 pytest fixture、项目配置和记录 benchmark 版本的 `dependencies.toml`。
 完整场景阶段会加载 benchmark evaluator。固定的 Habitat 和 EVTBench fork 使用 `gym>=0.22.0,<0.23.1`，
 固定 Habitat evaluator 还会导入 Pydantic 和 Uvicorn。场景门禁在 Python 3.10、`gym==0.23.0` 和
 兼容的 Habitat SDK 上通过了本地回放。
@@ -389,7 +390,7 @@ EVTBench 步骤复用只读 secret `NAVBENCH_READ_TOKEN`，其权限须包含 EV
 设置 `ENACTIVE_CAMERA_TEST_CONFIG` 为 runner 上真实场景 YAML 的绝对路径后，workflow 在 Habitat
 benchmark 根目录执行渲染测试。`data_path` 和 `scenes_dir` 可使用绝对路径或相对于该工作目录的路径。
 测试读取 `HABITAT_CAMERA_TEST_SPLIT`（默认 `val_unseen`），所选 split 必须包含可渲染的 episode。
-CI 从父仓库固定的 gitlink 获取 Habitat 源码。渲染步骤优先使用该 checkout 的 `internnav`、
+CI 根据 Enactive 的 `dependencies.toml` 获取 Habitat 源码。渲染步骤优先使用该 checkout 的 `internnav`、
 Habitat-Lab 和固定历史版本引用的 `habitat_baselines`、`depth_camera_filtering`，
 其余 Python 依赖（如 `fastdtw`）由 runner 环境提供。未配置场景 YAML 时此步骤报告跳过。
 每个启用的测试组都必须生成含测试用例且无跳过的 JUnit XML。结果作为 `native-camera-results` 保存。
@@ -491,8 +492,8 @@ manifest，不上传几十 GB checkpoint，并在结束时只清理由本次 run
 
 GPU workflow 使用 runner label `self-hosted, linux, x64, gpu`，当前选择的架构为 `layerwise`，覆盖既有 action-flow 与 video-action-flow checkpoint；workflow 会核对 checkpoint `model_type`，具体 `generator_core` 从 checkpoint 恢复。canary 额外要求 `habitat`。
 从仓库根运行 `actionlint` 时，`.github/actionlint.yaml` 提供 `gpu` 和 `habitat` 标签。
-runner 负责预装兼容的 NVIDIA driver/CUDA、uv 和 Habitat 环境；workflow 仍会同步仓库与各自真正需要的 submodule：canary 只递归同步公开 Habitat，GPU smoke 与 Public Golden Path 不拉取
-benchmark submodule。GPU smoke 同步 `ci-gpu` group（训练、评测依赖及 pytest）；`pi05-rlt-e2e` 另外初始化仓库记录的 RLinf revision 并同步 `rl` group。Public Golden Path 同步 `train` group，
+runner 负责预装兼容的 NVIDIA driver/CUDA、uv 和 Habitat 环境；workflow 仍会同步仓库与各自需要的外部仓库：canary 只递归同步公开 Habitat，GPU smoke 与 Public Golden Path 不拉取
+benchmark 源码。GPU smoke 同步 `ci-gpu` group（训练、评测依赖及 pytest）；`pi05-rlt-e2e` 另外初始化仓库记录的 RLinf revision 并同步 `rl` group。Public Golden Path 同步 `train` group，
 canary 另外同步 `inference` group；真实 checkpoint 路径由手动 input 或
 repository variable 提供，不写入仓库。
 

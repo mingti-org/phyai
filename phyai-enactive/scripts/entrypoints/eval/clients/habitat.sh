@@ -10,7 +10,7 @@ if [[ "$HABITAT_ROOT" != /* ]]; then
 fi
 EVALUATOR="$HABITAT_ROOT/scripts/eval/eval_main.py"
 if [[ ! -f "$EVALUATOR" ]]; then
-  printf 'Habitat evaluator missing at %s. For the default checkout, run git submodule update --init -- benchmarks/Habitat-Navigation-Benchmark.\n' "$EVALUATOR" >&2
+  printf 'Habitat evaluator missing at %s. For the default checkout, run python scripts/fetch_deps.py habitat from the Enactive directory.\n' "$EVALUATOR" >&2
   exit 2
 fi
 HABITAT_PYTHON="${HABITAT_PYTHON:-$REPO_ROOT/.venv/bin/python}"

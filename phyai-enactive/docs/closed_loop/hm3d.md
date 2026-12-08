@@ -4,9 +4,11 @@
 
 ## 环境和数据
 
+在 Enactive 目录运行 `python scripts/fetch_deps.py hm3d` 下载评测代码。
+
 | 依赖 | 固定版本 |
 |---|---|
-| `benchmarks/HM3D-ObjectNav` | HM3D-v2-Benchmark，gitlink `a6ff1ca95d61a59b1c46952a55e7e5ebf1ba1e81` |
+| `benchmarks/HM3D-ObjectNav` | HM3D-v2-Benchmark，版本由 `dependencies.toml` 的 `hm3d.commit` 固定 |
 | Habitat-Lab | `challenge-2023`，commit `7a96559b09abfa060e063b4afa248aa7229c8a2d` |
 | Home Robot | `habitat-challenge-2023`，commit `9b9b33158a348ad309f9fe78845ab5d4c9dbbecf` |
 | Habitat-Sim | conda `aihabitat::habitat-sim-challenge-2023=0.2.3`，headless，build `py3.9_headless_linux_bc7e273926654aac007b421819a305061cc72510` |
@@ -67,7 +69,7 @@ export no_proxy="$NO_PROXY"
   --out /absolute/run --port 9998 --gpu 0
 ```
 
-默认 `--env-config` 使用 gitlink 中官方 Stretch task；真实 request 任务固定为 `objectnav`，与显式选用的 `normalization_task=vln` 分开。
+默认 `--env-config` 使用 该版本中的官方 Stretch task；真实 request 任务固定为 `objectnav`，与显式选用的 `normalization_task=vln` 分开。
 
 ### Prompt 与相机
 

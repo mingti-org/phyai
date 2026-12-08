@@ -15,7 +15,7 @@
 不应该把新 simulator 的私有 payload 解析写进 `enactive/data/dagger/`、模型代码或 trainer。
 
 如果 simulator SDK、ROS 系统环境与 Enactive Python 环境冲突，参考 EVTBench/LIBERO/AGX Cobot 使用同目录的隔离 worker。worker只能拥有 native reset/render/step，`SimulatorClient` 仍拥有 canonical HTTP、episode lifecycle、指标和
-artifacts；官方 submodule 保持原样。
+artifacts；保留外部仓库的原始源码。
 
 ## 新增 Client
 

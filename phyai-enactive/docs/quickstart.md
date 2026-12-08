@@ -7,12 +7,12 @@
 ## Clone 与安装
 
 ```bash
-git clone <repo-url> Enactive
-cd Enactive
-uv sync
+git clone https://github.com/mingti-org/phyai.git
+cd phyai/phyai-enactive
+uv sync --locked
 ```
 
-该命令安装 CPU 可用的公共模型运行时。按任务指南初始化对应的 benchmark 或 RLinf 子仓库。
+该命令安装 CPU 可用的公共模型运行时。按任务指南用 `python scripts/fetch_deps.py` 获取所需 benchmark 或 RLinf 源码。
 训练需要额外安装训练组。
 
 ```bash
@@ -47,6 +47,7 @@ uv run enactive --help
 需要所有可选开发、评估和训练依赖时再执行：
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --all-groups
 ```
 

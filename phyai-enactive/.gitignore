@@ -63,3 +63,13 @@ scripts/configs/client/*.private.json
 # Slurm job logs
 slurm-*.out
 slurm-*.err
+
+# Pinned source checkouts downloaded by scripts/fetch_deps.py
+/benchmarks/Habitat-Navigation-Benchmark/
+/benchmarks/UE-Navigation-Benchmark/
+/benchmarks/LIBERO/
+/third_party/RLinf/
+/benchmarks/EVTBench/
+/benchmarks/Light-INSIGHT-Bench/
+/benchmarks/HM3D-ObjectNav/
+/benchmarks/HM3D-OVON/

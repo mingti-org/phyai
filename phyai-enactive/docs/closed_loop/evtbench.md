@@ -5,7 +5,7 @@
 在 Enactive 仓库根执行。准备 Git、C++ 编译器、Python 3.10 开发头文件、EGL 和 OpenGL 开发库。在 Ubuntu 上对应 `build-essential python3.10-dev libegl1-mesa-dev libgl1-mesa-dev`。
 
 ```bash
-git submodule update --init benchmarks/EVTBench
+python scripts/fetch_deps.py evtbench
 SDK=outputs/cache/evtbench/habitat-sim
 git clone --branch v0.3.1 --depth 1 https://github.com/facebookresearch/habitat-sim.git "$SDK"
 git -C "$SDK" submodule update --init --recursive --jobs 4 -- src/deps

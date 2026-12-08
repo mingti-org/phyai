@@ -21,15 +21,15 @@ Habitat 的 `enactive train evaluate JOB` 默认启动 `policy_server_eval.sh`�
 
 ## 准备 Linux 环境
 
-从 Enactive 仓库根目录执行：
+从 PhyAI 仓库进入 Enactive 目录执行：
 
 ```bash
-cd <repo>
-git submodule update --init -- third_party/RLinf
+cd phyai-enactive
+python scripts/fetch_deps.py rlinf
 uv run python -m cli train setup
 ```
 
-`enactive train setup` 同步 `pyproject.toml` 的 `rl` 依赖组。RLinf 来自只读的 `third_party/RLinf` 子模块。后续命令使用同一 uv 环境并显式启用 `rl` 组。
+`enactive train setup` 同步 `pyproject.toml` 的 `rl` 依赖组。RLinf 来自`dependencies.toml` 固定的 `third_party/RLinf` 源码。后续命令使用同一 uv 环境并显式启用 `rl` 组。
 
 ```bash
 uv run --group rl python -m cli train doctor
@@ -202,7 +202,7 @@ env:
     gateway_url: "http://${ENACTIVE_UE_LINUX_HOST}:{port}"
 ```
 
-UE RL 与 benchmark 共用 NavBench canonical dataset API。Backend 派生 `pointnav`，`dataset_id` 和 `split` 必须对应`data/datasets/eval/navbench/dataset.json` 中的声明；validation 配置使用仓库已有的`val_seen`，正式训练直接选择同一目录中的 `train`。每个 split 是一个自包含的`<task>/<split>.json.gz`，不再读取 submodule 内的 manifest/shard 或环境变量数据根。
+UE RL 与 benchmark 共用 NavBench canonical dataset API。Backend 派生 `pointnav`，`dataset_id` 和 `split` 必须对应`data/datasets/eval/navbench/dataset.json` 中的声明；validation 配置使用仓库已有的`val_seen`，正式训练直接选择同一目录中的 `train`。每个 split 是一个自包含的`<task>/<split>.json.gz`，不再读取 NavBench 仓库内的 manifest/shard 或环境变量数据根。
 RL 启动时只解析一次 split，并在 run output 写入 `runtime_assignment.json`；后续
 reset、GT reward 和 outcome enrichment 都使用 assignment 内的同一 reference。不要再直接传旧 `train_set/<task_id>/task.json` 目录；那会形成第二套任务解析和
 worker 协议。

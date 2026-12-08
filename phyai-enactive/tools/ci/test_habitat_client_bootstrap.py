@@ -217,4 +217,4 @@ def test_habitat_hook_bootstrap(tmp_path, initialized):
             assert args[args.index(flag) + 1] == expected
     else:
         assert result.returncode == 2
-        assert "git submodule update --init -- benchmarks/Habitat-Navigation-Benchmark" in result.stderr
+        assert "python scripts/fetch_deps.py habitat" in result.stderr

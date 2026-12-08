@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 from PIL import Image
 import pytest
@@ -30,6 +31,7 @@ from enactive.runtime.simulator.remote.ue.navbench_contract import (
 )
 from enactive.runtime.simulator.remote.ue.tasks import UETaskDataset
 from enactive.runtime.simulator.remote.ue import worker_client
+from tools.ci.fixtures.navbench_checkout import NAVBENCH_PATH, pin_navbench_checkout
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -126,7 +128,7 @@ def _project_assignment(
 
 def _benchmark_repository(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     repo = tmp_path / "Enactive"
-    navbench = repo / benchmark.NAVBENCH_RELATIVE_ROOT
+    navbench = repo / NAVBENCH_PATH
     navbench.mkdir(parents=True)
     (navbench / "pyproject.toml").write_text(
         "[project]\nname='navbench'\n", encoding="utf-8"
@@ -138,6 +140,7 @@ def _benchmark_repository(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     interpreter.parent.mkdir(parents=True)
     interpreter.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     interpreter.chmod(0o755)
+    pin_navbench_checkout(repo)
     return repo, navbench, config, interpreter
 
 
@@ -167,43 +170,8 @@ def _benchmark_args(
     return argparse.Namespace(**values)
 
 
-def _set_gitlink_result(
-    repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    mode: str,
-) -> None:
-    (repo / ".git").mkdir()
-    expected_path = benchmark.NAVBENCH_RELATIVE_ROOT.as_posix()
-
-    def fake_run(command, *, capture_output, check, text):
-        assert command == [
-            "git",
-            "-C",
-            str(repo.resolve()),
-            "ls-files",
-            "--stage",
-            "--",
-            expected_path,
-        ]
-        assert capture_output is True
-        assert check is False
-        assert text is True
-        return subprocess.CompletedProcess(
-            command,
-            0,
-            stdout=f"{mode} {'1' * 40} 0\t{expected_path}\n",
-        )
-
-    monkeypatch.setattr(benchmark.subprocess, "run", fake_run)
-
-
-def test_resolve_navbench_accepts_initialized_gitlink(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_resolve_navbench_accepts_pinned_checkout(tmp_path: Path) -> None:
     repo, navbench, config, interpreter = _benchmark_repository(tmp_path)
-    _set_gitlink_result(repo, monkeypatch, mode="160000")
-
     root, resolved_interpreter = benchmark.resolve_navbench(
         _benchmark_args(repo, navbench, config, interpreter)
     )
@@ -213,19 +181,19 @@ def test_resolve_navbench_accepts_initialized_gitlink(
     assert benchmark.resolve_navbench_config(root, config) == config.resolve()
 
 
-def test_resolve_navbench_rejects_non_gitlink(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_resolve_navbench_rejects_wrong_revision(tmp_path: Path) -> None:
     repo, navbench, config, interpreter = _benchmark_repository(tmp_path)
-    _set_gitlink_result(repo, monkeypatch, mode="100644")
-
-    with pytest.raises(benchmark.CliError, match="is not an Enactive gitlink"):
+    subprocess.run([
+        "git", "-C", str(navbench), "-c", "user.name=Test", "-c", "user.email=test@example.org",
+        "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "Different revision",
+    ], check=True)
+    with pytest.raises(benchmark.CliError, match="must be at"):
         benchmark.resolve_navbench(
             _benchmark_args(repo, navbench, config, interpreter)
         )
 
 
-def test_resolve_navbench_config_rejects_path_outside_submodule(
+def test_resolve_navbench_config_rejects_path_outside_checkout(
     tmp_path: Path,
 ) -> None:
     _, navbench, _, _ = _benchmark_repository(tmp_path)
@@ -234,7 +202,7 @@ def test_resolve_navbench_config_rejects_path_outside_submodule(
 
     with pytest.raises(
         benchmark.CliError,
-        match="must be inside the initialized submodule",
+        match="must be inside the NavBench checkout",
     ):
         benchmark.resolve_navbench_config(navbench.resolve(), external_config)
 
@@ -265,7 +233,7 @@ def test_python_executable_discovers_windows_project_venv(tmp_path: Path) -> Non
     assert python_executable(tmp_path) == str(interpreter)
 
 
-def test_benchmark_command_delegates_to_submodule_with_source_layout(
+def test_benchmark_command_delegates_to_checkout_with_source_layout(
     tmp_path: Path,
 ) -> None:
     repo, navbench, config, interpreter = _benchmark_repository(tmp_path)
@@ -400,7 +368,7 @@ def test_dashboard_url_comes_from_navbench_resolved_summary(tmp_path, monkeypatc
         assert command[-1] == "--dry-run"
         assert kwargs["env"]["ENACTIVE_ROOT"] == str(repo)
         return subprocess.CompletedProcess(command, 0, '{"endpoints":{"adapter_local_url":"http://192.0.2.10:18800"}}', '')
-    monkeypatch.setattr(benchmark.subprocess, "run", resolve)
+    monkeypatch.setattr(benchmark, "subprocess", SimpleNamespace(run=resolve))
     args = _benchmark_args(repo, navbench, config, interpreter)
     assert benchmark.navbench_adapter_url(args, config) == "http://192.0.2.10:18800"
 

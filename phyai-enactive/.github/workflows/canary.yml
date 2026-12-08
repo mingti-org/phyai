@@ -30,13 +30,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: false
-      - name: Initialize Habitat benchmark
-        run: >-
-          git submodule update --init --recursive
-          benchmarks/Habitat-Navigation-Benchmark
       - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
         with:
           enable-cache: true
+      - name: Initialize Habitat benchmark
+        run: uv run --no-project --python 3.11 scripts/fetch_deps.py --recursive habitat
       - name: Sync full evaluation environment
         run: uv sync --group train --group inference --frozen
       - name: Validate canary configuration

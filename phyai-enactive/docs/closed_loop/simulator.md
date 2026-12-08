@@ -134,7 +134,7 @@ episode/reset/step/primitive/scene 合同。`env_profile=libero` 的 `libero_pro
 metadata 和隔离进程生命周期，worker 只拥有旧版 LIBERO SDK 的 native reset/render/step，不发
 HTTP/websocket 请求，也不加载 policy。LIBERO profile 的首次 reset 复用已用于读取 episode catalogue 的新 worker；每次后续 episode reset 都先关闭旧 worker，再用原 seed、suite/variant、task/trial、init-state 和稳定步配置创建新 worker。这样同一固定初态不受前一 episode 的 SDK 随机 fixture placement 影响；仅恢复 flat
 simulator state 不会恢复 SDK 写入 model body pose 的全部 fixture 状态。调用方可保持同一个 client，训练环境已有的外层 fresh-client 恢复逻辑仍保留。worker 重建后 catalogue 若改变则拒绝 reset。这会增加每 episode 的 SDK 初始化成本，不改变动作或 episode 步数预算。LIBERO worker 的一次性配置只写入仓库`outputs/tmp/enactive-libero-config-*`，正常关闭时自动清理；不得在仓库根目录创建 `enactive-libero-config-*`、`tmp*` 或 pytest 临时目录。
-SDK 固定在独立的 `benchmarks/LIBERO` submodule；native 路径不依赖官方 OpenPI checkout，也不把 benchmark 代码复制到`enactive/runtime/inference/`。checkpoint-local q01/q99 由`enactive/core/checkpoint/policy_normalization.py` 应用，Pi0.5 tensor 由`enactive/modeling/models/layerwise/action_flow/runtime.py` 构造。inference 层不存在 benchmark/transport registry、模型专属 input
+SDK 来自独立检出的 `benchmarks/LIBERO`；native 路径不依赖官方 OpenPI checkout，也不把 benchmark 代码复制到`enactive/runtime/inference/`。checkpoint-local q01/q99 由`enactive/core/checkpoint/policy_normalization.py` 应用，Pi0.5 tensor 由`enactive/modeling/models/layerwise/action_flow/runtime.py` 构造。inference 层不存在 benchmark/transport registry、模型专属 input
 adapter 或第二个 server。
 
 启用 Harness VLA 时，manipulation handler 可以返回`control_event.type=manipulation_primitive`。事件只包含固定 primitive 名和结构化参数；`ManipulationSimulatorClient` 将其转给拥有物理语义的 LIBERO worker 执行，下一次请求回传`last_primitive_result`。其中 `sequence` 是 episode 内单调递增的执行结果编号，即使 primitive 无需推进环境步也必须递增；累计环境步数单独放在 `action_steps`。`vla_act` 仍走 checkpoint-selected model hook和原有 action chunk transport。完整职责、运行命令和官方 RPent 对照协议见[Codex Harness](../architecture/harness_vla.md)。
@@ -156,7 +156,7 @@ MuJoCo client 会重建隔离 worker 并恢复原 task，共享 dashboard loop �
 18080 client 随环境异常退出。
 
 EVTBench 同样使用 canonical server。`EVTBenchSimulatorClient` 在 Enactive 主进程中管理 episode、HTTP请求和 artifacts，仓库 `.venv` 中的 worker 调用官方 TrackVLA checkout 的 `TrackEnv.reset/step`。环境准备见 [EVTBench 安装与诊断](evtbench.md)。DAgger train采集还从官方 simulator 只读提取主人上一 native tick 的真实位移、controller 的计划 tick 位移，以及相对主人预测下一位置的当前侧精确 `2m` 径向候选及同圆周绕障 NavMesh 候选。canonical h16 teacher label、单 tick 时空安全筛选和候选选择由 Enactive DAgger collector 完成；官方 oracle action 的 `dist_thresh=0.5m`不作为 DAgger 的跟随目标或安全下界。worker 只提供官方仿真状态，不加载模型，也不修改 benchmark
-action。TrackVLA 固定在`benchmarks/EVTBench` submodule。
+action。TrackVLA 由固定版本的 `benchmarks/EVTBench` 提供。
 EVTBench worker 绑定一个场景与人物资产组合：HELLO 只枚举 CPU episode metadata，首次 reset 才加载环境。只有 scene、主人物与按顺序排列的其他人物、目标 semantic ID 全部相同的 episode 才复用环境；任一变化都必须先关闭旧 worker 并确认退出，再创建新 worker。每次 reset 校验 `dataset_index`、scene、official episode id、
 instruction 和人物资产身份，并在发布观测前验证实际加载的 URDF、目标 semantic ID 与 detector 目标一致。非调度 worker 重建时传递 Python/NumPy RNG state，避免重建把采集随机流重置到初始 seed；调度运行继续使用各 episode 的 seed。普通评测不加载 replay teacher，也不依赖 benchmark 的 glx 分支。批量入口 `enactive online evtbench` 通过共享 episode scheduler 管理 lease、结果确认和有限重试。`--workers-per-gpu` 控制环境并发，`--policy-servers-per-gpu` 控制模型副本；多个环境 session 可共享同一服务。`dataset_index` 是选择和恢复的稳定身份，官方 `episode_id` 保留为 benchmark 元数据。
 worker 在复用场景前完成 native episode 和 policy session 收尾；切换不兼容资产时关闭旧进程并重新创建。只有 ledger 当前 lease 的结果能提交，完成的 episode 在恢复时不会再次执行。运行失败按任务最多尝试四次；已完成且有正式结果的导航失败按原生指标记分。CPU OOM 停止继续创建 worker，显式恢复保留已提交结果。每次尝试写入 `attempts/<task-digest>/<lease>/`，进程与 replica 产物在 `topology/`。

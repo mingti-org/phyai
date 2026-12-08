@@ -58,7 +58,7 @@ Use capability intersection for optional behavior. Checkpoint, model hook, handl
 
 ## Services and external references
 
-`enactive/runtime/inference/server.py` and `service.py` are the only policy host. Simulator workers may serve environment RPC but must not load policy models. Reference-only source checkouts belong in explicit parity, conversion, or benchmark commands. Supported runtime dependencies, including pinned submodules, must use their documented integration owner and installation path; do not load an arbitrary reference checkout or hard-code its local path in production configs.
+`enactive/runtime/inference/server.py` and `service.py` are the only policy host. Simulator workers may serve environment RPC but must not load policy models. Reference-only source checkouts belong in explicit parity, conversion, or benchmark commands. Supported runtime dependencies, including source dependencies pinned in `dependencies.toml`, must use their documented integration owner and installation path; do not load an arbitrary reference checkout or hard-code its local path in production configs.
 
 ## Change gate
 

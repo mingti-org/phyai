@@ -111,7 +111,7 @@ enactive train --config "$ARX_JOB"
 
 ## 用 Habitat 和 UE 进行在线强化学习
 
-以 Habitat PPO 和 UE GRPO 为例。安装仓库 `rl` 依赖组并初始化 RLinf 子模块，设置 `ENACTIVE_RL_MODEL_PATH` 及所选作业引用的环境变量。实际运行需要对应的 Habitat farm 或 UE worker。`validate` 查配置，`plan` 查部署与进程安排，`readiness` 查启动条件。`validate`、`plan` 及相应管理命令接受作业路径作为位置参数。[在线 RL 环境准备](../training/online_rl.md)
+以 Habitat PPO 和 UE GRPO 为例。用 `python scripts/fetch_deps.py rlinf` 下载 RLinf，再安装仓库 `rl` 依赖组，设置 `ENACTIVE_RL_MODEL_PATH` 及所选作业引用的环境变量。实际运行需要对应的 Habitat farm 或 UE worker。`validate` 查配置，`plan` 查部署与进程安排，`readiness` 查启动条件。`validate`、`plan` 及相应管理命令接受作业路径作为位置参数。[在线 RL 环境准备](../training/online_rl.md)
 
 ```bash
 PPO_JOB=scripts/configs/rl/habitat_validation_ppo_8habitat_1slot.yaml
@@ -188,7 +188,7 @@ enactive online client --backend arx --env-config "$ARX_ROBOT_YAML" \
 | DROID 仿真 | `enactive eval droid "$DROID_POLICY"` 启动策略服务与 WebSocket 桥，外部仿真评测器连接，读取该策略的动作合同。[DROID 闭环](../training/droid_sim.md) |
 | UE / NavBench 正式评测 | `benchmark run --simulator ue` 选择 NavBench run 和现场 cluster。run 管任务、split 和记录，cluster 管机器、端口与资源。直连调试另用 `online client --backend ue`。[UE 配置与部署](../closed_loop/simulator.md) |
 
-UE 例子中的 run 路径相对于 `benchmarks/UE-Navigation-Benchmark/`，cluster 路径相对于 **Enactive** 或使用绝对路径。先初始化子模块、配置对应解释器和机器连接，为模板提供 `ENACTIVE_CHECKPOINT_PATH` 与 `NAVBENCH_OUTPUT_ROOT`。`--preflight` 让 NavBench 检查资源。改用 `configs/benchmark/runs/enactive_vln.yaml` 或 `enactive_objectnav.yaml` 可切换评测任务。
+UE 例子中的 run 路径相对于 `benchmarks/UE-Navigation-Benchmark/`，cluster 路径相对于 **Enactive** 或使用绝对路径。先运行 `python scripts/fetch_deps.py navbench`，再配置对应解释器和机器连接，为模板提供 `ENACTIVE_CHECKPOINT_PATH` 与 `NAVBENCH_OUTPUT_ROOT`。`--preflight` 让 NavBench 检查资源。改用 `configs/benchmark/runs/enactive_vln.yaml` 或 `enactive_objectnav.yaml` 可切换评测任务。
 
 ```bash
 enactive benchmark run --simulator ue --config configs/benchmark/runs/enactive_pointnav.yaml \
@@ -229,10 +229,12 @@ enactive train qwen3-vl-video-vit outputs/dagger/demo/data_with_dagger.yaml \
 
 `scripts/configs/prompts/` 放的是可执行的 `.py` Prompt recipe。区间标注用 JSON，DAgger 样本索引用 JSONL，checkpoint 的 `config.json`、manifest、归一化与 tokenizer sidecar 各有自己的格式。运行时生成的 `resolved_configs/`、DAgger 合并后的 Data 和 Studio 草稿都可以作为输入复用，各次实验的副本独立于上表的源文件数量。
 
-子模块有各自版本的任务配置。例如 Habitat 采集的 `--habitat-config scripts/eval/configs/vln_r2r_no_oracle.yaml` 相对于 Habitat benchmark 根目录，HM3D 可以选官方 `objectnav_v2_hm3d_stretch_challenge.yaml`，UE 使用 NavBench 的 `configs/benchmark/runs/` 和 `clusters/`。查看当前 checkout 的第一方清单及已初始化依赖的完整 YAML 清单，可分别运行下列命令。
+外部 benchmark 仓库有各自版本的任务配置。例如 Habitat 采集的 `--habitat-config scripts/eval/configs/vln_r2r_no_oracle.yaml` 相对于 Habitat benchmark 根目录，HM3D 可以选官方 `objectnav_v2_hm3d_stretch_challenge.yaml`，UE 使用 NavBench 的 `configs/benchmark/runs/` 和 `clusters/`。查看当前 checkout 的第一方清单及已初始化依赖的完整 YAML 清单，可分别运行下列命令。
 
 ```bash
 git ls-files --cached --others --exclude-standard -- '*.yaml' '*.yml' |
   while IFS= read -r path; do if test -f "$path"; then printf '%s\n' "$path"; fi; done
-git submodule foreach --recursive 'git ls-files -- "*.yaml" "*.yml"'
+for repo in benchmarks/* third_party/RLinf; do
+  if test -e "$repo/.git"; then git -C "$repo" ls-files --recurse-submodules -- '*.yaml' '*.yml'; fi
+done
 ```

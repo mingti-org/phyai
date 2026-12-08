@@ -94,7 +94,7 @@ jobs:
       - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
       - name: Prepare repository-owned ManiSkill dependencies
         run: |
-          git submodule update --init --depth 1 third_party/RLinf
+          uv run --no-project --python 3.11 scripts/fetch_deps.py rlinf
           uv sync --group ci-gpu --group maniskill --frozen
       - name: Execute the requested training or evaluation entry
         run: |

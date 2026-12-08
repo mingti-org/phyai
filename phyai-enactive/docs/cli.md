@@ -6,7 +6,7 @@ SFT 和 RLT Stage 1 使用 `enactive train [MODEL DATA] --runtime RUNTIME --init
 
 `--config` 的 YAML 路径与 Model、Runtime 配置路径一样，接受绝对路径或相对于 `--repo` 的路径。`--repo` 默认为项目根目录。例如 `enactive --repo /path/to/Enactive train --config scripts/configs/rl/ue_validation_grpo_2ue_8slot.yaml` 从指定仓库读取作业。如果作业内使用 `runtime: ../runtime/<name>.yaml`，该引用以**作业 YAML 所在目录**为基准。
 
-从仓库外使用已安装的 wheel 时，`train validate JOB`、`train plan JOB` 和 `train --config JOB` 均从 `--repo` 读取相对作业路径。计划和启动共用该仓库的 Model preset、RLinf 子模块和相对输出目录。
+从仓库外使用已安装的 wheel 时，`train validate JOB`、`train plan JOB` 和 `train --config JOB` 均从 `--repo` 读取相对作业路径。计划和启动共用该仓库的 Model preset、RLinf 源码目录和相对输出目录。
 
 模型运行时按四种架构选择：`layerwise`、`conditioned`、`generator`、`understander`。普通 PaliGemma 初始化和官方 π₀-FAST 导入共用 `understander-paligemma-native-und` 与 `autoregressive-action-fast` Runtime。使用官方权重时，可用别名 `pi0-fast` 并显式选择 FAST Prompt。其他系列可查[模型别名表](configuration/index.md#model-preset-aliases)。动作 Token CE 由 `runtime.objectives.action` 控制，模型通过统一 train/eval/online 入口运行。`layerwise` 配置使用 `enactive_layerwise__<understander>_action_*.yaml` 或 `enactive_layerwise__<understander>_video_action_*.yaml`，正式 CLI 入口对应 `layerwise-<understander>-action-*` 或 `layerwise-<understander>-video-action-*`。π₀.₅ 常规训练用 `pi05`，多帧视觉历史用 `pi05-video-vit`，OpenPI 和 RLinf 数值对照分别用 `pi05-openpi` 和 `pi05-rlinf`。两个 layerwise core 使用同一个 `LayerwiseModel`，通过 `generator_core=action_flow|video_action_flow`选择生成器执行组件。使用旧来源名或旧长架构名的 checkpoint，用 `enactive ckpt migrate-model-type <checkpoint>` 显式迁移；该命令同步 `config.json` 和已有 `checkpoint_manifest.json`，保留所有权重。
 
@@ -744,7 +744,7 @@ ARX X5 / AC One 使用`enactive online client` 的 `--backend arx` 和 `scripts/
 其他后端示例：
 
 ```bash
-git submodule update --init benchmarks/LIBERO
+python scripts/fetch_deps.py libero
 
 enactive online client --backend habitat --server-url http://127.0.0.1:9998/act
 enactive online client --backend ue --server-url http://<server_ip>:9998/act --env-url http://127.0.0.1:8900
@@ -767,7 +767,7 @@ enactive online client --backend evtbench \
   --output outputs/eval/evtbench-stt
 ```
 
-这里 `mujoco` 是 simulator，`libero` 是显式 task/environment profile，二者不是同一个选择轴。`benchmarks/LIBERO` 是独立固定 revision 的外部 benchmark SDK submodule；native client 运行时不读取官方 OpenPI 仓库。该 SDK 只拥有环境和资源，不拥有 Enactive 模型、policy transport 或推理配置。主进程仍使用 `enactive.runtime.client.deploy.run_episodes` 调 canonical HTTP `/act`；旧依赖隔离进程只执行
+这里 `mujoco` 是 simulator，`libero` 是显式 task/environment profile，二者不是同一个选择轴。`benchmarks/LIBERO` 是按固定 commit 下载的外部 benchmark SDK；native client 运行时不读取官方 OpenPI 仓库。该 SDK 只拥有环境和资源，不拥有 Enactive 模型、policy transport 或推理配置。主进程仍使用 `enactive.runtime.client.deploy.run_episodes` 调 canonical HTTP `/act`；旧依赖隔离进程只执行
 LIBERO SDK 的 reset/render/step，不加载模型、不连接 policy server。输出目录按 suite/episode 保存`client_result.json`、action-step frames、`client_video.mp4`，根 `summary.json` 包含 success rate。批量评测只在全部 episode 完成后编码一次根 `client_run_video.mp4`，不会逐回合重复编码已有历史视频。
 
 Harness VLA 操控在同一个 server/client 主链上启用：server 增加`--high-policy-config scripts/configs/high_policy/manipulation__codex_harness_libero_pro.yaml`，Codex planner 每轮只返回一个固定 primitive；MuJoCo worker执行解析 primitive，VLA action 仍由 checkpoint 模型 hook 生成。配置、memory 与官方 RPent 对照见[Codex Harness](architecture/harness_vla.md)。`--high-policy-config` 是统一的 server 配置入口；CLI 从 checkpoint manifest 的`runtime.online_policy_contract` 判断 navigation或 manipulation，并把 YAML 交给对应 owner 严格解析。顶层 `provider` 选择实现，provider section 保存专属参数。`--high-policy` 只保留为无 YAML 时的默认选择，或在有 YAML 时做同名确认、用 `off` 临时关闭；跨 contract 或跨 provider 配置会在模型权重加载前报错。使用 `xhigh` 时 planner turn 没有累计墙钟上限；Harness client 使用 `--timeout 0`，表示 TCP 连接仍限时
@@ -986,9 +986,10 @@ uv run --group rl python -m cli train habitat-farm-supervisor \
   --host 0.0.0.0 --port 5899 --project-root .
 ```
 
-RLinf 来自只读 `third_party/RLinf` submodule，运行环境通过仓库 `.venv` 管理：普通 RL 使用`rl` dependency group，ManiSkill RLT 使用额外的 `maniskill` group。两组都不会创建或读取`Enactive-envs` 之类的外部 Python 环境。
+RLinf 来自 `dependencies.toml` 固定的 `third_party/RLinf` 源码，运行环境通过仓库 `.venv` 管理：普通 RL 使用`rl` dependency group，ManiSkill RLT 使用额外的 `maniskill` group。两组都不会创建或读取`Enactive-envs` 之类的外部 Python 环境。
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --group maniskill
 uv run --group maniskill python -m cli train doctor
 ```
@@ -996,6 +997,7 @@ uv run --group maniskill python -m cli train doctor
 原版 RLinf `openpi_rlinf` 的参考推理还需要 `openpi-reference` 功能组：
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --group maniskill --group openpi-reference
 uv run --group maniskill --group openpi-reference python -m cli train doctor
 ```

@@ -24,7 +24,7 @@ DAgger 闭环采集复用同一套 server/client 结构，但默认关闭。只�
 
 ## 数据与环境
 
-在 Enactive 根目录运行 `git submodule update --init -- benchmarks/Habitat-Navigation-Benchmark`。
+在 Enactive 根目录运行 `python scripts/fetch_deps.py habitat`。
 R2R/RxR preset 从 Enactive 根目录读取以下数据布局。
 
 ```text

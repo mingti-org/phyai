@@ -388,7 +388,7 @@ def register(parser: argparse.ArgumentParser, *, legacy: bool = False):
     setup_parser.add_argument("--group", choices=("rl", "maniskill"), default="rl")
     setup_parser.set_defaults(func=setup)
 
-    doctor_parser = actions.add_parser("doctor", help="检查 RLinf submodule、环境和 API 兼容性。")
+    doctor_parser = actions.add_parser("doctor", help="检查 RLinf checkout、环境和 API 兼容性。")
     doctor_parser.set_defaults(func=doctor)
 
     validate_parser = actions.add_parser("validate", help="验证 RL 算法与环境 backend 配置。")

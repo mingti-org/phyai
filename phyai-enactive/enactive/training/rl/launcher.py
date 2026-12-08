@@ -15,6 +15,7 @@ import yaml
 from .config import validate_rl_config
 from .backends import EnvBuildContext, get_backend_from_config
 from enactive.core.common.artifacts import safe_path_part as _safe_path_part
+from enactive.core.common.source_dependencies import verify_checkout
 
 
 DEFAULT_ENCODER_SEQ_LENGTH = 256
@@ -31,22 +32,23 @@ class RLinfLaunchSpec:
 
 
 def resolve_rlinf_root(repo_root: Path, config: dict[str, Any] | None = None) -> Path:
-    """Resolve the repository-pinned, read-only RLinf submodule."""
+    """Resolve the repository-pinned, read-only RLinf checkout."""
     configured = str(((config or {}).get("rlinf") or {}).get("path", "")).strip()
     root = Path(repo_root).expanduser().resolve() / "third_party/RLinf"
     if configured and (repo_root / Path(configured).expanduser()).resolve() != root:
-        raise ValueError("RLinf must use the pinned third_party/RLinf submodule")
+        raise ValueError("RLinf must use the pinned third_party/RLinf checkout")
     base_policy = root / "rlinf/models/embodiment/base_policy.py"
     if not base_policy.is_file():
         raise ValueError(
-            f"RLinf submodule is not initialized: {base_policy}. "
-            "Run `git submodule update --init --recursive`."
+            f"RLinf checkout is not initialized: {base_policy}. "
+            "Run `python scripts/fetch_deps.py rlinf`."
         )
-    _assert_rlinf_submodule_clean(Path(repo_root).expanduser().resolve(), root)
+    _assert_rlinf_checkout_clean(Path(repo_root).expanduser().resolve(), root)
     return root
 
 
-def _assert_rlinf_submodule_clean(repo_root: Path, rlinf_root: Path) -> None:
+def _assert_rlinf_checkout_clean(repo_root: Path, rlinf_root: Path) -> None:
+    verify_checkout(repo_root, "rlinf")
     status = subprocess.run(
         ["git", "status", "--porcelain"],
         cwd=rlinf_root,
@@ -55,32 +57,12 @@ def _assert_rlinf_submodule_clean(repo_root: Path, rlinf_root: Path) -> None:
         check=False,
     )
     if status.returncode != 0:
-        raise ValueError(f"failed to inspect RLinf submodule: {status.stderr.strip()}")
+        raise ValueError(f"failed to inspect RLinf checkout: {status.stderr.strip()}")
     if status.stdout.strip():
         raise ValueError(
-            "RLinf submodule must be clean; put Enactive-specific adapters in "
+            "RLinf checkout must be clean; put Enactive-specific adapters in "
             "enactive/training/rl/rlinf instead of editing third_party/RLinf:\n"
             f"{status.stdout.strip()}"
-        )
-    expected = subprocess.run(
-        ["git", "ls-tree", "HEAD", "third_party/RLinf"],
-        cwd=repo_root,
-        text=True,
-        capture_output=True,
-        check=False,
-    ).stdout.split()
-    actual = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=rlinf_root,
-        text=True,
-        capture_output=True,
-        check=False,
-    ).stdout.strip()
-    expected_sha = expected[2] if len(expected) >= 3 else ""
-    if expected_sha and actual and expected_sha != actual:
-        raise ValueError(
-            "RLinf submodule HEAD does not match the root gitlink: "
-            f"expected={expected_sha} actual={actual}"
         )
 
 

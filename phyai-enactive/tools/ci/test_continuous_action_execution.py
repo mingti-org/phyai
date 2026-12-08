@@ -164,7 +164,7 @@ def test_ue_missing_or_invalid_tolerance_does_not_silently_use_habitat(tolerance
         trajectory_endpoint_requests_stop(0, 45, preserve_net_yaw=True, threshold_m=0.25, motion_yaw_tolerance_deg=tolerance)
 
 
-@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out")
+@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable")
 def test_direct_ue_adapter_reads_the_native_profile(tmp_path):
     profile = json.loads(
         (ROOT / "benchmarks/UE-Navigation-Benchmark/configs/benchmark/profiles/navbench-standard.json").read_text()
@@ -210,7 +210,7 @@ def test_live_ue_client_declares_follower_tolerance_for_server_stop(
     assert "motion_yaw_tolerance_deg" not in client._last
 
 
-@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out")
+@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable")
 def test_ue_native_follower_requires_position_and_yaw():
     # Source-level coverage only: UE binary/runtime verification is not claimed.
     source = (

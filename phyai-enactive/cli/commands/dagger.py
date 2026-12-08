@@ -860,7 +860,7 @@ def register(parser: argparse.ArgumentParser) -> None:
     )
     p_collect.add_argument(
         "--navbench-config",
-        help="UE run template relative to the NavBench submodule.",
+        help="UE run template relative to the NavBench checkout.",
     )
     p_collect.add_argument(
         "--navbench-cluster",

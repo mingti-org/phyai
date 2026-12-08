@@ -4,7 +4,9 @@ on:
   push:
     paths:
       - .github/workflows/camera-native.yml
-      - .gitmodules
+      - dependencies.toml
+      - scripts/fetch_deps.py
+      - enactive/core/common/source_dependencies.py
       - pyproject.toml
       - enactive/runtime/simulator/**
       - enactive/runtime/protocol.py
@@ -19,12 +21,12 @@ on:
       - tools/ci/test_habitat_geometry_contract.py
       - tools/ci/test_habitat_farm_native.py
       - tools/ci/test_evtbench_native_camera_geometry.py
-      - benchmarks/Habitat-Navigation-Benchmark
-      - benchmarks/EVTBench
   pull_request:
     paths:
       - .github/workflows/camera-native.yml
-      - .gitmodules
+      - dependencies.toml
+      - scripts/fetch_deps.py
+      - enactive/core/common/source_dependencies.py
       - pyproject.toml
       - enactive/runtime/simulator/**
       - enactive/runtime/protocol.py
@@ -39,8 +41,6 @@ on:
       - tools/ci/test_habitat_geometry_contract.py
       - tools/ci/test_habitat_farm_native.py
       - tools/ci/test_evtbench_native_camera_geometry.py
-      - benchmarks/Habitat-Navigation-Benchmark
-      - benchmarks/EVTBench
   workflow_dispatch:
 
 permissions:
@@ -65,21 +65,25 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
       - name: Initialize public Habitat camera producer
-        run: >-
-          git submodule update --init --depth 1
-          benchmarks/Habitat-Navigation-Benchmark
+        run: python3 scripts/fetch_deps.py habitat
       - name: Initialize private EVTBench camera producer when authorized
         id: evtbench
         env:
           NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com/mingti-org/EVTBench.git.helper
+          GIT_CONFIG_VALUE_0: >-
+            !f() { test "$1" != get || printf '%s\n' username=x-access-token "password=$NAVBENCH_READ_TOKEN"; }; f
         run: |
           if [[ -z "$NAVBENCH_READ_TOKEN" ]]; then
             echo "::notice::NAVBENCH_READ_TOKEN is unset; private EVTBench native geometry will not run."
             exit 0
           fi
-          git -c "url.https://x-access-token:${NAVBENCH_READ_TOKEN}@github.com/.insteadOf=https://github.com/" \
-            submodule update --init --depth 1 benchmarks/EVTBench
+          python3 scripts/fetch_deps.py evtbench
           echo "available=true" >> "$GITHUB_OUTPUT"
       - name: Require a working native SDK and camera binding
         run: |

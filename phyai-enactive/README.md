@@ -22,14 +22,15 @@ uv sync --locked
 uv sync --group train
 ```
 
-基础安装和 `enactive doctor smoke` 只需要主仓库。运行专项功能时按对应指南初始化所需子仓库。
-例如，在本机运行 Habitat 闭环前初始化 Habitat Benchmark。
+基础安装和 `enactive doctor smoke` 只需要 Enactive 源码。模拟器和在线 RL 按任务下载外部仓库；[dependencies.toml](dependencies.toml) 记录各仓库的 URL、目标路径及固定提交。下载工具需要 Git，以及 Python 3.11+ 或装有 `tomli` 的 Python 3.10。以下命令任选所需的一条。
 
 ```bash
-git submodule update --init -- benchmarks/Habitat-Navigation-Benchmark
+python scripts/fetch_deps.py libero           # LIBERO 操控评测
+python scripts/fetch_deps.py habitat          # Habitat 导航闭环
+python scripts/fetch_deps.py rlinf navbench   # 使用 UE 后端的在线 RL
 ```
 
-Habitat 和 UE 子仓库均跟踪各自的 `main`。`git submodule update` 检出 Enactive 提交记录的版本。
+其他可选依赖为 `evtbench`、`hm3d`、`ovon`、`insight`。重复执行会复用已检出的固定版本。如遇版本不符或本地改动，脚本会报告对应路径，保留现有文件。可运行 `python scripts/fetch_deps.py --check libero` 核对本地版本。
 参见 [Habitat 闭环](docs/training/habitat_eval.md)和[在线 RL](docs/training/online_rl.md)。
 
 `uv sync` 会完成三件事：创建 `.venv`、安装基础依赖、把仓库根项目以 editable
@@ -52,6 +53,7 @@ uv run enactive --help
 需要文档、测试、RL 等全部可选依赖的开发环境时再使用：
 
 ```bash
+python scripts/fetch_deps.py rlinf
 uv sync --all-groups
 ```
 

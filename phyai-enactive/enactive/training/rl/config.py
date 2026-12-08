@@ -123,7 +123,7 @@ def _validate_on_policy_source(config: Mapping[str, Any]) -> None:
     validation = source_mapping(config.get("validation", {}), "validation", keys=("canary",))
     source_mapping(validation.get("canary", {}), "validation.canary", keys=_CANARY_FIELDS)
     if "rlinf" in config:
-        raise ValueError("rlinf.path is retired. Enactive always uses the pinned third_party/RLinf submodule.")
+        raise ValueError("rlinf.path is retired. Enactive always uses the pinned third_party/RLinf checkout.")
 
 
 def validate_component_placement_fields(value: Any) -> None:

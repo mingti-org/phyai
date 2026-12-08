@@ -128,8 +128,7 @@ packages = ["enactive", "cli"]
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-# Gitlink/vendored code is owned and linted by its source repository. Keep root
-# lint scoped to Enactive-owned files so `ruff check .` cannot mutate submodules.
+# External checkouts and vendored code follow the lint rules of their source repositories.
 extend-exclude = [
     "benchmarks",
     "enactive/modeling/models/conditioned/encoder/depth_anything_v2",

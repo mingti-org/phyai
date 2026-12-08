@@ -494,7 +494,7 @@ def test_canonical_schema_v2_is_emitted_and_strictly_validated() -> None:
         canonical_response_to_trajectory(wrong, consumer="test")
 
 
-@pytest.mark.parametrize("adapter_cls", [CanonicalAdapter, Go2Adapter, pytest.param(UEAdapter, marks=pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out"))])
+@pytest.mark.parametrize("adapter_cls", [CanonicalAdapter, Go2Adapter, pytest.param(UEAdapter, marks=pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable"))])
 def test_continuous_adapters_keep_schema_on_motion_stop_and_replan(adapter_cls) -> None:
     adapter = adapter_cls(debug_dir_fallback=Path("/tmp"))
     responses = [
@@ -508,7 +508,7 @@ def test_continuous_adapters_keep_schema_on_motion_stop_and_replan(adapter_cls) 
         assert response["control_mode"] == "continuous"
 
 
-@pytest.mark.parametrize("adapter_cls", [CanonicalAdapter, HabitatAdapter, pytest.param(UEAdapter, marks=pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out"))])
+@pytest.mark.parametrize("adapter_cls", [CanonicalAdapter, HabitatAdapter, pytest.param(UEAdapter, marks=pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable"))])
 def test_free_form_stop_text_is_metadata_not_execution_authority(adapter_cls) -> None:
     plan = SimulatorActionPlan(
         wants_stop=False,
@@ -1141,7 +1141,7 @@ def test_python_client_rejects_empty_replan_token() -> None:
         )
 
 
-@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out")
+@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable")
 def test_habitat_dagger_corrections_and_ue_teacher_chunk_contract_remain_valid() -> None:
     validate_dagger_backend(
         enabled=True,
@@ -1384,7 +1384,7 @@ def test_realworld_stop_requires_an_explicit_model_verdict() -> None:
         policy_response_is_stop({"stop": "false"})
 
 
-@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out")
+@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable")
 def test_simulator_adapters_receive_client_trajectory_and_artifact_context() -> None:
     trajectory = [[0.0, 0.0, 0.0], [1.0, 0.5, 90.0]]
     rgb = np.zeros((4, 6, 3), dtype=np.uint8)
@@ -1431,7 +1431,7 @@ def test_simulator_adapters_receive_client_trajectory_and_artifact_context() -> 
         np.testing.assert_allclose(observation.client_trajectory_xyyaw, trajectory)
 
 
-@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench submodule is not checked out")
+@pytest.mark.skipif(not HAS_NAVBENCH_SOURCE, reason="private NavBench checkout is unavailable")
 def test_ue_adapter_converts_navbench_native_trajectory_to_model_frame() -> None:
     adapter = UEAdapter(debug_dir_fallback=Path("/tmp"))
     observation = adapter.parse_request(

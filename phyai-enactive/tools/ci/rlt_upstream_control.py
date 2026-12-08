@@ -59,7 +59,7 @@ def write_json(path: Path, value: Any) -> None:
 def source_provenance(root: Path, stage: str) -> dict[str, Any]:
     """Require a clean pinned checkout, including the original entrypoints.
 
-    The repository submodule is the supported source boundary.  A separately
+    The pinned RLinf checkout is the supported source boundary.  A separately
     provisioned checkout remains accepted for historical control receipts, but
     it must use the caller's repository `.venv`; it is never a second runtime
     environment.

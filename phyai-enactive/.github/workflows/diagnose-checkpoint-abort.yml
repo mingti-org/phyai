@@ -57,22 +57,25 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      - name: Initialize full-suite contract submodules
-        if: matrix.replay == 'full-suite'
-        env:
-          NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
-        run: |
-          git submodule update --init --depth 1 benchmarks/Habitat-Navigation-Benchmark
-          if [[ -n "$NAVBENCH_READ_TOKEN" ]]; then
-            git -c "url.https://x-access-token:${NAVBENCH_READ_TOKEN}@github.com/.insteadOf=https://github.com/" \
-              submodule update --init --depth 1 benchmarks/UE-Navigation-Benchmark
-          fi
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10.22"
       - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
         with:
           enable-cache: true
+      - name: Fetch full-suite contract dependencies
+        if: matrix.replay == 'full-suite'
+        env:
+          NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com/mingti-org/NavBench.git.helper
+          GIT_CONFIG_VALUE_0: >-
+            !f() { test "$1" != get || printf '%s\n' username=x-access-token "password=$NAVBENCH_READ_TOKEN"; }; f
+        run: |
+          uv run --no-project --python 3.11 scripts/fetch_deps.py habitat
+          if [[ -n "$NAVBENCH_READ_TOKEN" ]]; then
+            uv run --no-project --python 3.11 scripts/fetch_deps.py navbench
+          fi
       - name: Install the CPU CI environment
         run: |
           uv build --wheel

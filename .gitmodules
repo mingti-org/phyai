@@ -7,34 +7,3 @@
 [submodule "third_party/cutlass"]
 	path = third_party/cutlass
 	url = https://github.com/NVIDIA/cutlass.git
-[submodule "phyai-enactive/benchmarks/Habitat-Navigation-Benchmark"]
-	path = phyai-enactive/benchmarks/Habitat-Navigation-Benchmark
-	url = https://github.com/mingti-org/Habitat-Navigation-Benchmark.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/UE-Navigation-Benchmark"]
-	path = phyai-enactive/benchmarks/UE-Navigation-Benchmark
-	url = https://github.com/mingti-org/NavBench.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/LIBERO"]
-	path = phyai-enactive/benchmarks/LIBERO
-	url = https://github.com/Lifelong-Robot-Learning/LIBERO.git
-[submodule "phyai-enactive/third_party/RLinf"]
-	path = phyai-enactive/third_party/RLinf
-	url = https://github.com/RLinf/RLinf.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/EVTBench"]
-	path = phyai-enactive/benchmarks/EVTBench
-	url = https://github.com/mingti-org/EVTBench.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/Light-INSIGHT-Bench"]
-	path = phyai-enactive/benchmarks/Light-INSIGHT-Bench
-	url = https://github.com/mingti-org/Light-INSIGHT-Bench.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/HM3D-ObjectNav"]
-	path = phyai-enactive/benchmarks/HM3D-ObjectNav
-	url = https://github.com/mingti-org/HM3D-v2-Benchmark.git
-	branch = main
-[submodule "phyai-enactive/benchmarks/HM3D-OVON"]
-	path = phyai-enactive/benchmarks/HM3D-OVON
-	url = https://github.com/mingti-org/HM3D-OVON-Benchmark.git
-	branch = main

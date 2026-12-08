@@ -11,15 +11,12 @@ if [[ $# == 2 && "$commit" != "$2" ]]; then
     echo "Expected candidate $2, found $commit." >&2
     exit 1
 fi
-pin=$(git rev-parse "$commit:third_party/RLinf")
-if [[ $(git -C third_party/RLinf rev-parse HEAD) != "$pin" ]]; then
-    echo "The RLinf checkout must match the candidate's gitlink $pin." >&2
-    exit 1
-fi
+python=.venv/bin/python
+"$python" scripts/fetch_deps.py --check rlinf
+pin=$(git -C third_party/RLinf rev-parse HEAD)
 
 export CUDA_VISIBLE_DEVICES= NO_ALBUMENTATIONS_UPDATE=1
 export PYTHONPATH="$PWD/third_party/RLinf${PYTHONPATH:+:$PYTHONPATH}"
-python=.venv/bin/python
 printf 'RLinf CPU candidate %s on %s, RLinf pin %s.\n' "$commit" "$(hostname -s)" "$pin"
 
 printf 'Require the actual pinned worker API\n'

@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import ast
-import configparser
 from pathlib import Path
 import posixpath
 import re
 
 import yaml
 
+from enactive.core.common.source_dependencies import read_pin
 from tools.ci import architecture_contract
 from tools.ci.architecture_contract import (
     DYNAMIC_IMPORT_OWNERS,
@@ -32,38 +32,20 @@ def _relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
 
 
-def test_benchmark_submodules_follow_owner_branches() -> None:
-    config = configparser.ConfigParser()
-    config.read(REPO_ROOT.parent / ".gitmodules", encoding="utf-8")
+def test_benchmark_sources_pin_owner_repositories() -> None:
     expected = {
-        "benchmarks/Habitat-Navigation-Benchmark": (
-            "https://github.com/mingti-org/Habitat-Navigation-Benchmark.git",
-            "main",
-        ),
-        "benchmarks/UE-Navigation-Benchmark": (
-            "https://github.com/mingti-org/NavBench.git",
-            "main",
-        ),
-        "benchmarks/EVTBench": (
-            "https://github.com/mingti-org/EVTBench.git",
-            "main",
-        ),
+        "habitat": ("Habitat-Navigation-Benchmark", "Habitat-Navigation-Benchmark"),
+        "navbench": ("UE-Navigation-Benchmark", "NavBench"),
+        "evtbench": ("EVTBench", "EVTBench"),
     }
-    actual = {}
-    for section in config.sections():
-        path = config.get(section, "path", fallback="")
-        if not path.startswith("phyai-enactive/"):
-            continue
-        path = path.removeprefix("phyai-enactive/")
-        if path in expected:
-            actual[path] = (
-                config.get(section, "url", fallback=""),
-                config.get(section, "branch", fallback=""),
-            )
-    assert actual == expected
+    for name, (directory, repository) in expected.items():
+        pin = read_pin(REPO_ROOT, name)
+        assert pin["path"] == f"benchmarks/{directory}"
+        assert pin["url"] == f"https://github.com/mingti-org/{repository}.git"
+        assert re.fullmatch("[0-9a-f]{40}", pin["commit"])
 
 
-def test_workflows_do_not_unconditionally_clone_private_benchmark_submodules() -> None:
+def test_workflows_fetch_private_benchmarks_only_when_authorized() -> None:
     workflows = REPO_ROOT / ".github" / "workflows"
     ci = (workflows / "ci.yml").read_text(encoding="utf-8")
     canary = (workflows / "canary.yml").read_text(encoding="utf-8")
@@ -75,10 +57,9 @@ def test_workflows_do_not_unconditionally_clone_private_benchmark_submodules() -
     )
     assert "NAVBENCH_READ_TOKEN: ${{ secrets.NAVBENCH_READ_TOKEN }}" in ci
     assert 'if [[ -z "$NAVBENCH_READ_TOKEN" ]]' in ci
-    assert "benchmarks/UE-Navigation-Benchmark" in ci
-    assert "git submodule update --init --recursive" in canary
-    assert "benchmarks/Habitat-Navigation-Benchmark" in canary
-    assert "benchmarks/UE-Navigation-Benchmark" not in canary
+    assert "scripts/fetch_deps.py navbench" in ci
+    assert "scripts/fetch_deps.py --recursive habitat" in canary
+    assert "scripts/fetch_deps.py navbench" not in canary
 
 
 def test_network_services_match_the_declared_inventory_and_do_not_load_models() -> None:

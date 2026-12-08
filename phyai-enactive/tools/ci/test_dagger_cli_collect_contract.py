@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from cli.app import run
-from cli.commands import benchmark, dagger
+from cli.commands import dagger
 from enactive.data.dagger.schema import DaggerConfig
+from tools.ci.fixtures.navbench_checkout import NAVBENCH_PATH, pin_navbench_checkout
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,7 +54,7 @@ def test_dagger_mode_aliases_are_rejected_by_cli_and_schema(mode, capsys) -> Non
 
 
 def _ue_dagger_repository(tmp_path: Path) -> Path:
-    """Build a minimal external checkout so these contracts need no submodule."""
+    """Build a minimal external checkout for offline DAgger contracts."""
 
     repo = tmp_path / "Enactive"
     repo.mkdir()
@@ -62,7 +63,7 @@ def _ue_dagger_repository(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (repo / "enactive").mkdir()
-    navbench = repo / benchmark.NAVBENCH_RELATIVE_ROOT
+    navbench = repo / NAVBENCH_PATH
     (navbench / "pyproject.toml").parent.mkdir(parents=True)
     (navbench / "pyproject.toml").write_text(
         "[project]\nname='navbench'\n",
@@ -104,6 +105,7 @@ def _ue_dagger_repository(tmp_path: Path) -> Path:
     )
     cluster.parent.mkdir(parents=True)
     cluster.write_text("{}\n", encoding="utf-8")
+    pin_navbench_checkout(repo)
     return repo
 
 
@@ -607,7 +609,7 @@ def test_dagger_collect_ue_writes_complete_internal_artifact(tmp_path, monkeypat
 
 def test_ue_preflight_uses_cluster_env_and_does_not_finalize(tmp_path, monkeypatch) -> None:
     repo = _ue_dagger_repository(tmp_path)
-    cluster = repo / benchmark.NAVBENCH_RELATIVE_ROOT / "configs/benchmark/clusters/enactive.template.yaml"
+    cluster = repo / NAVBENCH_PATH / "configs/benchmark/clusters/enactive.template.yaml"
     monkeypatch.setenv("NAVBENCH_CLUSTER_CONFIG", str(cluster))
     monkeypatch.setattr(dagger, "resolve_hist_token_horizon", lambda checkpoint: 16)
     monkeypatch.setattr(dagger, "resolve_trajectory_representation", lambda checkpoint: "step_delta")
@@ -657,7 +659,7 @@ def test_ue_cluster_source_priority_and_dataset_root_are_shared(
     tmp_path, monkeypatch, capsys, entry, source,
 ):
     repo = _ue_dagger_repository(tmp_path)
-    configs = repo / benchmark.NAVBENCH_RELATIVE_ROOT / "configs/benchmark/runs"
+    configs = repo / NAVBENCH_PATH / "configs/benchmark/runs"
     (configs / "enactive_vln.yaml").write_text("agent: {mode: run}\n", encoding="utf-8")
     local = repo / "local"
     local.mkdir()

@@ -24,7 +24,7 @@ def test_online_job_uses_selected_checkout(tmp_path, monkeypatch, capsys, entry)
     rlinf = repo / "third_party/RLinf/rlinf/models/embodiment"
     rlinf.mkdir(parents=True)
     (rlinf / "base_policy.py").touch()
-    monkeypatch.setattr(launcher, "_assert_rlinf_submodule_clean", lambda *args: None)
+    monkeypatch.setattr(launcher, "_assert_rlinf_checkout_clean", lambda *args: None)
     monkeypatch.setenv("ENACTIVE_RL_MODEL_PATH", str(write_rl_policy_checkpoint(tmp_path / "policy", width=5)))
     monkeypatch.setenv("ENACTIVE_RL_EXCLUDE_EPISODE_IDS_PATH", "")
     monkeypatch.delenv("ENACTIVE_RAY_TMPDIR", raising=False)
@@ -88,4 +88,4 @@ def test_replay_validation_uses_selected_repo_in_dry_run_and_seed_process(tmp_pa
     assert run(command) != 0
     result = capfd.readouterr()
     assert "Replay validation worker failed for seed 7" in json.loads(result.out)["error"]
-    assert f"RLinf submodule is not initialized: {repo}/third_party/RLinf/" in result.err
+    assert f"RLinf checkout is not initialized: {repo}/third_party/RLinf/" in result.err
