@@ -1,0 +1,74 @@
+---
+title: "Xiaomi U0 Transfer"
+description: "Generate a three-view RGB scene from inverse-depth maps or an RGB triptych with Xiaomi-Robotics-U0-4B in PhyAI."
+---
+
+Give Xiaomi-Robotics-U0-4B a scene description and one image containing three views arranged left to right. Pass a triptych of inverse-depth maps or let Depth Anything 3 (DA3) estimate depth from an RGB triptych. PhyAI generates one RGB image with the views arranged horizontally. The model determines the output dimensions.
+
+## Transfer an inverse-depth triptych
+
+Set up the [PhyAI environment and U0 checkpoints](/models/xiaomi-u0/text-to-image#prepare-the-models). Download Xiaomi’s [towel depth triptych](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/transfer/towel_depth_triptych.png) and save it as `towel_depth_triptych.png` in the repository root. In an inverse-depth image, brighter pixels represent nearer surfaces.
+
+Run the following commands from the repository root. Use a new or empty output directory.
+
+```bash
+U0_TRANSFER_PROMPT=$(cat <<'EOF'
+Workspace: Black granite slab with polished, reflective surface and thin silver metal edge visible on the left side.
+Task objects: Beige towel with soft, looped texture and brown border, partially folded, located at the center of the workspace. Black robotic arm with metallic joints and matte plastic housing, gripping the towel near the right edge of the workspace.
+Irrelevant objects: Dark brown woven basket with matte texture and visible wicker pattern, positioned near the left edge of the workspace.
+Lighting: Even overhead lighting casting soft shadows, creating glossy reflections on the floor tiles and subtle highlights on the robot arm's metallic surfaces.
+Background: Distant white tiled floor with glossy finish and visible grout lines, reflecting overhead lighting.
+EOF
+)
+
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task transfer \
+  --input-image-type depth \
+  --reference-image ./towel_depth_triptych.png \
+  --prompt "$U0_TRANSFER_PROMPT" \
+  --output-dir ./outputs/u0-transfer-depth \
+  --seed 42
+```
+
+The example runs on one CUDA GPU with CUDA Graph disabled and a 1 GiB FlashInfer workspace. The default `--image-style real` asks for a photorealistic result. Use `--image-style simulator` for a simulator-style result. If generation reaches the 8192-token limit before the image ends, increase `--max-new-tokens` and use a new output directory.
+
+## Transfer an RGB triptych
+
+Set up the [optional DA3 dependencies](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md#rgb-transfer-depth-setup-optional) in the PhyAI environment. The default checkpoint is `depth-anything/DA3-LARGE-1.1`. Set `U0_DA3_CHECKPOINT` to the local checkpoint directory for the command below. Use the same terminal so the scene description is still available.
+
+This example uses the depth run’s RGB output as input. You can also supply your own horizontal RGB triptych with `--reference-image`. DA3 converts the three views to inverse-depth maps before the vision encoder runs.
+
+```bash
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --no-sync python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task transfer \
+  --input-image-type rgb \
+  --da3-model-path "$U0_DA3_CHECKPOINT" \
+  --reference-image ./outputs/u0-transfer-depth/image.png \
+  --prompt "$U0_TRANSFER_PROMPT" \
+  --output-dir ./outputs/u0-transfer-rgb \
+  --seed 42
+```
+
+## Read the output
+
+Open `image.png` in the output directory. In `generation.json`, `stop_reason=image_end` marks a completed image. `image_grid_shape` records the token grid in height-by-width order, and `image_size` records the decoded width and height.
+
+Use `--prepare-only` with a separate empty output directory to save `reference_codes.npy`, `input_ids.npy`, and `unconditional_ids.npy` before generation. This still runs the vision encoder. With RGB input it also runs DA3.
+
+## Thor examples
+
+Both input modes reached `image_end` on NVIDIA Jetson Thor with FlashInfer and seed 42. Each generated 4152 tokens and saved a 1776 × 592 RGB PNG.
+
+### Inverse-depth input
+
+![Three generated views of a robot gripper, a beige towel, and a dark work surface using inverse-depth input](../../images/models/xiaomi-u0/transfer-depth.webp)
+
+### RGB input with DA3
+
+![Three generated views of the towel and robot gripper after estimating depth from the RGB triptych above](../../images/models/xiaomi-u0/transfer-rgb.webp)

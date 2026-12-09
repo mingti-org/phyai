@@ -12,7 +12,7 @@ import torch
 class UNISGenerationRequest:
     """One tokenized image request; replay is for regression only.
 
-    Scene Gen samples the output dimensions and stops at the first image end.
+    Scene Gen and Transfer sample the dimensions and stop at the first image end.
     """
 
     input_ids: torch.Tensor
@@ -22,6 +22,7 @@ class UNISGenerationRequest:
     replay_ids: torch.Tensor | None = None
     capture_steps: tuple[int, ...] = ()
     scene_gen: bool = False
+    transfer: bool = False
 
 
 @dataclass(frozen=True)
