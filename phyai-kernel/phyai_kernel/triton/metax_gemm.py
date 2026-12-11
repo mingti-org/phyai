@@ -47,6 +47,7 @@ def bf16_linear(
     short_output = (m, n, k) == (50, 32, 1024)
     if (
         not (short_input or short_output)
+        or x.shape[-1] != k
         or not x.is_contiguous()
         or not weight.is_contiguous()
         or (bias is not None and (not bias.is_contiguous() or bias.dtype != x.dtype))

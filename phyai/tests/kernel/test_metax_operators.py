@@ -1,6 +1,7 @@
 """Check selection and CUDA Graph replay for MetaX PI0.5 operators."""
 
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import torch
@@ -165,6 +166,25 @@ def test_metax_bf16_gemm_replay(m, n, k, bias):
         atol=0,
         rtol=0,
     )
+
+
+@pytest.mark.parametrize(
+    "n,k,kernel_name", [(512, 32, "_short_input"), (32, 1024, "_short_output")]
+)
+def test_metax_bf16_gemm_validates_input_width(n, k, kernel_name):
+    pytest.importorskip("triton")
+    from phyai_kernel.triton import metax_gemm
+
+    weight = torch.empty((n, k), dtype=torch.bfloat16)
+    with patch.object(metax_gemm, kernel_name) as kernel:
+        wrong_width = torch.empty((50, k // 2), dtype=weight.dtype)
+        with pytest.raises(RuntimeError, match="shapes cannot be multiplied"):
+            metax_gemm.bf16_linear(wrong_width, weight, None)
+        kernel.__getitem__.assert_not_called()
+
+        matching_width = torch.empty((50, k), dtype=weight.dtype)
+        assert metax_gemm.bf16_linear(matching_width, weight, None).shape == (50, n)
+        kernel.__getitem__.return_value.assert_called_once()
 
 
 @pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])

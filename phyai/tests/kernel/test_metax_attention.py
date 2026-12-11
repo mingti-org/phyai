@@ -4,6 +4,7 @@ import sys
 from dataclasses import replace
 from importlib.metadata import PackageNotFoundError
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 import torch
@@ -265,6 +266,44 @@ def test_metax_cacheless_selection_keeps_fallbacks(monkeypatch):
         )
     monkeypatch.setitem(library._probes, "flash_attn", False)
     assert selector.explain(query).selected == "sdpa.attention"
+
+
+def test_metax_explicit_context_preserves_mask_and_bias():
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    from phyai.layers.attention.enums import AttnLayout, AttnMode
+    from phyai.layers.attention.mask import AttnMask
+    from phyai.layers.attention.nocache.backends.metax import MetaXAttentionBackend
+    from phyai.layers.attention.nocache.backends.sdpa import SdpaAttentionPlan
+    from phyai.layers.attention.nocache.base import AttnCtx
+    from phyai.layers.attention.nocache.layer import Attention
+
+    attention_layer = Attention(1, 32, causal=False)
+    ctx = AttnCtx(
+        MetaXAttentionBackend(),
+        SdpaAttentionPlan(),
+        AttnMode.PREFILL,
+        AttnLayout.PADDED_4D,
+    )
+    q = torch.zeros(1, 1, 1, 32)
+    k = torch.zeros(1, 2, 1, 32)
+    v = torch.ones_like(k)
+    v[:, 1].fill_(100)
+    mask = AttnMask.from_lengths(torch.tensor([1]))
+    bias = torch.tensor([[0.0, float("-inf")]])
+    unmasked = torch.full_like(q, 50.5)
+    flash = Mock(return_value=unmasked)
+
+    with (
+        patch.dict(sys.modules, {"flash_attn": SimpleNamespace(flash_attn_func=flash)}),
+        sdpa_kernel([SDPBackend.FLASH_ATTENTION, SDPBackend.MATH]),
+    ):
+        for masked in (replace(ctx, mask=mask), replace(ctx, attn_bias=bias)):
+            torch.testing.assert_close(
+                attention_layer(q, k, v, masked), torch.ones_like(q)
+            )
+        assert attention_layer(q, k, v, ctx) is unmasked
+    flash.assert_called_once()
 
 
 @pytest.mark.parametrize(

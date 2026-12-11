@@ -44,7 +44,11 @@ class MetaXAttentionBackend(SdpaAttentionBackend):
         )
 
     def _forward_padded(self, layer, q, k, v, ctx):
-        if not torch.backends.cuda.flash_sdp_enabled():
+        if (
+            ctx.mask is not None
+            or ctx.attn_bias is not None
+            or not torch.backends.cuda.flash_sdp_enabled()
+        ):
             return super()._forward_padded(layer, q, k, v, ctx)
 
         from flash_attn import flash_attn_func
