@@ -9,8 +9,16 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from phyai.kernel.bootstrap import initialize_kernel_system
 from phyai.kernel.config import KernelConfig
+from phyai.kernel.device import probe_device
+from phyai.kernel.types import DeviceProfile
 from phyai.layers.attention import Attention, AttnLayout
 from phyai.runtime.cuda_graph_manager import CudaGraph
+
+
+requires_nvidia_prefill = pytest.mark.skipif(
+    not torch.cuda.is_available() or probe_device("cuda").vendor != "nvidia",
+    reason="requires the NVIDIA FlashInfer prefill backend",
+)
 
 
 def pin_backend(name):
@@ -29,6 +37,7 @@ def pin_backend(name):
     )
 
 
+@requires_nvidia_prefill
 @pytest.mark.parametrize("batch", [1, 2])
 @pytest.mark.parametrize("ragged", [False, True])
 @pytest.mark.parametrize("causal", [False, True])
@@ -87,6 +96,7 @@ def test_fa2_policy_reaches_cuda_kernel(monkeypatch, batch, ragged, causal, dtyp
         single.assert_not_called()
 
 
+@requires_nvidia_prefill
 @pytest.mark.parametrize("batch", [1, 2])
 def test_fa2_cuda_graph_replay(batch):
     pin_backend("fa2")
@@ -125,8 +135,12 @@ def test_fa2_cuda_graph_replay(batch):
 
 
 def test_wrapper_only_backend_keeps_single_sequence_on_wrapper(monkeypatch):
-    import flashinfer.prefill as prefill
+    prefill = pytest.importorskip("flashinfer.prefill")
 
+    monkeypatch.setattr(
+        "phyai.kernel.device.probe_device",
+        lambda _: DeviceProfile(vendor="nvidia", arch="sm80"),
+    )
     pin_backend("cudnn")
     single = Mock(side_effect=AssertionError("cuDNN has no single-prefill entry point"))
     wrapper = Mock()

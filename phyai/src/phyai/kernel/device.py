@@ -18,7 +18,7 @@ _VENDOR_BY_TYPE = {
     "musa": "mthreads",
 }
 _TYPE_BY_VENDOR = {vendor: kind for kind, vendor in _VENDOR_BY_TYPE.items()}
-_TYPE_BY_VENDOR.update(nvidia="cuda", amd="cuda")
+_TYPE_BY_VENDOR.update(nvidia="cuda", amd="cuda", metax="cuda")
 
 
 def profile_torch_device(profile: DeviceProfile) -> torch.device:
@@ -95,6 +95,11 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
         else:
             vendor = "nvidia"
             try:
+                # mcPyTorch uses the CUDA API and reports CUDA-compatible SM
+                # numbers. The device name identifies the actual vendor.
+                name = torch.cuda.get_device_name(index).strip().lower()
+                if name.startswith(("metax", "mxc")):
+                    return DeviceProfile(vendor="metax", index=index)
                 major, minor = torch.cuda.get_device_capability(index)
                 arch = f"sm{major}{minor}"
             except (RuntimeError, AssertionError):

@@ -231,6 +231,10 @@ def test_dense_lowering_matches_manual_masked_softmax_with_and_without_causal():
 
 
 def _has_flashinfer() -> bool:
+    from phyai.kernel.device import probe_device
+
+    if not torch.cuda.is_available() or probe_device("cuda").vendor != "nvidia":
+        return False
     try:
         import flashinfer.prefill  # noqa: F401
 
@@ -240,7 +244,7 @@ def _has_flashinfer() -> bool:
 
 
 flashinfer_only = pytest.mark.skipif(
-    not _has_flashinfer(), reason="requires flashinfer-python"
+    not _has_flashinfer(), reason="requires the NVIDIA FlashInfer backend"
 )
 
 

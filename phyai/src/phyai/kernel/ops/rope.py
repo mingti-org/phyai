@@ -109,6 +109,22 @@ def _aiter(facts, params):
     return rope
 
 
+def _triton_rounded(facts, params):
+    from phyai.layers.rotary_embedding import gather_cos_sin
+    from phyai_kernel.triton.rotary_embedding import apply_rope_precomputed
+
+    interleave = bool(facts.lookup("attrs.interleave"))
+    fallback = _eager(facts, params)
+
+    def rope(positions, q, k, cos_sin_cache):
+        if q.dtype != k.dtype:
+            return fallback(positions, q, k, cos_sin_cache)
+        cos, sin = gather_cos_sin(cos_sin_cache, positions, interleave=interleave)
+        return apply_rope_precomputed(q, k, cos, sin, interleave, round_input=True)
+
+    return rope
+
+
 def _eager(facts, params):
     # Import during preparation. The rotation helpers live with the layer's
     # other public RoPE math; reusing them here keeps the eager kernel and
@@ -150,6 +166,21 @@ def register(catalog: Catalog) -> None:
                 when=AITER_ROPE,
                 prepare=_aiter,
                 metadata={"package": "aiter"},
+            ),
+            Impl(
+                kernel_id="phyai_kernel.rope",
+                op="rope",
+                priority=Priority.OPTIMIZED,
+                when=all_of(
+                    device.vendor == "metax",
+                    lib.has("phyai_kernel"),
+                    dtype.input.in_({"bf16", "fp16"}),
+                    shape.head_dim > 0,
+                    shape.head_dim % 2 == 0,
+                    shape.rotary_dim == shape.head_dim,
+                ),
+                prepare=_triton_rounded,
+                metadata={"package": "phyai-kernel"},
             ),
             Impl(
                 kernel_id="eager.rope",

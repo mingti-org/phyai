@@ -128,6 +128,8 @@ uv pip install phyai phyai-ext \
 
 **Hygon BW1000 (experimental):** see the [Hygon BW1000 installation guide](https://phyai.mintlify.app/deployment/hygon-dcu).
 
+**MetaX MACA (experimental):** see the [MetaX MACA installation guide](docs/deployment/metax-maca.mdx).
+
 ## Quantization
 
 PhyAI supports post-training quantization (PTQ) when loading an unquantized

@@ -123,8 +123,12 @@ ASCEND = Vendor(
     example_arch="ascend910b",
 )
 
+METAX = Vendor(name="metax", series="xcore", example_arch="xcore1000")
+
 #: Canonical vendors by name.
-VENDORS: dict[str, Vendor] = {vendor.name: vendor for vendor in (NVIDIA, AMD, ASCEND)}
+VENDORS: dict[str, Vendor] = {
+    vendor.name: vendor for vendor in (NVIDIA, AMD, ASCEND, METAX)
+}
 
 #: Rejected vendor spellings and the canonical name to suggest. Used only to
 #: build error messages; never accepted silently.
@@ -140,6 +144,7 @@ VENDOR_SUGGESTIONS = {
 __all__ = [
     "AMD",
     "ASCEND",
+    "METAX",
     "NVIDIA",
     "VENDORS",
     "VENDOR_SUGGESTIONS",

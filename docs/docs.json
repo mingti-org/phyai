@@ -126,7 +126,8 @@
               "deployment/server-gateway",
               "deployment/parallel-serving",
               "deployment/amd-rocm",
-              "deployment/hygon-dcu"
+              "deployment/hygon-dcu",
+              "deployment/metax-maca"
             ]
           },
           {
@@ -257,7 +258,8 @@
                 "zh/deployment/server-gateway",
                 "zh/deployment/parallel-serving",
                 "zh/deployment/amd-rocm",
-                "zh/deployment/hygon-dcu"
+                "zh/deployment/hygon-dcu",
+                "zh/deployment/metax-maca"
             ]
           },
           {

@@ -9,9 +9,24 @@ from phyai.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-#: Import name -> distribution name, where they differ.
+MCFLASHINFER_PREFILLS = {
+    (half, head_dim): (
+        "mcflashinfer"
+        if (half, head_dim) == ("bf16", 256)
+        else f"mcflashinfer_prefill_{half}_{head_dim}"
+    )
+    for half in ("bf16", "fp16")
+    for head_dim in (64, 128, 256)
+}
+_MCFLASHINFER_AOT_PREFILLS = {
+    name: signature for signature, name in MCFLASHINFER_PREFILLS.items()
+}
+_MCFLASHINFER_AOT_LIBS = {*_MCFLASHINFER_AOT_PREFILLS, "mcflashinfer_norm"}
+
+#: Library fact name -> distribution name, where they differ.
 _DISTRIBUTIONS = {
     "flashinfer": "flashinfer-python",
+    **dict.fromkeys(_MCFLASHINFER_AOT_LIBS, "flashinfer"),
     "phyai_kernel": "phyai-kernel",
     "fla": "flash-linear-attention",
     "flash_qla": "flash-qla",
@@ -25,8 +40,31 @@ _DELEGATED_PROBES = {"aiter": "phyai_kernel.aiter.availability"}
 _probes: dict[str, bool] = {}
 
 
+def _mcflashinfer_aot_available(name: str) -> bool:
+    # Both distributions use the flashinfer import namespace.
+    if not _distribution_version("mcflashinfer") or _distribution_version("flashinfer"):
+        return False
+
+    from flashinfer.jit import env
+
+    uri = "norm"
+    if name in _MCFLASHINFER_AOT_PREFILLS:
+        import torch
+        from flashinfer.jit import get_batch_prefill_uri
+        from flashinfer.prefill import BatchPrefillWithPagedKVCacheWrapper
+
+        if not callable(BatchPrefillWithPagedKVCacheWrapper):
+            return False
+        half, head_dim = _MCFLASHINFER_AOT_PREFILLS[name]
+        dt = torch.bfloat16 if half == "bf16" else torch.float16
+        uri = get_batch_prefill_uri(
+            "fa2", dt, dt, dt, torch.int32, head_dim, head_dim, 0, False, False, False
+        )
+    return (env.FLASHINFER_AOT_DIR / uri / f"{uri}.so").is_file()
+
+
 def library_available(name: str) -> bool:
-    """Return whether a library imports, memoized for the process lifetime."""
+    """Return whether a library is usable, memoized for the process lifetime."""
 
     cached = _probes.get(name)
     if cached is not None:
@@ -34,7 +72,10 @@ def library_available(name: str) -> bool:
 
     try:
         probe = _DELEGATED_PROBES.get(name)
-        if probe is None:
+        if name in _MCFLASHINFER_AOT_LIBS:
+            if not _mcflashinfer_aot_available(name):
+                raise ImportError(f"{name} AOT kernel unavailable")
+        elif probe is None:
             importlib.import_module(name)
         elif not importlib.import_module(probe).available():
             raise ImportError(f"{probe}.available() returned False")

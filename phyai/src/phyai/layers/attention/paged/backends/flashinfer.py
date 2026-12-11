@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
+from phyai.layers.attention.enums import AttnLayout, AttnMode
 from phyai.layers.attention.paged.base import (
     PagedAttentionBackend,
     PagedAttentionLayerProto,
@@ -46,6 +47,7 @@ class FlashInferPagedBackend(PagedAttentionBackend):
         runner: "ModelRunner | None" = None,
         *,
         prefill_backend: str | None = None,
+        reserve_query_capacity: bool = False,
     ) -> None:
         del runner
         try:
@@ -69,6 +71,7 @@ class FlashInferPagedBackend(PagedAttentionBackend):
         # means the row was FlashInfer's general entry point, whose own
         # heuristic is spelled "auto".
         self._prefill_backend = prefill_backend or "auto"
+        self._reserve_query_capacity = reserve_query_capacity
 
     def supports_capture(self) -> bool:
         return True
@@ -119,6 +122,24 @@ class FlashInferPagedBackend(PagedAttentionBackend):
             paged_kv_indices_buf=self._paged_kv_indices_buf,
             paged_kv_last_page_len_buf=self._paged_kv_last_page_len_buf,
         )
+        if self._reserve_query_capacity:
+            # McFlashInfer caps the number of query rows at the first plan.
+            # Reserve the largest bucket before a shorter prefill can set it.
+            batch_offsets = torch.arange(max_batch_size + 1, dtype=torch.int32)
+            self._plan_into_static_buffers(
+                PagedAttnMetadata(
+                    mode=AttnMode.PREFILL,
+                    layout=AttnLayout.RAGGED_3D,
+                    batch_size=max_batch_size,
+                    num_query_tokens=max_num_tokens,
+                    cu_seqlens_q=batch_offsets * max_num_tokens // max_batch_size,
+                    paged_kv_indptr=batch_offsets,
+                    paged_kv_indices=torch.zeros(max_batch_size, dtype=torch.int32),
+                    paged_kv_last_page_len=torch.ones(
+                        max_batch_size, dtype=torch.int32
+                    ),
+                )
+            )
 
     def init_forward_metadata(self, meta: PagedAttnMetadata) -> PagedAttnPlanHandle:
         self._plan_into_static_buffers(meta)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from phyai.kernel.facts import lib, attrs, dtype, device
+from phyai.kernel.facts import lib, attrs, dtype, device, shape
 from phyai.kernel.opspec import Impl, OpSpec, Priority
 from phyai.kernel.registry import Catalog
 from phyai.kernel.predicate import all_of
@@ -48,6 +48,17 @@ def _aiter(function_name: str):
         from phyai_kernel.aiter import activation as module
 
         return getattr(module, function_name)
+
+    return prepare
+
+
+def _triton_gated(activation: str):
+    def prepare(facts, params):
+        from functools import partial
+
+        from phyai_kernel.triton.gated_activation import gated_activation
+
+        return partial(gated_activation, activation=activation)
 
     return prepare
 
@@ -126,18 +137,33 @@ def register(catalog: Catalog) -> None:
     catalog.register_many(
         tuple(
             Impl(
-                kernel_id=f"flashinfer.activation.{function_name}",
+                kernel_id=f"{package}.activation.{function_name}",
                 op="activation",
                 priority=Priority.OPTIMIZED + 2,
-                when=all_of(FLASHINFER_GATED, attrs.activation == activation),
-                prepare=_flashinfer(function_name),
+                when=all_of(eligible, attrs.activation == activation),
+                prepare=prepare,
                 metadata={
-                    "package": "flashinfer",
+                    "package": package,
                     "activation": activation,
                     "gated": True,
                 },
             )
             for activation, function_name in FLASHINFER_KERNELS
+            for package, eligible, prepare in (
+                ("flashinfer", FLASHINFER_GATED, _flashinfer(function_name)),
+                (
+                    "phyai_kernel",
+                    all_of(
+                        device.vendor == "metax",
+                        lib.has("phyai_kernel"),
+                        attrs.gated,
+                        dtype.input.in_({"bf16", "fp16"}),
+                        shape.hidden > 0,
+                        shape.hidden % 2 == 0,
+                    ),
+                    _triton_gated(activation),
+                ),
+            )
         )
         + tuple(
             Impl(

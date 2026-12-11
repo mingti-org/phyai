@@ -67,9 +67,13 @@ def test_gelu_rows_preserve_exact_vs_tanh_semantics(
         ("fp32", "torch.activation.t5_gelu"),
     ),
 )
-def test_t5_gelu_selection(dtype, kernel_id):
-    selector = Selector(build_catalog(), device="cuda")
-    selection = selector.select(
+def test_t5_gelu_selection(dtype, kernel_id, monkeypatch):
+    monkeypatch.setattr(
+        "phyai.kernel.selector.library_facts",
+        lambda names: {f"lib.{name}": True for name in names},
+    )
+    selector = Selector(build_catalog(), device="nvidia:sm80")
+    selection = selector.explain(
         KernelQuery.build(
             "activation",
             dtype={"input": dtype},
@@ -77,4 +81,4 @@ def test_t5_gelu_selection(dtype, kernel_id):
             attrs={"activation": "t5_gelu", "gated": False},
         )
     )
-    assert selection.kernel_id == kernel_id
+    assert selection.selected == kernel_id
