@@ -5,9 +5,13 @@ from __future__ import annotations
 import base64
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 import unicodedata
 
 import torch
+
+if TYPE_CHECKING:
+    from PIL.Image import Image as PILImage
 
 # The pattern and special-token ordering follow the released BAAI UNIS tokenizer.
 # Copyright 2025 BAAI. and/or its affiliates. SPDX-License-Identifier: Apache-2.0
@@ -23,6 +27,18 @@ SCENE_SYSTEM_PROMPT = (
     "workspace. Your task is to generate the high-quality initial observation containing "
     "3 views with one full size view on top and two half size views side by side at the "
     "bottom. You should keep the consistency across different views. Image Style: Real."
+)
+
+# Transfer prompt from Xiaomi-Robotics-U0's Apache-2.0 inference configs.
+TRANSFER_SYSTEM_PROMPT = (
+    "You are an advanced controllable image generation model. You will be provided with "
+    "a scene description and a grid of monocular depth maps from multiple viewpoints "
+    "(where pixel intensity represents distance from the camera - brighter means closer, "
+    "darker means farther). The depth maps are arranged in a grid layout. Your objective "
+    "is to generate a corresponding grid of photorealistic images that strictly respect "
+    "the 3D geometry defined by each depth map. The output canvas is one horizontally "
+    "concatenated multi-view image. You should keep the consistency across different "
+    "views in the grid."
 )
 
 
@@ -115,27 +131,31 @@ class U0TextProcessor:
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Build X2I CFG prompts that share one serialized reference image."""
         self._validate_prompt(prompt)
-        if codes.ndim != 2 or codes.dtype != torch.int64 or not codes.numel():
-            raise ValueError("Expected a nonempty two-dimensional int64 code grid.")
-        if ((codes < 0) | (codes >= 131072)).any().item():
-            raise ValueError("Reference codes must be in [0, 131072).")
-        height, width = codes.shape
-        prefix = self.encode(X2I_PREFIX)
-        prefix += [self.special_tokens["<|image start|>"]]
-        prefix += self.encode(f"{height}*{width}")
-        prefix += [self.special_tokens["<|image token|>"]]
-        rows = (codes.detach().cpu() + 151854).tolist()
-        for index, row in enumerate(rows):
-            if index:
-                prefix.append(self.special_tokens["<|extra_200|>"])
-            prefix.extend(row)
-        prefix.append(self.special_tokens["<|image end|>"])
+        prefix = self.encode(X2I_PREFIX) + self._reference_tokens(codes)
         conditional = prefix + self.encode(prompt + X2I_SUFFIX)
         unconditional = prefix + self.encode(X2I_SUFFIX)
         return (
             torch.tensor([conditional], dtype=torch.int64),
             torch.tensor([unconditional], dtype=torch.int64),
         )
+
+    def _reference_tokens(self, codes: torch.Tensor) -> list[int]:
+        """Serialize a reference code grid with the released image delimiters."""
+        if codes.ndim != 2 or codes.dtype != torch.int64 or not codes.numel():
+            raise ValueError("Expected a nonempty two-dimensional int64 code grid.")
+        if ((codes < 0) | (codes >= 131072)).any().item():
+            raise ValueError("Reference codes must be in [0, 131072).")
+        height, width = codes.shape
+        tokens = [self.special_tokens["<|image start|>"]]
+        tokens += self.encode(f"{height}*{width}")
+        tokens.append(self.special_tokens["<|image token|>"])
+        rows = (codes.detach().cpu() + 151854).tolist()
+        for index, row in enumerate(rows):
+            if index:
+                tokens.append(self.special_tokens["<|extra_200|>"])
+            tokens.extend(row)
+        tokens.append(self.special_tokens["<|image end|>"])
+        return tokens
 
     def header_mapping(self) -> dict[str, list[int]]:
         """Derive the scheduler's dimension-header mappings from the vocabulary."""
@@ -158,23 +178,87 @@ class U0TextProcessor:
             torch.tensor([self.encode(prefix + suffix)], dtype=torch.int64),
         )
 
+    def build_transfer_inputs(
+        self, prompt: str, codes: torch.Tensor, *, image_style: str = "real"
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Build the AR Transfer prompts with a depth image in both CFG branches."""
+        self._validate_prompt(prompt)
+        if image_style not in ("real", "simulator"):
+            raise ValueError("Transfer image style must be 'real' or 'simulator'.")
+        prefix = f"<|extra_203|>{TRANSFER_SYSTEM_PROMPT}"
+        scene = (
+            f" Image Style: {image_style.capitalize()}. Scene Description: {prompt} "
+        )
+        suffix = self._reference_tokens(codes) + self.encode("<|extra_100|>")
+        return (
+            torch.tensor([self.encode(prefix + scene) + suffix], dtype=torch.int64),
+            torch.tensor([self.encode(prefix) + suffix], dtype=torch.int64),
+        )
 
-def reference_image_pixels(path: str | Path) -> torch.Tensor:
+
+def reference_image_pixels(
+    path: str | Path, *, da3_model_path: str | None = None
+) -> torch.Tensor:
     """Resize one reference to the official area and return normalized RGB pixels."""
     import numpy as np
     from PIL import Image
 
     with Image.open(path) as image:
-        aspect_ratio = image.width / image.height
-        height = int((1024 * 1024 / aspect_ratio) ** 0.5)
-        width = int(height * aspect_ratio)
-        height = ((height + 8) // 16) * 16
-        width = ((width + 8) // 16) * 16
-        if not height or not width:
-            raise ValueError("Reference aspect ratio is too extreme for the U0 grid.")
-        rgb = image.convert("RGB").resize((width, height), Image.Resampling.BICUBIC)
+        rgb = image.convert("RGB")
+    if da3_model_path is not None:
+        rgb = _transfer_depth_triptych(rgb, da3_model_path)
+    aspect_ratio = rgb.width / rgb.height
+    height = int((1024 * 1024 / aspect_ratio) ** 0.5)
+    width = int(height * aspect_ratio)
+    height = ((height + 8) // 16) * 16
+    width = ((width + 8) // 16) * 16
+    if not height or not width:
+        raise ValueError("Reference aspect ratio is too extreme for the U0 grid.")
+    rgb = rgb.resize((width, height), Image.Resampling.BICUBIC)
     pixels = torch.tensor(np.asarray(rgb) / 127.5 - 1.0, dtype=torch.float32)
     return pixels.permute(2, 0, 1).unsqueeze(0)
+
+
+def _transfer_depth_triptych(image: PILImage, model_path: str) -> PILImage:
+    """Convert three horizontal RGB views to the released Transfer depth format."""
+    import numpy as np
+    from PIL import Image
+
+    if image.width < 3:
+        raise ValueError("RGB Transfer expects three horizontally arranged views.")
+    try:
+        from depth_anything_3.api import DepthAnything3
+    except ImportError as exc:
+        raise ImportError(
+            "RGB Transfer requires Depth Anything 3 and its optional dependencies."
+        ) from exc
+
+    width = image.width // 3
+    cuts = (0, width, 2 * width, image.width)
+    views = [
+        image.crop((left, 0, right, image.height))
+        for left, right in zip(cuts[:-1], cuts[1:], strict=True)
+    ]
+    model = DepthAnything3.from_pretrained(model_path).to("cuda:0").eval()
+    with torch.inference_mode():
+        depths = np.asarray(model.inference(image=views, process_res=504).depth)
+    if depths.ndim != 3 or depths.shape[0] != len(views):
+        raise RuntimeError("Depth Anything 3 must return one depth map per view.")
+
+    triptych = Image.new("RGB", image.size)
+    for left, view, depth in zip(cuts[:-1], views, depths, strict=True):
+        if not depth.size or not np.isfinite(depth).all():
+            raise RuntimeError("Depth Anything 3 returned an invalid depth map.")
+        resized = Image.fromarray(depth.astype(np.float32)).resize(
+            view.size, Image.Resampling.BILINEAR
+        )
+        inverse = 1.0 / np.maximum(np.asarray(resized), 1e-8)
+        span = inverse.max() - inverse.min()
+        gray = np.zeros_like(inverse, dtype=np.uint8)
+        if span >= 1e-8:
+            gray = ((inverse - inverse.min()) / span * 255).astype(np.uint8)
+        triptych.paste(Image.fromarray(gray), (left, 0))
+    return triptych
 
 
 def visual_codes(tokens: torch.Tensor) -> torch.Tensor:
@@ -192,24 +276,24 @@ def visual_codes(tokens: torch.Tensor) -> torch.Tensor:
 
 
 def scene_visual_codes(tokens: torch.Tensor) -> torch.Tensor:
-    """Extract the complete Scene Gen image and its model-selected grid."""
+    """Extract a complete multi-view image and its model-selected grid."""
     if tokens.ndim != 1 or tokens.dtype != torch.int64:
         raise ValueError("Generated tokens must be a one-dimensional int64 tensor.")
     ids = tokens.detach().cpu()
     starts = (ids == 151852).nonzero().flatten()
     if starts.numel() != 1 or int(ids[-1]) != 151853:
-        raise ValueError("Expected one complete Scene Gen image ending at EOI.")
+        raise ValueError("Expected one complete multi-view image ending at EOI.")
     start = int(starts[0])
     # A released dimension header has at most three digits on either side of '*'.
     header = ids[start + 1 : start + 9].tolist()
     if 151851 not in header:
-        raise ValueError("Missing Scene Gen dimension header.")
+        raise ValueError("Missing multi-view image dimension header.")
     end = header.index(151851)
     symbols = {15 + digit: str(digit) for digit in range(10)} | {9: "*"}
     shape = "".join(symbols.get(token, "?") for token in header[:end])
     match = re.fullmatch(r"([1-9][0-9]{0,2})\*([1-9][0-9]{0,2})", shape)
     if match is None:
-        raise ValueError("Invalid Scene Gen dimension header.")
+        raise ValueError("Invalid multi-view image dimension header.")
     height, width = map(int, match.groups())
     return _visual_grid(ids[start + end + 2 : -1], height, width)
 

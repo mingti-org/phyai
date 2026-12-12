@@ -34,12 +34,14 @@ def engine_config(dtype: torch.dtype):
     )
 
 
-def encode_reference(image_path: Path, checkpoint: Path) -> torch.Tensor:
+def encode_reference(
+    image_path: Path, checkpoint: Path, *, da3_model_path: str | None = None
+) -> torch.Tensor:
     """Encode the prepared reference and release the vision model before generation."""
     from phyai.engine import EngineArgs, EngineCore
     from phyai.models.xiaomi_u0 import U0VisionArgs
 
-    pixels = reference_image_pixels(image_path)
+    pixels = reference_image_pixels(image_path, da3_model_path=da3_model_path)
     core = EngineCore(
         EngineArgs(
             plugin="xiaomi_u0_encode",
@@ -62,36 +64,66 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--vision-tokenizer-dir", type=Path)
-    parser.add_argument("--task", choices=("t2i", "x2i", "scene-gen"))
+    parser.add_argument("--task", choices=("t2i", "x2i", "scene-gen", "transfer"))
     parser.add_argument("--prompt", required=True)
     parser.add_argument(
-        "--reference-image", type=Path, help="Edit this RGB image using the prompt."
+        "--reference-image", type=Path, help="Reference image for X2I or Transfer."
     )
     parser.add_argument(
         "--robot-arm-type", help="Robot for Scene Gen (default: AgiBot G1)."
+    )
+    parser.add_argument(
+        "--input-image-type",
+        choices=("depth", "rgb"),
+        help="Transfer reference type (default: depth). RGB requires Depth Anything 3.",
+    )
+    parser.add_argument(
+        "--image-style",
+        choices=("real", "simulator"),
+        help="Transfer output style (default: real).",
+    )
+    parser.add_argument(
+        "--da3-model-path", help="Local directory or Hub model ID for RGB Transfer."
     )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--max-new-tokens",
         type=int,
-        help="Default: 8192 for Scene Gen, 4169 otherwise.",
+        help="Default: 8192 for Scene Gen and Transfer, 4169 otherwise.",
     )
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
     task = args.task or ("x2i" if args.reference_image is not None else "t2i")
     scene_gen = task == "scene-gen"
-    if (task == "x2i") != (args.reference_image is not None):
+    transfer = task == "transfer"
+    multi_view = scene_gen or transfer
+    if (task in ("x2i", "transfer")) != (args.reference_image is not None):
         parser.error(
-            "--reference-image is required for x2i and exclusive to that task."
+            "--reference-image is required for x2i and transfer and only valid for those tasks."
         )
     if args.robot_arm_type is not None and not scene_gen:
         parser.error("--robot-arm-type requires --task scene-gen.")
+    if not transfer and any(
+        arg is not None
+        for arg in (args.input_image_type, args.image_style, args.da3_model_path)
+    ):
+        parser.error(
+            "--input-image-type, --image-style and --da3-model-path require --task transfer."
+        )
+    if args.da3_model_path is not None and args.input_image_type != "rgb":
+        parser.error("--da3-model-path requires --input-image-type rgb.")
+    image_style = args.image_style or "real"
+    da3_model_path = (
+        args.da3_model_path or "depth-anything/DA3-LARGE-1.1"
+        if args.input_image_type == "rgb"
+        else None
+    )
     if args.max_new_tokens is None:
-        args.max_new_tokens = 8192 if scene_gen else 4169
+        args.max_new_tokens = 8192 if multi_view else 4169
     if args.max_new_tokens <= 0:
         parser.error("--max-new-tokens must be positive.")
-    if not scene_gen and args.max_new_tokens < 4169:
+    if not multi_view and args.max_new_tokens < 4169:
         parser.error("A complete fixed-grid image requires max-new-tokens >= 4169.")
     if (
         args.reference_image is not None or not args.prepare_only
@@ -108,6 +140,15 @@ def main() -> None:
     )
     if scene_gen:
         ids, unc = processor.build_scene_gen_inputs(args.prompt, robot_arm_type)
+    elif transfer:
+        reference_codes = encode_reference(
+            args.reference_image,
+            args.vision_tokenizer_dir,
+            da3_model_path=da3_model_path,
+        )
+        ids, unc = processor.build_transfer_inputs(
+            args.prompt, reference_codes, image_style=image_style
+        )
     elif args.reference_image is not None:
         reference_codes = encode_reference(
             args.reference_image, args.vision_tokenizer_dir
@@ -140,6 +181,12 @@ def main() -> None:
     }
     if scene_gen:
         record["robot_arm_type"] = robot_arm_type
+    if transfer:
+        record.update(
+            input_image_type=args.input_image_type or "depth", image_style=image_style
+        )
+        if da3_model_path is not None:
+            record["da3_model_path"] = da3_model_path
     if reference_codes is not None:
         np.save(args.output_dir / "reference_codes.npy", reference_codes.numpy())
         record["reference_image"] = str(args.reference_image)
@@ -180,6 +227,7 @@ def main() -> None:
                 max_new_tokens=args.max_new_tokens,
                 seed=args.seed,
                 scene_gen=scene_gen,
+                transfer=transfer,
             )
         )
         torch.cuda.synchronize()
@@ -192,10 +240,10 @@ def main() -> None:
             unconditional_cached_tokens=result.unconditional_cached_tokens,
         )
         report_path.write_text(json.dumps(record, indent=2) + "\n")
-        if scene_gen:
+        if multi_view:
             if result.stop_reason != "image_end" or result.replay:
                 raise RuntimeError(
-                    f"Scene Gen stopped with {result.stop_reason!r} before completing an image."
+                    f"{task} stopped with {result.stop_reason!r} before completing an image."
                 )
             codes = scene_visual_codes(result.generated_ids)
             record["image_grid_shape"] = list(codes.shape)
