@@ -113,6 +113,15 @@ def _aiter_bf16(facts, params):
     return gemm
 
 
+def _metax_bf16(facts, params):
+    from phyai_kernel.triton.metax_gemm import bf16_linear
+
+    def gemm(layer, x, bias):
+        return bf16_linear(x, layer.weight, bias)
+
+    return gemm
+
+
 def _torch_fp8_per_tensor(facts, params):
     from phyai.layers.linear.backends.torch import gemm_fp8_per_tensor
 
@@ -345,6 +354,25 @@ def register(catalog: Catalog) -> None:
             ),
             prepare=_aiter_bf16,
             metadata={"package": "aiter", "note": "tgemm with tuned shapes"},
+        ),
+        Impl(
+            kernel_id="phyai_kernel.gemm.metax_bf16",
+            op="gemm",
+            priority=Priority.OPTIMIZED,
+            when=all_of(
+                device.vendor == "metax",
+                lib.has("phyai_kernel"),
+                lib.has("triton"),
+                quant.format == "bf16",
+                dtype.input == "bf16",
+                dtype.weight == "bf16",
+                dtype.output == "bf16",
+            ),
+            prepare=_metax_bf16,
+            metadata={
+                "package": "phyai-kernel",
+                "note": "C550 short projections with mcPyTorch fallback",
+            },
         ),
         # Torch.
         Impl(

@@ -8,6 +8,7 @@ from typing import Mapping
 
 from phyai.utils import get_logger
 from phyai.kernel.facts import lib, attrs, dtype, shape, device
+from phyai.kernel.library import MCFLASHINFER_PREFILLS
 from phyai.kernel.opspec import Impl, OpSpec, Priority, returns_instance
 from phyai.kernel.policy import PolicyError
 from phyai.kernel.registry import Catalog
@@ -108,6 +109,19 @@ AITER_PAGED = all_of(
 # SDPA supports padded layouts.
 SDPA_ATTENTION = attrs.layout == "padded"
 HYGON_BW1000 = (device.vendor == "amd") & (device.arch == "gfx936")
+METAX_FLASH_ATTENTION = all_of(
+    device.vendor == "metax",
+    lib.has("flash_attn"),
+    dtype.input.in_(HALF_FLOATS),
+    same(dtype.input, dtype.key, dtype.value),
+    shape.head_dim.in_({32, 64, 72, 96, 128, 192, 256}),
+    shape.tokens > 0,
+    shape.kv_tokens > 0,
+    attrs.mask_kind.is_none(),
+    attrs.has_attn_bias != True,
+    attrs.sliding_window.is_none(),
+    attrs.logits_soft_cap.is_none(),
+)
 
 # FlashInfer GDN supports the declared NVIDIA generations and dtype contract.
 # Activations are bf16-only: the fp16 decode kernel writes a wrong recurrent
@@ -160,6 +174,10 @@ ATTENTION_SDPA_CLS = (
 ATTENTION_HYGON_CLS = (
     "phyai.layers.attention.nocache.backends.hygon",
     "HygonAttentionBackend",
+)
+ATTENTION_METAX_CLS = (
+    "phyai.layers.attention.nocache.backends.metax",
+    "MetaXAttentionBackend",
 )
 ATTENTION_EAGER_CLS = (
     "phyai.layers.attention.nocache.backends.eager",
@@ -365,6 +383,14 @@ def register(catalog: Catalog) -> None:
                 prepare=_backend_prepare(ATTENTION_HYGON_CLS),
                 metadata={"package": "torch"},
             ),
+            Impl(
+                kernel_id="metax.attention",
+                op="attention",
+                priority=Priority.OPTIMIZED + 1,
+                when=METAX_FLASH_ATTENTION,
+                prepare=_backend_prepare(ATTENTION_METAX_CLS),
+                metadata={"package": "flash-attn"},
+            ),
             # Paged-KV attention.
             Impl(
                 kernel_id="flashinfer.attention_paged",
@@ -373,6 +399,31 @@ def register(catalog: Catalog) -> None:
                 when=FLASHINFER_PAGED,
                 prepare=_backend_prepare(PAGED_FLASHINFER_CLS),
                 metadata={"package": "flashinfer"},
+            ),
+            Impl(
+                kernel_id="mcflashinfer.attention_paged",
+                op="attention_paged",
+                priority=Priority.OPTIMIZED + 2,
+                when=all_of(
+                    device.vendor == "metax",
+                    attrs.layout == "paged",
+                    any_of(
+                        *(
+                            all_of(
+                                lib.has(name),
+                                dtype.input == half,
+                                shape.head_dim == dim,
+                            )
+                            for (half, dim), name in MCFLASHINFER_PREFILLS.items()
+                        )
+                    ),
+                ),
+                prepare=_backend_prepare(
+                    PAGED_FLASHINFER_CLS,
+                    prefill_backend="fa2",
+                    reserve_query_capacity=True,
+                ),
+                metadata={"package": "mcflashinfer", "prefill_backend": "fa2"},
             ),
             Impl(
                 kernel_id="aiter.attention_paged",
@@ -434,7 +485,7 @@ def register(catalog: Catalog) -> None:
                 priority=Priority.OPTIMIZED,
                 when=all_of(
                     lib.has("fla"),
-                    device.vendor == "nvidia",
+                    device.vendor.in_({"nvidia", "metax"}),
                     dtype.input.in_(HALF_FLOATS),
                 ),
                 prepare=_backend_prepare(GDN_FLA_CLS),

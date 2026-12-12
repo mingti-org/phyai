@@ -72,6 +72,7 @@ def test_implementations_are_ordered_best_first_whatever_the_registration_order(
     assert [item.kernel_id for item in rows] == [
         "aiter.rmsnorm",
         "flashinfer.rmsnorm",
+        "mcflashinfer.rmsnorm",
         "phyai_kernel.rmsnorm",
         "torch.rmsnorm",
     ]
@@ -180,7 +181,15 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
     """The selector must import only what eligibility actually depends on."""
     assert catalog.libraries() == {
         "aiter",
+        "flash_attn",
         "flashinfer",
+        "mcflashinfer",
+        "mcflashinfer_norm",
+        "mcflashinfer_prefill_bf16_64",
+        "mcflashinfer_prefill_bf16_128",
+        "mcflashinfer_prefill_fp16_64",
+        "mcflashinfer_prefill_fp16_128",
+        "mcflashinfer_prefill_fp16_256",
         "phyai_kernel",
         "triton",
         "fla",
@@ -192,6 +201,7 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
         "flashinfer",
         "humming",
         "phyai_kernel",
+        "triton",
     }
     assert catalog.libraries("attention_gdn") == {"flashinfer", "fla", "flash_qla"}
     assert set(catalog.match_ids("flashinfer.gemm.*")) == {
@@ -209,9 +219,11 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
 
 ATTENTION_BACKENDS = {
     "flashinfer.attention": attention_ops.ATTENTION_FLASHINFER_CLS,
+    "metax.attention": attention_ops.ATTENTION_METAX_CLS,
     "sdpa.attention": attention_ops.ATTENTION_SDPA_CLS,
     "eager.attention": attention_ops.ATTENTION_EAGER_CLS,
     "flashinfer.attention_paged": attention_ops.PAGED_FLASHINFER_CLS,
+    "mcflashinfer.attention_paged": attention_ops.PAGED_FLASHINFER_CLS,
     "sdpa.attention_paged": attention_ops.PAGED_SDPA_CLS,
     "flashinfer.attention_gdn": attention_ops.GDN_FLASHINFER_CLS,
     "fla.attention_gdn": attention_ops.GDN_FLA_CLS,

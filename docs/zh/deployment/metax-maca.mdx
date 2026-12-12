@@ -1,0 +1,147 @@
+---
+title: "沐曦 MACA（实验性）"
+description: "在沐曦 GPU 上安装 PhyAI 与 McFlashInfer，并验证 PI0.5 推理。"
+---
+
+本指南适用于 Linux 上的单卡 PI0.5 推理。PhyAI 通过 mcPyTorch 的 `cuda`
+接口访问沐曦 GPU。PI0.5 的语言前缀和动作专家使用 McFlashInfer 分页预填充，
+SigLIP 视觉塔使用 MACA 版 FlashAttention。
+
+| 算子 | 沐曦后端及支持条件 |
+| --- | --- |
+| 分页注意力 | McFlashInfer FA2 支持 BF16、FP16，头维度 64、128、256，以及因果和非因果预填充。每个精度和头维度组合需有对应的 AOT 算子。 |
+| 非分页注意力 | MACA 版 FlashAttention 支持 BF16、FP16 的填充批次和变长打包输入，头维度为 32、64、72、96、128、192、256。带显式掩码、注意力偏置、滑动窗口或 logits soft cap 的输入走现有参考路径。 |
+| RMSNorm 和融合残差相加 | McFlashInfer `norm.so` 支持 BF16、FP16 的标准和 Gemma 两种变体。输入和权重精度需一致，宽度需为 8 的倍数。 |
+| AdaRMSNorm | mcTriton 支持 BF16、FP16、FP32 的输入和调制张量，宽度不超过 8192。 |
+| RoPE 和门控激活 | mcTriton 支持 BF16、FP16 的全维 RoPE，以及门控 GELU、tanh GELU 和 SiLU，沿用 Torch 的中间舍入顺序。 |
+| BF16 GEMM | mcTriton 处理 `M` 为 10、50、100、200，`N` 为 512、1024、2048 且 `K = 32` 的短输入投影，以及 `(M, N, K) = (50, 32, 1024)` 的输出投影。支持偏置，累加使用 FP32。其他形状使用 mcPyTorch。 |
+
+如果调用者用 `sdpa_kernel` 关闭 FlashAttention，填充批次会采用指定的 PyTorch SDPA 后端。
+
+## 准备 MACA 环境
+
+准备可访问沐曦 GPU 的 MACA 环境、Python 3.12、相互匹配的 mcPyTorch、
+mcTorchVision 和 mcTriton、CMake，以及支持 C++20 的编译器。用 `mx-smi` 和
+`torch.cuda.get_device_name(0)` 确认设备可见。SDK 安装包见[沐曦开发者门户](https://developer.metax-tech.com/)。
+
+真机验证使用 x86-64 Linux 上的单张 C550 64 GB，环境为 MACA 3.10.2.6、
+mcPyTorch 2.10.0、mcTriton 3.6.0、MACA 版 FlashAttention 2.6.3 和
+McFlashInfer 0.2.6 AOT wheel。镜像未附带 MACA 版 FlashAttention 时，可以从
+[mcPyTorch SDK 安装包](https://developer.metax-tech.com/api/client/document/preview/535/C500_mcPyTorchUserGuide_CN.html)获取。
+
+安装与当前 mcPyTorch 匹配的 McFlashInfer AOT wheel。该 wheel 的包名为
+`flashinfer`，PI0.5 的分页图模式需要 BF16 256×256 的 FA2 批量预填充算子。
+[McFlashInfer 官方构建说明](https://github.com/MetaX-MACA/McFlashInfer#build)提供了默认 AOT 算子的构建和打包步骤。
+请在独立的 MACA 环境中使用该 wheel，确保 `flashinfer` 导入来自沐曦版本。
+
+```bash
+python -m pip install /path/to/flashinfer-*.whl
+```
+
+## 从源码安装 PhyAI
+
+在 PhyAI 源码目录中，用 pip 安装 MACA 依赖清单。默认工作区锁文件解析的是
+NVIDIA 软件包。以下命令用约束文件保留当前环境中已安装的沐曦 Torch、TorchVision 和 Triton。
+
+```bash
+cp phyai/pyproject_metax.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_metax.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_metax.toml phyai-utils-tools/pyproject.toml
+
+constraints=$(mktemp)
+python -m pip list --format=freeze | grep -Ei '^(torch|torchvision|triton)==' > "$constraints"
+python -m pip install -c "$constraints" -e ./phyai -e ./phyai-kernel \
+  -e ./phyai-ext -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+## 验证 GPU 算子并运行 PI0.5
+
+注意力测试覆盖可见 KV 页数变化、矩形因果输入和变长打包偏移更新，并检查普通执行与图重放。
+归一化、RoPE、门控激活和短投影测试会变更图重放的输入，再与 Torch 输出对照。
+安装 `pytest` 后运行以下命令。
+
+```bash
+python -m pytest -q phyai/tests/kernel/test_metax_attention.py phyai/tests/kernel/test_metax_operators.py
+```
+
+用本地 PI0.5 checkpoint 和两路相机的合成输入，先运行普通推理，再运行图重放。
+确认两种模式都能完成模型初始化并输出动作。
+
+```bash
+PHYAI_USE_CUDA_GRAPH=0 python examples/pi05/run_pi05.py \
+  --checkpoint /path/to/pi05_base --num-images 2 --raw
+PHYAI_USE_CUDA_GRAPH=1 python examples/pi05/run_pi05.py \
+  --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+缺少 AOT 算子时，可以用 SDPA 做普通推理。运行时设置 `PHYAI_USE_CUDA_GRAPH=0`，
+因为标准分页 SDPA 后端在图重放时要求序列偏移固定。
+
+## C550 分页注意力基线
+
+计时使用固定种子的随机权重，批量为 1，BF16，两路相机，91 个语言 token，
+10 步去噪。每次先预热 20 次，再同步计时 50 次 `Engine.step`。第二组交换数学
+SDPA 普通执行和 McFlashInfer 图重放的运行顺序。
+
+| 模式 | p50，毫秒 | p95，毫秒 |
+| --- | ---: | ---: |
+| 数学 SDPA 普通执行 | 353.47–356.46 | 358.08–360.41 |
+| McFlashInfer 普通执行 | 261.36 | 263.72 |
+| McFlashInfer CUDA Graph | 74.91–74.93 | 75.01–75.24 |
+
+图模式下，PyTorch 峰值预留显存为 8,150 MiB。依次用 2、13、91、200、2 个有效
+语言 token 对照数学 SDPA，随机权重的最大相对 L2 误差为 0.173%。使用训练过的
+RLinf LIBERO-SFT 权重和同样的合成输入时，最大相对 L2 误差为 1.24%，
+该组 McFlashInfer 普通执行和图重放的输出逐元素一致。
+
+## C550 扩展算子实测
+
+第一轮算子扩展沿用相同的随机权重、输入和同步计时方式，CUDA Graph 的 p50
+从 74.89–74.95 ms 降到 **56.62–56.66 ms**。对照数学 SDPA，随机权重的最大相对
+L2 误差为 0.174%，训练权重配合成输入为 0.966%，后者有个别元素超出逐元素容差。
+对照分页注意力图模式基线，这两个误差分别为 0.170% 和 1.008%。两帧 LIBERO 初始
+观测与该基线的逐元素对照均通过，最大相对 L2 误差为 0.287%。
+
+最终版沿用同一计时方法，CUDA Graph p50 为 **56.56–56.64 ms**，p95 为
+**56.64–57.40 ms**。固定随机种子的权重与数学 SDPA 对照时，最大相对 L2 误差
+为 0.172%。PyTorch 峰值预留显存为 7,976 MiB。使用训练权重和同样的合成输入时，
+对照数学 SDPA 的最大相对 L2 误差为 0.990%，8,000 个元素中有 8 个超出
+`atol=rtol=0.02`。与上一轮扩展算子的图模式相比，最大相对 L2 误差为 0.220%，
+全部元素均满足该容差。两帧 LIBERO 初始观测与分页注意力基线的对照也都满足容差。
+
+GEMM 的形状选择在沐曦后端内完成。复测时，两组权重的整模图重放输出均与计时版本
+逐元素一致。
+
+## C550 全仓回归
+
+上游基线和沐曦版使用同一张 C550、同一套 MACA 环境，按根 `pyproject.toml` 的
+默认 pytest 范围执行。平台不匹配的用例按各自的测试条件跳过。
+
+| 代码版本 | 通过 | 失败 | 跳过 |
+| --- | ---: | ---: | ---: |
+| 上游 `b4e6fe7` | 1,840 | 288 | 155 |
+| 沐曦适配版 | 1,902 | 250 | 177 |
+
+沐曦版的 250 个失败用例都在上游复现。两项 AdaRMSNorm `torch.compile` 参考用例
+在两个版本上均通过。
+
+## LIBERO-Object 闭环评测
+
+C550 在分页注意力基线下使用 [RLinf LIBERO-SFT 权重](https://huggingface.co/RLinf/RLinf-Pi05-LIBERO-SFT/tree/45ccfcc4e28634f1576ebf78cab0fbe2fd82432d)
+完成了 100 回合闭环评测，**成功 95 回合**。每项任务取前 10 个初始状态，使用两路
+256 × 256 相机，每次预测 10 个动作，去噪 10 步，执行 5 个动作后重规划。
+一个 GPU 推理进程服务五个 MuJoCo 3.3.0 仿真进程，渲染使用 CPU OSMesa。
+
+字母汤任务成功 9/10，牛奶任务成功 6/10，其余八项任务均为 10/10。五个未成功的回合
+都达到 280 步上限。2,897 次同步 `Engine.step` 的 p50/p95 为 67.23/67.96 ms。
+两次初始相机观测与数学 SDPA 对照时，最大相对 L2 误差为 0.271%。
+
+第一轮算子扩展在每项任务上各跑 1 回合，10 个回合全部成功。最终版沿用基线的权重和
+100 个初始状态，**成功 96/100 回合**。牛奶任务成功 6/10，其余九项任务均为 10/10。
+四个未成功的回合都达到 280 步上限。按初始状态逐项对照，最终版新增了 3 个成功回合，
+也有 2 个此前成功的回合转为失败。2,837 次同步 `Engine.step` 的 p50/p95 为
+**49.17/50.04 ms**。
+
+将 GEMM 分派移入沐曦后端后，在每项任务的第一个初始状态上复跑了一个回合。
+10 个回合均成功，成功状态、步数和推理调用次数都与完整评测中的相应回合一致。

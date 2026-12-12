@@ -37,6 +37,7 @@ def _precomputed_rope_kernel(
     DIM: tl.constexpr,
     INTERLEAVE: tl.constexpr,
     BLOCK: tl.constexpr,
+    ROUND_INPUT: tl.constexpr,
 ):
     token = tl.program_id(0)
     batch = token // SEQUENCE
@@ -85,13 +86,27 @@ def _precomputed_rope_kernel(
     sin_second = tl.load(
         sin_ptr + sin_base + second * sin_stride_d, mask=valid, other=0
     ).to(tl.float32)
-    # Explicit rounding also survives Inductor's reconstruction of launch options.
-    out_first = libdevice.add_rn(
-        libdevice.mul_rn(x_first, cos_first), libdevice.mul_rn(-x_second, sin_first)
-    )
-    out_second = libdevice.add_rn(
-        libdevice.mul_rn(x_second, cos_second), libdevice.mul_rn(x_first, sin_second)
-    )
+    if ROUND_INPUT:
+        dt = q_ptr.dtype.element_ty
+        cos_first = cos_first.to(dt).to(tl.float32)
+        cos_second = cos_second.to(dt).to(tl.float32)
+        sin_first = sin_first.to(dt).to(tl.float32)
+        sin_second = sin_second.to(dt).to(tl.float32)
+        out_first = (x_first * cos_first).to(dt).to(tl.float32) + (
+            -x_second * sin_first
+        ).to(dt).to(tl.float32)
+        out_second = (x_second * cos_second).to(dt).to(tl.float32) + (
+            x_first * sin_second
+        ).to(dt).to(tl.float32)
+    else:
+        # Explicit rounding survives Inductor's reconstruction of launch options.
+        out_first = libdevice.add_rn(
+            libdevice.mul_rn(x_first, cos_first), libdevice.mul_rn(-x_second, sin_first)
+        )
+        out_second = libdevice.add_rn(
+            libdevice.mul_rn(x_second, cos_second),
+            libdevice.mul_rn(x_first, sin_second),
+        )
     q_out_base = token * Q_HEADS * DIM + (pair // half) * DIM
     k_out_base = token * K_HEADS * DIM + (k_pair // half) * DIM
     tl.store(q_out_ptr + q_out_base + first, out_first, mask=q_mask)
@@ -107,6 +122,8 @@ def apply_rope_precomputed(
     cos: torch.Tensor,
     sin: torch.Tensor,
     interleave: bool = True,
+    *,
+    round_input: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Rotate ``(S,H,D)`` or ``(B,S,H,D)`` Q/K in one CUDA launch.
 
@@ -114,6 +131,7 @@ def apply_rope_precomputed(
     dimensions are supported without input copies. Cosine and sine broadcast
     to ``(*q.shape[:-2], D)``; outputs are contiguous and retain each input's
     dtype. Products and sums use separate FP32 rounding, with FMA disabled.
+    Set ``round_input`` to match eager input-dtype rounding of the cache and products.
     """
     if q.ndim not in (3, 4) or k.ndim != q.ndim:
         raise ValueError("Q/K must both have rank 3 or rank 4")
@@ -129,6 +147,8 @@ def apply_rope_precomputed(
         for value in tensors
     ):
         raise ValueError("RoPE supports float16, bfloat16, and float32 tensors")
+    if round_input and q.dtype != k.dtype:
+        raise ValueError("Intermediate rounding requires matching Q/K dtypes")
 
     q_out = torch.empty(q.shape, dtype=q.dtype, device=q.device)
     k_out = torch.empty(k.shape, dtype=k.dtype, device=k.device)
@@ -163,6 +183,7 @@ def apply_rope_precomputed(
         dim,
         interleave,
         block,
+        round_input,
         num_warps=4,
         enable_fp_fusion=False,
     )

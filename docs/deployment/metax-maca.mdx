@@ -1,0 +1,169 @@
+---
+title: "MetaX MACA (experimental)"
+description: "Install PhyAI with McFlashInfer and check PI0.5 on a MetaX GPU."
+---
+
+This guide targets single-GPU PI0.5 inference on Linux with MACA. PhyAI uses
+mcPyTorch's `cuda` device API. The PI0.5 language prefix and action expert use
+McFlashInfer paged prefill. The SigLIP vision tower uses MACA FlashAttention.
+
+| Operation | Eligible MetaX implementation |
+| --- | --- |
+| Paged attention | McFlashInfer FA2 for BF16 or FP16 and head dimensions 64, 128, and 256, with or without causal masking. Each dtype and head dimension requires its own AOT kernel. |
+| Cacheless attention | MACA FlashAttention for padded or packed BF16 and FP16 inputs at head dimensions 32, 64, 72, 96, 128, 192, and 256. Additive bias, explicit masks, sliding windows, and logits soft caps use the existing reference paths. |
+| RMSNorm and fused residual add | McFlashInfer `norm.so` for BF16 or FP16, with matching affine dtype and widths divisible by eight. Both the standard and Gemma variants are supported. |
+| AdaRMSNorm | mcTriton for BF16, FP16, or FP32 inputs and modulation at widths up to 8192. |
+| RoPE and gated activations | mcTriton for BF16 and FP16 full-head RoPE and gated GELU, tanh GELU, and SiLU, retaining Torch's intermediate rounding. |
+| BF16 GEMM | mcTriton for short input projections `(M, N, K)` with `M` of 10, 50, 100, or 200, `N` of 512, 1024, or 2048, and `K = 32`, plus the `(50, 32, 1024)` output projection. These paths use FP32 accumulation and support a bias. Other shapes use mcPyTorch. |
+
+Padded attention also honors an explicit PyTorch SDPA backend choice. With
+FlashAttention disabled through `sdpa_kernel`, it uses the configured SDPA path.
+
+## Prepare the MACA environment
+
+Use a MACA environment with access to the GPU, Python 3.12, matching mcPyTorch,
+mcTorchVision, and mcTriton builds, CMake, and a C++20 compiler. Check that `mx-smi` and
+`torch.cuda.get_device_name(0)` report your MetaX device. See the
+[MetaX developer portal](https://developer.metax-tech.com/) for SDK packages.
+
+The verified stack used a single C550 64 GB on x86-64 Linux with MACA 3.10.2.6,
+mcPyTorch 2.10.0, mcTriton 3.6.0, MACA FlashAttention 2.6.3, and the
+McFlashInfer 0.2.6 AOT wheel. Install the MACA build of FlashAttention from the
+[mcPyTorch SDK bundle](https://developer.metax-tech.com/api/client/document/preview/535/C500_mcPyTorchUserGuide_CN.html)
+if the image does not include it.
+
+Install a McFlashInfer AOT wheel built against the mcPyTorch in your environment.
+The wheel is distributed as `flashinfer`. PI0.5 requires the FA2 BF16 256×256
+batch prefill kernel for its paged graph path. Use the
+[McFlashInfer build instructions](https://github.com/MetaX-MACA/McFlashInfer#build)
+to package the AOT kernels and install the wheel in a fresh MACA environment.
+
+```bash
+python -m pip install /path/to/flashinfer-*.whl
+```
+
+## Install PhyAI from source
+
+In the PhyAI checkout, use the MACA manifests with pip. The standard workspace
+lockfile resolves the NVIDIA packages. The constraints below preserve the vendor
+Torch, TorchVision, and Triton builds already installed in the active environment.
+
+```bash
+cp phyai/pyproject_metax.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_metax.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_metax.toml phyai-utils-tools/pyproject.toml
+
+constraints=$(mktemp)
+python -m pip list --format=freeze | grep -Ei '^(torch|torchvision|triton)==' > "$constraints"
+python -m pip install -c "$constraints" -e ./phyai -e ./phyai-kernel \
+  -e ./phyai-ext -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+## Check the GPU kernels and run PI0.5
+
+The attention test checks eager execution and graph replay with changing paged
+KV metadata, rectangular causal inputs, and packed offsets. The operator test
+checks normalization, RoPE, gated activations, and short GEMMs against Torch
+after changing the input tensors between replays. Install `pytest` to run the checks.
+
+```bash
+python -m pytest -q phyai/tests/kernel/test_metax_attention.py phyai/tests/kernel/test_metax_operators.py
+```
+
+Use a local PI0.5 checkpoint and synthetic two-camera observations to check eager
+inference first, then graph replay. Check the startup logs for
+successful model initialization and action output in both modes.
+
+```bash
+PHYAI_USE_CUDA_GRAPH=0 python examples/pi05/run_pi05.py \
+  --checkpoint /path/to/pi05_base --num-images 2 --raw
+PHYAI_USE_CUDA_GRAPH=1 python examples/pi05/run_pi05.py \
+  --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+If the AOT kernel is absent, PhyAI can use SDPA in eager mode. Use
+`PHYAI_USE_CUDA_GRAPH=0` for that reference run because the standard SDPA paged
+backend requires fixed sequence offsets during graph replay.
+
+## C550 paged-attention baseline
+
+The timing run used batch size 1, BF16, two cameras, 91 language tokens, and
+10 denoising steps with seed-fixed random weights. Each measurement used 20
+warmups and 50 synchronized `Engine.step` calls. The second group reversed
+the order of the SDPA eager and McFlashInfer graph runs.
+
+| Mode | p50, ms | p95, ms |
+| --- | ---: | ---: |
+| Math SDPA eager | 353.47–356.46 | 358.08–360.41 |
+| McFlashInfer eager | 261.36 | 263.72 |
+| McFlashInfer CUDA Graph | 74.91–74.93 | 75.01–75.24 |
+
+The graph run reserved 8,150 MiB of PyTorch GPU memory. Across language
+lengths of 2, 13, 91, 200, and 2, the maximum relative L2 error against math
+SDPA was 0.173% for the random weights. With the trained RLinf LIBERO-SFT
+weights and the same synthetic inputs, it was 1.24%. McFlashInfer eager and
+graph outputs matched exactly in the trained-weight run.
+
+## C550 operator coverage results
+
+With the same random weights, prompts, and synchronized timing procedure, the
+additional operators reduced CUDA Graph p50 from 74.89–74.95 ms to
+**56.62–56.66 ms** in the first expansion. Against math SDPA, the maximum relative L2 error was
+0.174% for random weights and 0.966% for the trained checkpoint on synthetic
+inputs. Some elements in the trained-checkpoint comparison exceeded the
+elementwise tolerance. Against the paged-attention graph baseline, the
+corresponding relative errors were 0.170% and 1.008%. Both initial LIBERO
+observations passed the elementwise comparison against that graph, with a
+maximum relative L2 error of 0.287%.
+
+With the final operator set and the same timing procedure, CUDA Graph p50 was
+**56.56–56.64 ms** and p95 was **56.64–57.40 ms**. The seed-fixed random-weight
+outputs had a maximum relative L2 error of 0.172% against math SDPA. Peak
+reserved GPU memory was 7,976 MiB. The trained checkpoint on the same synthetic
+inputs had a maximum relative L2 error of 0.990% against math SDPA, with 8 of
+8,000 elements outside `atol=rtol=0.02`. Against the prior graph with expanded
+operators, the error was 0.220% and all elements met that tolerance. Both initial
+LIBERO observations met the tolerance against the paged-attention baseline.
+
+The MetaX dispatcher picks GEMM shapes inside its own backend. The dispatcher
+recheck reproduced the measured graph outputs bit for bit with random and trained weights.
+
+## Full regression on C550
+
+Both checkouts ran the default pytest paths from the root `pyproject.toml` in
+the same MACA environment, with the test suite's platform skip conditions.
+
+| Source | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Upstream `b4e6fe7` | 1,840 | 288 | 155 |
+| MetaX adaptation | 1,902 | 250 | 177 |
+
+Each of the 250 failures in the MetaX run also failed upstream. Both
+AdaRMSNorm `torch.compile` reference cases passed in each run.
+
+## LIBERO-Object evaluation
+
+With the paged-attention baseline, PI0.5 completed **95 of 100** closed-loop
+episodes on the C550 with the
+[RLinf LIBERO-SFT checkpoint](https://huggingface.co/RLinf/RLinf-Pi05-LIBERO-SFT/tree/45ccfcc4e28634f1576ebf78cab0fbe2fd82432d).
+Each task used its first ten initial states, two 256 × 256 cameras, a 10-action
+horizon, 10 denoising steps, and replanning after every five actions. One GPU
+process served five MuJoCo 3.3.0 workers with CPU OSMesa rendering.
+
+Alphabet soup succeeded in 9 of 10 episodes and milk in 6 of 10. The other
+eight tasks succeeded in all ten episodes. All five unsuccessful episodes
+reached the 280-step cap. Synchronized `Engine.step` p50/p95 was 67.23/67.96 ms
+across 2,897 calls. The maximum relative L2 error against math SDPA on two
+initial camera observations was 0.271%.
+
+The first operator expansion passed all ten episodes in a one-state-per-task
+smoke test. The final operator set used the same checkpoint and all 100 initial
+states from the baseline. It completed **96 of 100** episodes. Milk succeeded in
+6 of 10 episodes, and the other nine tasks succeeded in all ten. The four misses
+reached the 280-step cap. The same initial states produced three additional
+successes and two additional misses. Synchronized `Engine.step` p50/p95 was
+**49.17/50.04 ms** across 2,837 calls.
+
+After isolating GEMM dispatch, a rerun on the first initial state of each task
+matched the success, step count, and inference call count in all ten episodes.

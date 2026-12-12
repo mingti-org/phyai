@@ -16,7 +16,6 @@ from phyai.kernel.predicate import all_of, any_of, implies
 
 NVIDIA = device.vendor == "nvidia"
 NVIDIA_FLASHINFER = lib.has("flashinfer") & NVIDIA
-NVIDIA_TRITON = lib.has("phyai_kernel") & NVIDIA
 AMD_AITER = all_of(
     device.vendor == "amd",
     lib.has("phyai_kernel"),
@@ -181,6 +180,14 @@ RMSNORM_SILU_MUL = OpSpec(
 FLASHINFER_RMSNORM = all_of(
     NVIDIA_FLASHINFER, dtype.input == "bf16", dtype.weight == "bf16"
 )
+MCFLASHINFER_RMSNORM = all_of(
+    device.vendor == "metax",
+    lib.has("mcflashinfer_norm"),
+    shape.hidden > 0,
+    shape.hidden % 8 == 0,
+    dtype.input.in_({"bf16", "fp16"}),
+    dtype.weight == dtype.input,
+)
 
 # The fused form also requires a bf16 residual tensor.
 FLASHINFER_RMSNORM_ADD = all_of(FLASHINFER_RMSNORM, dtype.residual == "bf16")
@@ -199,7 +206,9 @@ AITER_RMSNORM = all_of(
     AMD_AITER, dtype.input.in_({"bf16", "fp16"}), dtype.weight == dtype.input
 )
 
-TRITON_NORM = all_of(NVIDIA_TRITON, dtype.input.in_(TRITON_FLOATS))
+TRITON_NORM_INPUT = lib.has("phyai_kernel") & dtype.input.in_(TRITON_FLOATS)
+TRITON_NORM = TRITON_NORM_INPUT & NVIDIA
+PORTABLE_TRITON_NORM = TRITON_NORM_INPUT & device.vendor.in_({"nvidia", "metax"})
 RMSNORM_LAYOUT = any_of(attrs.rank.is_none(), attrs.rank.in_({2, 3}))
 
 
@@ -219,13 +228,14 @@ def _rmsnorm_flattened(function):
 def _flashinfer_rmsnorm(facts, params):
     from flashinfer.norm import rmsnorm, gemma_rmsnorm
 
-    if _gemma(facts):
-        # Gemma's CUDA JIT fallback accepts 2-D input even though its CuTe
-        # implementation supports 3-D input. Keep both paths compatible.
-        if facts.lookup("attrs.rank") == 3:
-            return _rmsnorm_flattened(gemma_rmsnorm)
-        return gemma_rmsnorm
-    return rmsnorm
+    gemma = _gemma(facts)
+    function = gemma_rmsnorm if gemma else rmsnorm
+    # McFlashInfer AOT and the Gemma CUDA JIT fallback take 2-D activations.
+    if facts.lookup("device.vendor") == "metax" or (
+        gemma and facts.lookup("attrs.rank") == 3
+    ):
+        return _rmsnorm_flattened(function)
+    return function
 
 
 def _flashinfer_rmsnorm_add(facts, params):
@@ -237,6 +247,26 @@ def _flashinfer_rmsnorm_add(facts, params):
         # Normalize the in-place CUDA operation to the declared tuple result.
         result = fused(x, residual, weight, eps)
         return (x, residual) if result is None else result
+
+    return wrapped
+
+
+def _mcflashinfer_rmsnorm_add(facts, params):
+    fused = _flashinfer_rmsnorm_add(facts, params)
+    fallback = _torch_rmsnorm_add(facts, params)
+
+    def wrapped(x, residual, weight, eps):
+        if (
+            x.shape != residual.shape
+            or not x.is_contiguous()
+            or not residual.is_contiguous()
+            or not weight.is_contiguous()
+            or x.untyped_storage().data_ptr() == residual.untyped_storage().data_ptr()
+        ):
+            return fallback(x, residual, weight, eps)
+        width = x.shape[-1]
+        fused(x.view(-1, width), residual.view(-1, width), weight, eps)
+        return x, residual
 
     return wrapped
 
@@ -472,7 +502,9 @@ def register(catalog: Catalog) -> None:
                 kernel_id="phyai_kernel.rmsnorm_cast_affine",
                 op="rmsnorm_cast_affine",
                 priority=Priority.OPTIMIZED,
-                when=all_of(TRITON_NORM, RMSNORM_LAYOUT, dtype.input == dtype.weight),
+                when=all_of(
+                    PORTABLE_TRITON_NORM, RMSNORM_LAYOUT, dtype.input == dtype.weight
+                ),
                 prepare=_triton_rmsnorm_cast_affine,
                 params={"weight": matches_activation()},
             ),
@@ -497,6 +529,14 @@ def register(catalog: Catalog) -> None:
                 when=all_of(FLASHINFER_RMSNORM, RMSNORM_LAYOUT),
                 prepare=_flashinfer_rmsnorm,
                 # Allocate gamma in the activation dtype.
+                params={"weight": matches_activation()},
+            ),
+            Impl(
+                kernel_id="mcflashinfer.rmsnorm",
+                op="rmsnorm",
+                priority=Priority.OPTIMIZED + 2,
+                when=all_of(MCFLASHINFER_RMSNORM, RMSNORM_LAYOUT),
+                prepare=_flashinfer_rmsnorm,
                 params={"weight": matches_activation()},
             ),
             Impl(
@@ -535,10 +575,22 @@ def register(catalog: Catalog) -> None:
                 params={"weight": matches_activation()},
             ),
             Impl(
+                kernel_id="mcflashinfer.rmsnorm_add",
+                op="rmsnorm_add",
+                priority=Priority.OPTIMIZED + 2,
+                when=all_of(
+                    MCFLASHINFER_RMSNORM,
+                    dtype.residual == dtype.input,
+                    shape.tokens > 0,
+                ),
+                prepare=_mcflashinfer_rmsnorm_add,
+                params={"weight": matches_activation()},
+            ),
+            Impl(
                 kernel_id="phyai_kernel.rmsnorm_add",
                 op="rmsnorm_add",
                 priority=Priority.OPTIMIZED,
-                when=all_of(TRITON_NORM, dtype.residual.in_(TRITON_FLOATS)),
+                when=all_of(PORTABLE_TRITON_NORM, dtype.residual.in_(TRITON_FLOATS)),
                 prepare=_triton_rmsnorm_add,
                 params={"weight": any_float()},
             ),
@@ -583,7 +635,7 @@ def register(catalog: Catalog) -> None:
                 kernel_id="phyai_kernel.channel_l2_norm",
                 op="channel_l2_norm",
                 priority=Priority.OPTIMIZED,
-                when=all_of(TRITON_NORM, attrs.fused_compatible),
+                when=all_of(PORTABLE_TRITON_NORM, attrs.fused_compatible),
                 prepare=_triton_channel_l2_norm,
                 params={"weight": any_float(), "bias": any_float()},
             ),
@@ -602,7 +654,16 @@ def register(catalog: Catalog) -> None:
                 op="adarmsnorm",
                 priority=Priority.OPTIMIZED,
                 when=any_of(
-                    TRITON_NORM, all_of(AMD_TRITON, dtype.input.in_(TRITON_FLOATS))
+                    TRITON_NORM,
+                    all_of(AMD_TRITON, dtype.input.in_(TRITON_FLOATS)),
+                    all_of(
+                        device.vendor == "metax",
+                        lib.has("phyai_kernel"),
+                        shape.hidden > 0,
+                        shape.hidden <= 8192,
+                        dtype.input.in_(TRITON_FLOATS),
+                        dtype.modulation.in_(TRITON_FLOATS),
+                    ),
                 ),
                 prepare=_triton_adarmsnorm,
             ),
