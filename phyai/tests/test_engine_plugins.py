@@ -23,12 +23,14 @@ model_modules = {
     "phyai.models.qwen_image_21.main_qwen_image_21",
     "phyai.models.minicpm_gr00t.main_minicpm_gr00t",
     "phyai.models.dreamzero.main_dreamzero",
+    "phyai.models.wan22_wm.main_wan22_wm",
 }
 assert model_modules.isdisjoint(sys.modules)
 assert "pi05" in Engine.registered()
 assert "cosmos3_staged" in Engine.registered()
 assert "qwen_image_21" in Engine.registered()
 assert "dreamzero" in Engine.registered()
+assert "wan22_wm" in Engine.registered()
 
 assert EngineCore.plugin_class("pi05").name == "pi05"
 assert "phyai.models.pi05.main_pi05" in sys.modules
@@ -44,6 +46,10 @@ assert "phyai.models.qwen_image_21.main_qwen_image_21" in sys.modules
 
 assert EngineCore.plugin_class("dreamzero").name == "dreamzero"
 assert "phyai.models.dreamzero.main_dreamzero" in sys.modules
+assert "phyai.models.wan22_wm.main_wan22_wm" not in sys.modules
+
+assert EngineCore.plugin_class("wan22_wm").name == "wan22_wm"
+assert "phyai.models.wan22_wm.main_wan22_wm" in sys.modules
 """
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(sys.path)
