@@ -1,0 +1,74 @@
+---
+title: "Xiaomi U0 Transfer"
+description: "在 PhyAI 中使用 Xiaomi-Robotics-U0-4B，将三视角逆深度图或 RGB 三联图转换为多视角 RGB 场景。"
+---
+
+向 Xiaomi-Robotics-U0-4B 提供一段场景描述和一张从左到右拼接的三视角图。你可以直接输入逆深度三联图，也可以输入 RGB 三联图，由 Depth Anything 3（DA3）估计深度。PhyAI 输出一张横向拼接的多视角 RGB 图，尺寸由模型决定。
+
+## 使用逆深度三联图
+
+按[文生图指南](/zh/models/xiaomi-u0/text-to-image#准备模型)准备 PhyAI 环境和 U0 权重。下载小米的[毛巾逆深度三联图](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/transfer/towel_depth_triptych.png)，保存到仓库根目录，文件名为 `towel_depth_triptych.png`。逆深度图中，越亮的像素代表越近的表面。
+
+在仓库根目录运行以下命令，并使用新的输出目录或空目录。
+
+```bash
+U0_TRANSFER_PROMPT=$(cat <<'EOF'
+Workspace: Black granite slab with polished, reflective surface and thin silver metal edge visible on the left side.
+Task objects: Beige towel with soft, looped texture and brown border, partially folded, located at the center of the workspace. Black robotic arm with metallic joints and matte plastic housing, gripping the towel near the right edge of the workspace.
+Irrelevant objects: Dark brown woven basket with matte texture and visible wicker pattern, positioned near the left edge of the workspace.
+Lighting: Even overhead lighting casting soft shadows, creating glossy reflections on the floor tiles and subtle highlights on the robot arm's metallic surfaces.
+Background: Distant white tiled floor with glossy finish and visible grout lines, reflecting overhead lighting.
+EOF
+)
+
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task transfer \
+  --input-image-type depth \
+  --reference-image ./towel_depth_triptych.png \
+  --prompt "$U0_TRANSFER_PROMPT" \
+  --output-dir ./outputs/u0-transfer-depth \
+  --seed 42
+```
+
+示例使用单张 CUDA GPU，关闭 CUDA Graph，并为 FlashInfer 分配 1 GiB 工作区。默认的 `--image-style real` 生成写实风格的画面，你也可以用 `--image-style simulator` 指定仿真风格。如果生成在图像结束前达到 8192 个 token 的上限，可以增大 `--max-new-tokens`，并换一个输出目录重试。
+
+## 使用 RGB 三联图
+
+在 PhyAI 环境中安装[可选的 DA3 依赖](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md#rgb-transfer-depth-setup-optional)。默认模型为 `depth-anything/DA3-LARGE-1.1`。运行下方命令前，把 `U0_DA3_CHECKPOINT` 设为本地 DA3 权重目录。在同一个终端继续操作，以复用上一步的场景描述。
+
+下面以上一步生成的 RGB 图为输入。你也可以用 `--reference-image` 指定自己的横向 RGB 三联图。DA3 会先把三个视角转换成逆深度图，再交给视觉编码器。
+
+```bash
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --no-sync python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task transfer \
+  --input-image-type rgb \
+  --da3-model-path "$U0_DA3_CHECKPOINT" \
+  --reference-image ./outputs/u0-transfer-depth/image.png \
+  --prompt "$U0_TRANSFER_PROMPT" \
+  --output-dir ./outputs/u0-transfer-rgb \
+  --seed 42
+```
+
+## 查看输出
+
+打开输出目录中的 `image.png` 查看结果。`generation.json` 中的 `stop_reason=image_end` 表示生成到达图像结束位置。`image_grid_shape` 按高、宽记录 token 网格，`image_size` 按宽、高记录解码后的图像尺寸。
+
+如果只想在生成前保存 `reference_codes.npy`、`input_ids.npy` 和 `unconditional_ids.npy`，可加上 `--prepare-only` 并使用另一个空目录。该模式仍会运行视觉编码器，使用 RGB 输入时也会运行 DA3。
+
+## Thor 示例
+
+两种输入都在 NVIDIA Jetson Thor 上使用 FlashInfer 和 seed 42 验证通过。两次生成均在 4152 个 token 后到达 `image_end`，输出一张 1776 × 592 的 RGB PNG。
+
+### 逆深度输入
+
+![使用逆深度输入生成的三个视角，画面中有机械夹爪、米色毛巾和深色工作台](../../../images/models/xiaomi-u0/transfer-depth.webp)
+
+### RGB 输入与 DA3
+
+![将上方 RGB 三联图经 DA3 估计深度后，重新生成的毛巾与机械夹爪场景](../../../images/models/xiaomi-u0/transfer-rgb.webp)

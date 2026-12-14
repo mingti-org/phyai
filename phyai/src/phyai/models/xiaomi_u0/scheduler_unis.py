@@ -171,7 +171,7 @@ class _Branch:
 class UNISGenerationScheduler(Scheduler):
     """Own CFG branches, processing, sampling and termination.
 
-    Supports fixed-grid T2I and X2I and model-selected grids for Scene Gen.
+    Supports fixed-grid T2I and X2I and model-selected grids for Scene Gen and Transfer.
     Image decode is separate.
     """
 
@@ -214,13 +214,15 @@ class UNISGenerationScheduler(Scheduler):
         the result accordingly. Returned CPU IDs exclude the prompt; the final
         sampled or replayed token is not fed back for another model forward.
         T2I and X2I require the complete image trailer before EOS. Scene Gen
-        stops at EOI or EOS. Captured processor scores remain distinct from
+        and Transfer stop at EOI or EOS. Captured processor scores remain distinct from
         constrained sampling scores.
         """
         if not self._ready:
             raise RuntimeError("Call setup before U0 generation.")
         if not isinstance(request, UNISGenerationRequest):
             raise TypeError("Expected UNISGenerationRequest.")
+        if request.scene_gen and request.transfer:
+            raise ValueError("Select either Scene Gen or Transfer for one request.")
         for ids in (request.input_ids, request.unconditional_ids):
             if ids.ndim != 2 or ids.shape[0] != 1 or ids.shape[1] < 2:
                 raise ValueError("U0 expects one nonempty unpadded token sequence.")
@@ -257,10 +259,10 @@ class UNISGenerationScheduler(Scheduler):
             runner.reset()
         device = self.runners[0].device
         conditional, unconditional = (_Branch(runner) for runner in self.runners)
-        fixed_grid = not request.scene_gen
+        fixed_grid = not (request.scene_gen or request.transfer)
         grid_size = 64 if fixed_grid else None
         processor = UnbatchedClassifierFreeGuidanceLogitsForVisualTokenWithDifferentialTopKProcessor(
-            guidance_scale=3.0 if fixed_grid else 2.0,
+            guidance_scale=2.0 if request.scene_gen else 3.0,
             model=unconditional,
             tokenizer=self.tokenizer,
             unconditional_ids=request.unconditional_ids.to(device),
@@ -343,7 +345,7 @@ class UNISGenerationScheduler(Scheduler):
                 generated.append(token)
                 if step % 64 == 0:
                     logger.info("U0 generation tokens=%d", len(generated))
-                if request.scene_gen and token == EOI:
+                if not fixed_grid and token == EOI:
                     reason = "image_end"
                     break
                 if token == EOS:

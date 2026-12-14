@@ -1,6 +1,6 @@
 # Xiaomi U0 image and scene generation
 
-Generate an image from text, edit a reference image, or generate a multi-view robot scene. PhyAI runs Xiaomi-Robotics-U0-4B with BF16 and FlashInfer paged attention. The native Emu3.5 encoder and decoder use the released FP32 weights.
+Generate an image from text, edit a reference image, generate a multi-view robot scene, or transfer depth observations to RGB. PhyAI runs Xiaomi-Robotics-U0-4B with BF16 and FlashInfer paged attention. The native Emu3.5 encoder and decoder use the released FP32 weights.
 
 You need one CUDA GPU, the repository runtime, and two local checkpoints:
 
@@ -74,8 +74,6 @@ Open `outputs/u0-stoneware/image.png`. The output directory also contains `refer
 
 Pass `--task scene-gen` and describe the robot workspace, objects, lighting, and background. The prompt requests one RGB image with one full-size view above two half-size views. The model determines the output dimensions.
 
-See the [scene generation guide](../../docs/models/xiaomi-u0/scene-generation.mdx) for a Thor sample and the output files.
-
 ```bash
 PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
 uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
@@ -89,6 +87,27 @@ uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
 ```
 
 Open `outputs/u0-scene/image.png` for the composite image. In `generation.json`, `image_end` indicates that generation reached the end of the image and `image_grid_shape` gives the token grid height and width. Scene Gen defaults to an 8192-token budget. Larger grids may need a higher `--max-new-tokens` setting and more GPU memory. Use `--prepare-only` to save the two prompts as token arrays without loading the model.
+
+## Transfer a multi-view observation to RGB
+
+See the [Transfer guide](../../docs/models/xiaomi-u0/transfer.mdx) for the Thor examples and the complete RGB input command.
+
+Pass `--task transfer` and a single horizontal triptych of inverse-depth maps with brighter pixels for nearer surfaces. The scene description and `--image-style real` or `--image-style simulator` control the appearance. Use the [official towel depth triptych](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/transfer/towel_depth_triptych.png) to try the example.
+
+```bash
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir /path/to/Xiaomi-Robotics-U0-4B \
+  --vision-tokenizer-dir /path/to/Emu3.5-VisionTokenizer \
+  --task transfer \
+  --reference-image /path/to/towel_depth_triptych.png \
+  --prompt "Workspace: A polished black granite slab. A robotic arm grips a beige towel, with a brown woven basket to the left. Lighting: Soft overhead light." \
+  --output-dir ./outputs/u0-transfer
+```
+
+The output `image.png` contains the RGB views on a single horizontal canvas. `generation.json` records the generated grid size and the `image_end` stop reason. The example defaults to 8192 generation tokens to limit KV cache allocation. Increase `--max-new-tokens` if generation reaches the limit before completing the image.
+
+For a horizontal RGB triptych, install the [optional Depth Anything 3 dependencies](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md#rgb-transfer-depth-setup-optional) into the PhyAI environment and add `--input-image-type rgb`. Use `uv run --no-sync` to keep those extra packages available. The default DA3 checkpoint is `depth-anything/DA3-LARGE-1.1`. Pass `--da3-model-path` to use a local copy. Both input types use the native vision encoder, including with `--prepare-only`.
 
 ## Text-to-image examples
 
@@ -116,12 +135,14 @@ To reproduce the camera or gripper, use its prompt in the generation command abo
 
 ## Supported configuration
 
-The example processes one request on one GPU with CUDA Graph disabled. T2I and X2I generate a fixed 64 × 64 output code grid with no-text classifier-free guidance at scale 3. For image editing, both guidance branches receive the reference image. Scene Gen uses scale 2 and samples the grid dimensions.
+The example processes one request on one GPU with CUDA Graph disabled. T2I and X2I generate a fixed 64 × 64 output code grid with no-text classifier-free guidance at scale 3. X2I and Transfer include the reference in both guidance branches. Scene Gen and Transfer sample the output dimensions and use guidance scales of 2 and 3 respectively.
 
 ## Validation
 
 On Thor, the native decoder passed a numerical comparison with the released decoder for one saved code grid. Each of the three prompts above produced a 1024 × 1024 image with seed 42, using FlashInfer and the native decoder.
 
 The 4:3 edit and a text-to-image regression both reached EOS after 4169 generated tokens on Thor. The edit encoded the reference as a 55 × 74 grid and saved a 1024 × 1024 RGB result.
+
+On Jetson Thor, Xiaomi's official towel depth triptych reached `image_end` after 4152 generated tokens and produced a 1776 × 592 RGB PNG with seed 42. Using that RGB triptych as input, DA3 generated inverse-depth maps for all three views. The subsequent RGB Transfer run also reached `image_end` after 4152 tokens and saved a 1776 × 592 RGB PNG.
 
 See the [full guide](../../docs/models/xiaomi-u0/text-to-image.mdx#validation) for a validation summary and links to the comparison results.
