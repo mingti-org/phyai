@@ -8,7 +8,12 @@ import torch
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from phyai.cache import KVCachePool
+from phyai.kernel import library
 from phyai.kernel.device import probe_device
+from phyai.kernel.ops import attention
+from phyai.kernel.registry import Catalog
+from phyai.kernel.selector import Selector
+from phyai.kernel.types import KernelQuery
 from phyai.layers.attention.enums import AttnLayout, AttnMode
 from phyai.layers.attention.nocache.base import AttnCtx
 from phyai.layers.attention.nocache.backends import hygon as nocache_hygon
@@ -179,3 +184,68 @@ def test_hygon_paged_replays_new_sequence_offsets(causal, use_extend):
         eager_ctx = replace(ctx, plan=backend.init_forward_metadata(meta))
         eager = backend.forward(layer, q, k, v, eager_ctx)
         torch.testing.assert_close(eager, expected, atol=0.02, rtol=0.02)
+
+
+def test_hygon_ragged_selection(monkeypatch):
+    monkeypatch.setattr(library, "_probes", {"flash_attn": True})
+    catalog = Catalog()
+    attention.register(catalog)
+    selector = Selector(catalog)
+    query = KernelQuery.build(
+        "attention",
+        device="amd:gfx936",
+        dtype={"input": "bf16", "key": "bf16", "value": "bf16"},
+        shape={
+            "tokens": 512,
+            "kv_tokens": 512,
+            "heads": 16,
+            "kv_heads": 16,
+            "head_dim": 72,
+        },
+        attrs={"layout": "ragged", "causal": False},
+        mode="capture",
+    )
+    assert selector.explain(query).selected == "hygon.attention"
+    windowed = replace(query, attrs={**dict(query.attrs), "sliding_window": 8})
+    assert selector.explain(windowed).selected == "eager.attention"
+    monkeypatch.setitem(library._probes, "flash_attn", False)
+    assert selector.explain(query).selected == "eager.attention"
+
+
+@pytest.mark.parametrize(
+    "head_dim,dtype,causal",
+    [
+        (64, torch.float16, True),
+        (72, torch.bfloat16, False),
+        (128, torch.bfloat16, False),
+    ],
+)
+@torch.inference_mode()
+def test_hygon_ragged_replays_new_offsets(head_dim, dtype, causal):
+    if probe_device("cuda").arch != "gfx936":
+        pytest.skip("Requires a Hygon gfx936 device.")
+    pytest.importorskip("flash_attn")
+    from phyai.layers.attention.nocache import Attention
+
+    layer = Attention(8, head_dim, causal=causal)
+    reference = Attention(8, head_dim, causal=causal, backend="eager")
+    qkv = torch.randn(96, 3, 8, head_dim, device="cuda", dtype=dtype)
+    q, k, v = qkv.unbind(1)
+    cu = torch.tensor([0, 48, 96], device="cuda", dtype=torch.int32)
+    cu_kv = cu.clone() if head_dim == 128 else None
+
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(stream):
+        layer(q, k, v, cu_seqlens_q=cu, cu_seqlens_kv=cu_kv)
+    torch.cuda.current_stream().wait_stream(stream)
+    assert {b.name for b in layer._resolved_backends.values()} == {"hygon"}
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        out = layer(q, k, v, cu_seqlens_q=cu, cu_seqlens_kv=cu_kv)
+    for boundary in (48, 32):
+        cu[1] = boundary
+        qkv.normal_()
+        graph.replay()
+        expected = reference(q, k, v, cu_seqlens_q=cu, cu_seqlens_kv=cu_kv)
+        torch.testing.assert_close(out, expected, atol=0.02, rtol=0.02)

@@ -109,6 +109,19 @@ AITER_PAGED = all_of(
 # SDPA supports padded layouts.
 SDPA_ATTENTION = attrs.layout == "padded"
 HYGON_BW1000 = (device.vendor == "amd") & (device.arch == "gfx936")
+HYGON_RAGGED_ATTENTION = all_of(
+    attrs.layout == "ragged",
+    lib.has("flash_attn"),
+    dtype.input.in_(HALF_FLOATS),
+    same(dtype.input, dtype.key, dtype.value),
+    shape.head_dim.in_({64, 72, 128}),
+    shape.tokens > 0,
+    shape.kv_tokens > 0,
+    attrs.mask_kind.is_none(),
+    attrs.has_attn_bias != True,
+    attrs.sliding_window.is_none(),
+    attrs.logits_soft_cap.is_none(),
+)
 METAX_FLASH_ATTENTION = all_of(
     device.vendor == "metax",
     lib.has("flash_attn"),
@@ -379,7 +392,9 @@ def register(catalog: Catalog) -> None:
                 kernel_id="hygon.attention",
                 op="attention",
                 priority=Priority.OPTIMIZED,
-                when=all_of(HYGON_BW1000, SDPA_ATTENTION),
+                when=all_of(
+                    HYGON_BW1000, any_of(SDPA_ATTENTION, HYGON_RAGGED_ATTENTION)
+                ),
                 prepare=_backend_prepare(ATTENTION_HYGON_CLS),
                 metadata={"package": "torch"},
             ),
