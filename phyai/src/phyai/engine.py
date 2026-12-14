@@ -64,6 +64,7 @@ _BUILTIN_PLUGIN_MODULES: dict[str, str] = {
     "lingbot_v2": "phyai.models.lingbot_v2.main_lingbotv2",
     "dreamzero": "phyai.models.dreamzero.main_dreamzero",
     "vpp2": "phyai.models.vpp2.main_vpp2",
+    "wan22_wm": "phyai.models.wan22_wm.main_wan22_wm",
     "xiaomi_u1": "phyai.models.xiaomi_u1.main_u1",
 }
 
