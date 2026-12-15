@@ -1,6 +1,6 @@
 ---
 title: "Hygon BW1000 (experimental)"
-description: "Install PhyAI on Hygon BW1000 and validate PI0.5 eager and graph inference."
+description: "Install PhyAI on Hygon BW1000 and validate PI0.5 and GR00T N1.7 eager and graph inference."
 ---
 
 This guide targets Linux x86-64 on Hygon BW1000 (gfx936) with DTK 26.04.
@@ -125,3 +125,16 @@ The BW1000 graph validation was run in a Python 3.11 DTK image with Torch 2.9
 and Triton 3.3. The commands above follow the repository's Python 3.12
 package requirements. Check the installation and run the validation script
 before deploying a new environment.
+
+## Run GR00T N1.7
+
+Graph replay uses the Hygon Flash Attention package installed above for
+variable-length vision sequences. Run the synthetic example with local model
+and processor files. Add `--no-cuda-graph` for eager execution.
+
+```bash
+python examples/gr00t/run_gr00t.py \
+  --checkpoint checkpoints/GR00T-N1.7-3B \
+  --processor-model-name-or-path checkpoints/Cosmos-Reason2-2B \
+  --embodiment-tag oxe_droid_relative_eef_relative_joint
+```

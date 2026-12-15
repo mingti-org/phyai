@@ -1,6 +1,6 @@
 ---
 title: "海光 BW1000（实验性）"
-description: "在海光 BW1000 上安装 PhyAI，并验证 PI0.5 普通推理和图重放。"
+description: "在海光 BW1000 上安装 PhyAI，并验证 PI0.5 和 GR00T N1.7 的普通推理和图重放。"
 ---
 
 本教程适用于 Linux x86-64、海光 BW1000（gfx936）和 DTK 26.04。
@@ -114,3 +114,15 @@ python -m pip install --no-index --find-links wheelhouse 'aiter==0.1.9' 'pandas=
 
 BW1000 图重放实测使用的是 Python 3.11 的 DTK 镜像和上述 Torch、Triton 版本。
 本教程的命令遵循仓库的 Python 3.12 安装要求。部署新环境前，请先执行安装检查和验证命令。
+
+## 运行 GR00T N1.7
+
+图重放需要上面安装的海光 Flash Attention 处理变长视觉序列。
+使用本地基础模型和 Cosmos 处理器文件运行合成输入。加上 `--no-cuda-graph` 可运行普通推理。
+
+```bash
+python examples/gr00t/run_gr00t.py \
+  --checkpoint checkpoints/GR00T-N1.7-3B \
+  --processor-model-name-or-path checkpoints/Cosmos-Reason2-2B \
+  --embodiment-tag oxe_droid_relative_eef_relative_joint
+```

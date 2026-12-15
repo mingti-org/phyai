@@ -5,6 +5,7 @@ from ctypes import CDLL
 from functools import cache
 from importlib.util import find_spec
 
+import torch
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from phyai.layers.attention.nocache.backends.sdpa import SdpaAttentionBackend
@@ -45,6 +46,29 @@ class HygonAttentionBackend(SdpaAttentionBackend):
             if self.sdp_backends[0] != SDPBackend.FLASH_ATTENTION:
                 raise RuntimeError("Hygon Flash Attention library is unavailable.")
             self.sdp_backends = [SDPBackend.FLASH_ATTENTION]
+
+    def forward(self, layer, q, k, v, ctx):
+        if ctx.mode.is_idle() or ctx.layout.is_padded():
+            return super().forward(layer, q, k, v, ctx)
+
+        from flash_attn import flash_attn_varlen_func
+
+        cu_q = ctx.cu_seqlens_q
+        if cu_q is None:
+            raise ValueError("Hygon ragged attention requires query offsets")
+        cu_kv = ctx.cu_seqlens_kv if ctx.cu_seqlens_kv is not None else cu_q
+        # Packed token counts bound each sequence without a host read during capture.
+        return flash_attn_varlen_func(
+            q,
+            k,
+            v,
+            cu_q.to(device=q.device, dtype=torch.int32).contiguous(),
+            cu_kv.to(device=q.device, dtype=torch.int32).contiguous(),
+            q.shape[0],
+            k.shape[0],
+            softmax_scale=layer.scale,
+            causal=layer.causal,
+        )
 
     def _forward_padded(self, layer, q, k, v, ctx):
         with sdpa_kernel(self.sdp_backends, set_priority=True):
