@@ -19,7 +19,9 @@ from phyai.models.xiaomi_u0.modeling_unis_ar import UNISForCausalLM
 from phyai.models.xiaomi_u0.requests_unis import (
     UNISGenerationRequest,
     UNISGenerationResult,
+    UNISVideoRequest,
 )
+from phyai.models.xiaomi_u0.video_unis import BSS, VideoSequence
 from phyai.runtime.schedule import Scheduler
 from phyai.utils import get_logger
 
@@ -90,8 +92,9 @@ def _seed_request(device: torch.device, seed: int) -> None:
     torch.cuda.default_generators[device.index].manual_seed(seed)
 
 
-def _metadata(start: int, end: int, device: torch.device) -> PagedAttnMetadata:
-    """Describe a contiguous prefill or decode suffix with absolute cache positions."""
+def _metadata(start: int, end: int, positions: torch.Tensor) -> PagedAttnMetadata:
+    """Describe contiguous cache slots with independently supplied RoPE positions."""
+    device = positions.device
 
     def ints(values: list[int]) -> torch.Tensor:
         """Create an int32 metadata tensor on the requested device."""
@@ -109,7 +112,7 @@ def _metadata(start: int, end: int, device: torch.device) -> PagedAttnMetadata:
         paged_kv_indices=torch.arange(end, device=device, dtype=torch.int32),
         paged_kv_last_page_len=ints([1]),
         write_indices=torch.arange(start, end, device=device, dtype=torch.int64),
-        position_ids=torch.arange(start, end, device=device, dtype=torch.int64),
+        position_ids=positions.reshape(-1),
     )
 
 
@@ -131,15 +134,18 @@ class _Branch:
         self.history: torch.Tensor | None = None
         self.last_logits: torch.Tensor | None = None
 
-    def forward(self, ids: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, ids: torch.Tensor, positions: torch.Tensor | None = None
+    ) -> torch.Tensor:
         """Append query tokens, plan their cache writes and return copied last-token logits."""
         start = 0 if self.history is None else self.history.shape[1]
         self.history = (
             ids.clone() if start == 0 else torch.cat((self.history, ids), dim=1)
         )
         end = self.history.shape[1]
-        self.runner.plan_inference(_metadata(start, end, ids.device))
-        positions = torch.arange(start, end, device=ids.device).unsqueeze(0)
+        if positions is None:
+            positions = torch.arange(start, end, device=ids.device).unsqueeze(0)
+        self.runner.plan_inference(_metadata(start, end, positions))
         last_token_only = start == 0 and (ids == BOI).any().item()
         batch = UNISForwardBatch(ids, positions, last_token_only=last_token_only)
         self.last_logits = self.runner.forward(batch)[:, -1].clone()
@@ -171,8 +177,8 @@ class _Branch:
 class UNISGenerationScheduler(Scheduler):
     """Own CFG branches, processing, sampling and termination.
 
-    Supports fixed-grid T2I and X2I and model-selected grids for Scene Gen and Transfer.
-    Image decode is separate.
+    Supports fixed-grid images, multi-view images and interleaved video tokens.
+    Visual code decoding is separate.
     """
 
     def __init__(
@@ -206,7 +212,9 @@ class UNISGenerationScheduler(Scheduler):
         self._ready = True
 
     @torch.inference_mode()
-    def step(self, request: UNISGenerationRequest) -> UNISGenerationResult:
+    def step(
+        self, request: UNISGenerationRequest | UNISVideoRequest
+    ) -> UNISGenerationResult:
         """Reset branch caches and generate the requested token sequence.
 
         Sampling uses a forked CPU/CUDA RNG state seeded for this request.
@@ -219,10 +227,8 @@ class UNISGenerationScheduler(Scheduler):
         """
         if not self._ready:
             raise RuntimeError("Call setup before U0 generation.")
-        if not isinstance(request, UNISGenerationRequest):
-            raise TypeError("Expected UNISGenerationRequest.")
-        if request.scene_gen and request.transfer:
-            raise ValueError("Select either Scene Gen or Transfer for one request.")
+        if not isinstance(request, (UNISGenerationRequest, UNISVideoRequest)):
+            raise TypeError("Expected UNISGenerationRequest or UNISVideoRequest.")
         for ids in (request.input_ids, request.unconditional_ids):
             if ids.ndim != 2 or ids.shape[0] != 1 or ids.shape[1] < 2:
                 raise ValueError("U0 expects one nonempty unpadded token sequence.")
@@ -237,6 +243,10 @@ class UNISGenerationScheduler(Scheduler):
         longest = max(request.input_ids.shape[1], request.unconditional_ids.shape[1])
         if longest + request.max_new_tokens > self.capacity:
             raise ValueError("The request exceeds the configured cache capacity.")
+        if isinstance(request, UNISVideoRequest):
+            return self._generate_video(request)
+        if request.scene_gen and request.transfer:
+            raise ValueError("Select either Scene Gen or Transfer for one request.")
         replay = request.replay_ids
         if replay is not None:
             if replay.ndim != 1 or replay.dtype != torch.int64:
@@ -360,6 +370,63 @@ class UNISGenerationScheduler(Scheduler):
                 0 if unconditional.history is None else unconditional.history.shape[1]
             ),
             traces=tuple(traces),
+        )
+
+    def _generate_video(self, request: UNISVideoRequest) -> UNISGenerationResult:
+        """Generate the Sequence span with sparse RoPE positions in the CFG branch."""
+        prefix_length = request.input_ids.shape[1]
+        positions = request.unconditional_position_ids.to(request.input_ids.device)
+        if (
+            positions.shape != request.unconditional_ids.shape
+            or positions.dtype != torch.int64
+            or positions[0, 0].item() < 0
+            or positions[0, -1].item() != prefix_length - 1
+            or (positions[:, 1:] <= positions[:, :-1]).any().item()
+            or request.input_ids[0, -1].item() != BSS
+            or not torch.equal(
+                request.input_ids.gather(1, positions),
+                request.unconditional_ids.to(request.input_ids.device),
+            )
+        ):
+            raise ValueError("Video CFG must retain ordered prompt tokens through BSS.")
+
+        for runner in self.runners:
+            runner.reset()
+        device = self.runners[0].device
+        conditional, unconditional = (_Branch(runner) for runner in self.runners)
+        video = VideoSequence(self.tokenizer.decode)
+        reason = "length"
+        generated: list[int] = []
+        with torch.random.fork_rng(devices=[device.index]):
+            _seed_request(device, request.seed)
+            cond_scores = conditional.forward(request.input_ids.to(device))
+            unc_scores = unconditional.forward(
+                request.unconditional_ids.to(device), positions.to(device)
+            )
+            for step in range(request.max_new_tokens):
+                token = video.sample(cond_scores, unc_scores)
+                token_id = int(token.item())
+                generated.append(token_id)
+                sync_cfg = video.consume(token_id)
+                if step % 64 == 0:
+                    logger.info("U0 video generation tokens=%d", len(generated))
+                if video.finished:
+                    reason = "eos"
+                    break
+                if step + 1 == request.max_new_tokens:
+                    break
+                cond_scores = conditional.forward(token)
+                if sync_cfg:
+                    position = torch.full_like(token, prefix_length + step)
+                    unc_scores = unconditional.forward(token, position)
+
+        return UNISGenerationResult(
+            generated_ids=torch.tensor(generated, dtype=torch.int64),
+            stop_reason=reason,
+            replay=False,
+            conditional_cached_tokens=conditional.history.shape[1],
+            unconditional_cached_tokens=unconditional.history.shape[1],
+            image_codes=tuple(video.frames),
         )
 
     def close(self) -> None:

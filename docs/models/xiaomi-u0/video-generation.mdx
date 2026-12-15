@@ -1,0 +1,61 @@
+---
+title: "Xiaomi U0 video generation"
+description: "Predict a robot video from an initial RGB observation and a task instruction with Xiaomi-Robotics-U0-4B-Sequence in PhyAI."
+---
+
+Give PhyAI one RGB image of a robot workspace and describe the action you want the robot to perform. Xiaomi-Robotics-U0-4B-Sequence predicts future frames. PhyAI saves the initial observation and the predictions as PNGs and a 1 FPS MP4.
+
+## Prepare the checkpoint and input
+
+Set up the [PhyAI runtime and vision tokenizer](/models/xiaomi-u0/text-to-image#prepare-the-models) on a Linux system with a CUDA GPU. Download the [Xiaomi-Robotics-U0-4B-Sequence checkpoint](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence) into a local directory. Keep the Sequence weights, `config.json`, `unis.tiktoken`, and `unis_vision_tokens.txt` together. You can reuse the Emu3.5-VisionTokenizer checkpoint from the image tasks.
+
+For MP4 output, put FFmpeg with the `libx264` encoder on `PATH` in the environment where PhyAI runs. Check it with `ffmpeg -hide_banner -encoders | grep -w libx264`.
+
+Save Xiaomi's [bottle-lift observation](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/interleave/video/input_000.png) as `input_000.png` in the PhyAI repository root. To supply your own observation, use an image whose width and height are both divisible by 16. The encoder preserves the input dimensions.
+
+## Generate a video
+
+Set the checkpoint directories and run the command from the repository root. Use a new or empty output directory.
+
+```bash
+export U0_SEQUENCE_CHECKPOINT=/path/to/Xiaomi-Robotics-U0-4B-Sequence
+export U0_VISION_TOKENIZER=/path/to/Emu3.5-VisionTokenizer
+
+U0_VIDEO_PROMPT=$(cat <<'EOF'
+In a fixed robotic workspace, generate a rigid, physically consistent embodied robotic arm. The arm maintains high stability with no deformation and enters the frame to Lift the long thin bottle from the table upright.
+EOF
+)
+
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_SEQUENCE_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task interleave_video \
+  --reference-image ./input_000.png \
+  --robot-arm-type aloha-agilex \
+  --prompt "$U0_VIDEO_PROMPT" \
+  --output-dir ./outputs/u0-video \
+  --max-new-tokens 5357 \
+  --seed 42
+```
+
+`--robot-arm-type` inserts the robot name in the prompt. It defaults to `aloha-agilex`. The default budget of 5357 tokens covers five frames at the example grid size plus the sequence trailer. To allow a longer rollout or larger frames, increase `--max-new-tokens` and use a new output directory.
+
+## Read the output
+
+| Output | Contents |
+| --- | --- |
+| `video.mp4` | Initial observation followed by the predicted frames at 1 FPS. |
+| `frames/` | Numbered PNGs in playback order. `0000.png` is the initial observation on the output canvas. |
+| `generation.json` | Stop reason, predicted frame count, token grid shapes, video size, and timings. |
+| `*.npy` | Prompt IDs, unconditional RoPE positions, reference codes, and generated IDs. |
+
+In `generation.json`, `stop_reason=eos` and `format_valid=true` indicate a complete sequence. If the token budget runs out, the example saves the frames it finished and records `stop_reason=length`. For an input-only check, add `--prepare-only` and use a different output directory. This runs the vision encoder to save the reference codes and both prompts. It skips autoregressive generation and MP4 encoding.
+
+## Thor example
+
+On NVIDIA Jetson Thor with FlashInfer, seed 42 produced five predicted frames and reached `eos` after 5357 tokens. The 592 × 448 H.264 MP4 contained six frames at 1 FPS, including the initial observation. The last prediction shows the gripper holding the green bottle nearly upright.
+
+Read the frames left to right across each row, starting at the top left.
+
+![The initial observation and five Thor predictions show a robot arm reaching for a green bottle, lifting it, and holding it nearly upright](../../images/models/xiaomi-u0/video-gen-thor.webp)

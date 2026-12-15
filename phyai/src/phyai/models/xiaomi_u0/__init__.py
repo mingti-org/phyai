@@ -9,6 +9,7 @@ from phyai.models.xiaomi_u0.main_vision import (
 from phyai.models.xiaomi_u0.requests_unis import (
     UNISGenerationRequest,
     UNISGenerationResult,
+    UNISVideoRequest,
 )
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "UNISEntry",
     "UNISGenerationRequest",
     "UNISGenerationResult",
+    "UNISVideoRequest",
     "U0VisionArgs",
     "U0VisionEncodeEntry",
     "U0VisionEntry",
