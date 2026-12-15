@@ -15,6 +15,7 @@ from phyai.models.xiaomi_u0.modeling_unis_ar import UNISForCausalLM
 from phyai.models.xiaomi_u0.requests_unis import (
     UNISGenerationRequest,
     UNISGenerationResult,
+    UNISVideoRequest,
 )
 from phyai.models.xiaomi_u0.scheduler_unis import UNISGenerationScheduler
 from phyai.weights.loader import load_pretrained
@@ -86,7 +87,9 @@ class UNISEntry(Entry):
             self.close()
             raise
 
-    def step(self, request: UNISGenerationRequest) -> UNISGenerationResult:
+    def step(
+        self, request: UNISGenerationRequest | UNISVideoRequest
+    ) -> UNISGenerationResult:
         """Generate tokens through the scheduler after successful setup."""
         if self.scheduler is None:
             raise RuntimeError("Call U0 entry setup before generation.")

@@ -97,7 +97,8 @@
                   "models/xiaomi-u0/text-to-image",
                   "models/xiaomi-u0/image-editing",
                   "models/xiaomi-u0/scene-generation",
-                  "models/xiaomi-u0/transfer"
+                  "models/xiaomi-u0/transfer",
+                  "models/xiaomi-u0/video-generation"
                 ]
               },
               {
@@ -231,7 +232,8 @@
                   "zh/models/xiaomi-u0/text-to-image",
                   "zh/models/xiaomi-u0/image-editing",
                   "zh/models/xiaomi-u0/scene-generation",
-                  "zh/models/xiaomi-u0/transfer"
+                  "zh/models/xiaomi-u0/transfer",
+                  "zh/models/xiaomi-u0/video-generation"
                 ]
               },
               {

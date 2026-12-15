@@ -26,6 +26,17 @@ class UNISGenerationRequest:
 
 
 @dataclass(frozen=True)
+class UNISVideoRequest:
+    """A Sequence prompt and its CFG prefix at retained conditional positions."""
+
+    input_ids: torch.Tensor
+    unconditional_ids: torch.Tensor
+    unconditional_position_ids: torch.Tensor
+    max_new_tokens: int
+    seed: int = 42
+
+
+@dataclass(frozen=True)
 class UNISGenerationResult:
     """Generated-only CPU token IDs, termination and optional debug traces."""
 
@@ -35,6 +46,7 @@ class UNISGenerationResult:
     conditional_cached_tokens: int
     unconditional_cached_tokens: int
     traces: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    image_codes: tuple[torch.Tensor, ...] = ()
 
 
-__all__ = ["UNISGenerationRequest", "UNISGenerationResult"]
+__all__ = ["UNISGenerationRequest", "UNISGenerationResult", "UNISVideoRequest"]

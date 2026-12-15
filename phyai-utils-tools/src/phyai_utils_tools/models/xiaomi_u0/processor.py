@@ -1,4 +1,4 @@
-"""Local checkpoint tokenization and single-image U0 processing."""
+"""Local checkpoint tokenization and U0 visual processing."""
 
 from __future__ import annotations
 
@@ -39,6 +39,13 @@ TRANSFER_SYSTEM_PROMPT = (
     "the 3D geometry defined by each depth map. The output canvas is one horizontally "
     "concatenated multi-view image. You should keep the consistency across different "
     "views in the grid."
+)
+
+# Video prediction prompt from Xiaomi-Robotics-U0's Apache-2.0 inference configs.
+VIDEO_SYSTEM_PROMPT = (
+    "You are a helpful assistant for embodied video prediction. You are given a task "
+    "instruction and the initial observation. Your task is to predict future image "
+    "chunks at 1 FPS with 1 views."
 )
 
 
@@ -82,6 +89,7 @@ class U0TextProcessor:
             "<|extra_203|>": 151849,
             "<|extra_204|>": 151850,
             "<|extra_200|>": 151846,
+            "<|extra_100|>": 151746,
             "<|extra_101|>": 151747,
             "<|image start|>": 151852,
             "<|image end|>": 151853,
@@ -195,11 +203,37 @@ class U0TextProcessor:
             torch.tensor([self.encode(prefix) + suffix], dtype=torch.int64),
         )
 
+    def build_video_inputs(
+        self, prompt: str, codes: torch.Tensor, robot_arm_type: str = "aloha-agilex"
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Build Sequence CFG inputs and the retained absolute RoPE positions."""
+        self._validate_prompt(prompt)
+        self._validate_prompt(robot_arm_type)
+        system = self.encode(
+            f"<|extra_203|>{VIDEO_SYSTEM_PROMPT} Robot Arm Type: {robot_arm_type}."
+        )
+        instruction = self.encode(f" Instruction: {prompt}\n")
+        reference = self._reference_tokens(codes)
+        boundary = self.encode("<|extra_100|>")
+        conditional = system + instruction + reference + self.encode("\n") + boundary
+        unconditional = system + reference + boundary
+        image_start = len(system) + len(instruction)
+        positions = [
+            *range(len(system)),
+            *range(image_start, image_start + len(reference)),
+            len(conditional) - 1,
+        ]
+        return (
+            torch.tensor([conditional], dtype=torch.int64),
+            torch.tensor([unconditional], dtype=torch.int64),
+            torch.tensor([positions], dtype=torch.int64),
+        )
+
 
 def reference_image_pixels(
-    path: str | Path, *, da3_model_path: str | None = None
+    path: str | Path, *, da3_model_path: str | None = None, preserve_size: bool = False
 ) -> torch.Tensor:
-    """Resize one reference to the official area and return normalized RGB pixels."""
+    """Return normalized RGB pixels, retaining the input grid for Sequence tasks."""
     import numpy as np
     from PIL import Image
 
@@ -207,14 +241,20 @@ def reference_image_pixels(
         rgb = image.convert("RGB")
     if da3_model_path is not None:
         rgb = _transfer_depth_triptych(rgb, da3_model_path)
-    aspect_ratio = rgb.width / rgb.height
-    height = int((1024 * 1024 / aspect_ratio) ** 0.5)
-    width = int(height * aspect_ratio)
-    height = ((height + 8) // 16) * 16
-    width = ((width + 8) // 16) * 16
-    if not height or not width:
-        raise ValueError("Reference aspect ratio is too extreme for the U0 grid.")
-    rgb = rgb.resize((width, height), Image.Resampling.BICUBIC)
+    if preserve_size:
+        if rgb.width % 16 or rgb.height % 16:
+            raise ValueError(
+                "Video reference width and height must be multiples of 16."
+            )
+    else:
+        aspect_ratio = rgb.width / rgb.height
+        height = int((1024 * 1024 / aspect_ratio) ** 0.5)
+        width = int(height * aspect_ratio)
+        height = ((height + 8) // 16) * 16
+        width = ((width + 8) // 16) * 16
+        if not height or not width:
+            raise ValueError("Reference aspect ratio is too extreme for the U0 grid.")
+        rgb = rgb.resize((width, height), Image.Resampling.BICUBIC)
     pixels = torch.tensor(np.asarray(rgb) / 127.5 - 1.0, dtype=torch.float32)
     return pixels.permute(2, 0, 1).unsqueeze(0)
 

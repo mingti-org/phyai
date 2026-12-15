@@ -1,0 +1,61 @@
+---
+title: "Xiaomi U0 视频生成"
+description: "在 PhyAI 中使用 Xiaomi-Robotics-U0-4B-Sequence，根据初始 RGB 观测和任务指令生成机器人视频。"
+---
+
+给 PhyAI 一张机器人工作区的 RGB 图像，并用文字描述希望机器人执行的动作。Xiaomi-Robotics-U0-4B-Sequence 会预测后续画面。PhyAI 将初始观测和预测帧保存为 PNG，并合成为 1 FPS 的 MP4。
+
+## 准备权重和输入
+
+在配有 CUDA GPU 的 Linux 环境中，按[文生图指南](/zh/models/xiaomi-u0/text-to-image)准备 PhyAI 和视觉分词器。将 [Xiaomi-Robotics-U0-4B-Sequence 权重](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence)下载到本地目录。Sequence 权重、`config.json`、`unis.tiktoken` 和 `unis_vision_tokens.txt` 应放在同一个目录下。Emu3.5-VisionTokenizer 可以沿用图像任务的权重。
+
+生成 MP4 需要在 PhyAI 的运行环境中将支持 `libx264` 的 FFmpeg 加入 `PATH`。可用 `ffmpeg -hide_banner -encoders | grep -w libx264` 检查。
+
+下载小米的[抬瓶样例首帧](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/interleave/video/input_000.png)，保存为仓库根目录下的 `input_000.png`。使用自己的图片时，宽和高都要能被 16 整除。视觉编码会保留输入分辨率。
+
+## 生成视频
+
+在 PhyAI 仓库根目录设置权重路径并运行以下命令。使用新的或空的输出目录。
+
+```bash
+export U0_SEQUENCE_CHECKPOINT=/path/to/Xiaomi-Robotics-U0-4B-Sequence
+export U0_VISION_TOKENIZER=/path/to/Emu3.5-VisionTokenizer
+
+U0_VIDEO_PROMPT=$(cat <<'EOF'
+In a fixed robotic workspace, generate a rigid, physically consistent embodied robotic arm. The arm maintains high stability with no deformation and enters the frame to Lift the long thin bottle from the table upright.
+EOF
+)
+
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir "$U0_SEQUENCE_CHECKPOINT" \
+  --vision-tokenizer-dir "$U0_VISION_TOKENIZER" \
+  --task interleave_video \
+  --reference-image ./input_000.png \
+  --robot-arm-type aloha-agilex \
+  --prompt "$U0_VIDEO_PROMPT" \
+  --output-dir ./outputs/u0-video \
+  --max-new-tokens 5357 \
+  --seed 42
+```
+
+`--robot-arm-type` 将机器人名称写入提示词，默认是 `aloha-agilex`。默认的 5357 个 token 可容纳样例尺寸下的五帧和序列结束标记。若要生成更多帧或更大的画面，可调高 `--max-new-tokens` 并换一个输出目录。
+
+## 查看输出
+
+| 输出 | 内容 |
+| --- | --- |
+| `video.mp4` | 以初始观测开头、以预测帧续接的 1 FPS 视频。 |
+| `frames/` | 按播放顺序编号的 PNG。`0000.png` 是适配到输出画布的初始观测。 |
+| `generation.json` | 停止原因、预测帧数、token 网格、视频尺寸和运行耗时。 |
+| `*.npy` | 提示词 token、无条件分支的 RoPE 位置、参考图编码和生成 token。 |
+
+`generation.json` 中的 `stop_reason=eos` 和 `format_valid=true` 表示序列完整结束。如果 token 预算用尽，示例会保留已经生成完整的帧，并记录 `stop_reason=length`。如果只想检查输入，可加 `--prepare-only` 并指定另一个输出目录。此时仍会运行视觉编码器并保存参考图编码和两组提示词，随后直接结束。
+
+## Thor 实测
+
+在 NVIDIA Jetson Thor 上使用 FlashInfer 和 seed 42，生成了 5 帧预测，并在 5357 个 token 后到达 `eos`。输出为 592 × 448 的 H.264 MP4，帧率为 1 FPS，包含初始观测在内共 6 帧。最后一帧中，夹爪夹着绿色瓶子，瓶身接近竖直。
+
+下图按从左到右、从上到下的顺序排列，左上角为初始观测。
+
+![一帧初始观测和五帧 Thor 预测画面，展示机械臂接近、抬起并近乎竖直地拿住绿色瓶子](../../../images/models/xiaomi-u0/video-gen-thor.webp)

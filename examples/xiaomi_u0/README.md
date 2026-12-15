@@ -1,10 +1,10 @@
-# Xiaomi U0 image and scene generation
+# Xiaomi U0 image, scene and video generation
 
-Generate an image from text, edit a reference image, generate a multi-view robot scene, or transfer depth observations to RGB. PhyAI runs Xiaomi-Robotics-U0-4B with BF16 and FlashInfer paged attention. The native Emu3.5 encoder and decoder use the released FP32 weights.
+Generate an image from text, edit a reference image, generate a multi-view robot scene, transfer depth observations to RGB, or predict a robot video. PhyAI runs U0 with BF16 and FlashInfer paged attention. The native Emu3.5 encoder and decoder use the released FP32 weights.
 
 You need one CUDA GPU, the repository runtime, and two local checkpoints:
 
-- `Xiaomi-Robotics-U0-4B`, containing model weights, `config.json`, `unis.tiktoken`, and `unis_vision_tokens.txt`.
+- `Xiaomi-Robotics-U0-4B` for image tasks or `Xiaomi-Robotics-U0-4B-Sequence` for Video Gen. Both contain model weights, `config.json`, `unis.tiktoken`, and `unis_vision_tokens.txt`.
 - `Emu3.5-VisionTokenizer`, containing model weights and `config.json`.
 
 See the [text-to-image guide](../../docs/models/xiaomi-u0/text-to-image.mdx) or the [image editing guide](../../docs/models/xiaomi-u0/image-editing.mdx) for checkpoint setup and output files.
@@ -109,6 +109,27 @@ The output `image.png` contains the RGB views on a single horizontal canvas. `ge
 
 For a horizontal RGB triptych, install the [optional Depth Anything 3 dependencies](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/README.md#rgb-transfer-depth-setup-optional) into the PhyAI environment and add `--input-image-type rgb`. Use `uv run --no-sync` to keep those extra packages available. The default DA3 checkpoint is `depth-anything/DA3-LARGE-1.1`. Pass `--da3-model-path` to use a local copy. Both input types use the native vision encoder, including with `--prepare-only`.
 
+## Predict a robot video from one observation
+
+See the [Video Gen guide](../../docs/models/xiaomi-u0/video-generation.mdx) for the official prompt and Thor example.
+
+Use the [U0-4B-Sequence checkpoint](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-U0-4B-Sequence), the same Emu3.5 vision tokenizer as the image tasks, and FFmpeg with the `libx264` encoder on `PATH`. Pass one initial RGB observation with width and height divisible by 16. The [official video example](https://github.com/XiaomiRobotics/Xiaomi-Robotics-U0/blob/main/inference/examples/assets/interleave/video/input_000.png) uses a 592 × 448 frame.
+
+```bash
+PHYAI_FLASHINFER_WORKSPACE_BYTES=1073741824 \
+uv run --locked python examples/xiaomi_u0/run_xiaomi_u0.py \
+  --checkpoint-dir /path/to/Xiaomi-Robotics-U0-4B-Sequence \
+  --vision-tokenizer-dir /path/to/Emu3.5-VisionTokenizer \
+  --task interleave_video \
+  --reference-image /path/to/input_000.png \
+  --robot-arm-type aloha-agilex \
+  --prompt "Lift the long thin bottle from the table upright." \
+  --output-dir ./outputs/u0-video \
+  --seed 42
+```
+
+Open `video.mp4` for the initial observation followed by predicted frames at 1 FPS. `frames/` contains the PNGs in playback order. `generation.json` records the generated frame count and whether the model reached EOS after a complete sequence. If the token limit is reached first, only complete frames are exported. The default 5357-token budget covers five frames at the example grid size plus the sequence trailer. Use `--max-new-tokens` for larger frames or longer outputs. `--prepare-only` saves the input tokens, reference codes and unconditional RoPE positions without running the autoregressive model or FFmpeg.
+
 ## Text-to-image examples
 
 These images were generated on Thor with seed 42, using FlashInfer and the native PhyAI decoder.
@@ -144,5 +165,7 @@ On Thor, the native decoder passed a numerical comparison with the released deco
 The 4:3 edit and a text-to-image regression both reached EOS after 4169 generated tokens on Thor. The edit encoded the reference as a 55 × 74 grid and saved a 1024 × 1024 RGB result.
 
 On Jetson Thor, Xiaomi's official towel depth triptych reached `image_end` after 4152 generated tokens and produced a 1776 × 592 RGB PNG with seed 42. Using that RGB triptych as input, DA3 generated inverse-depth maps for all three views. The subsequent RGB Transfer run also reached `image_end` after 4152 tokens and saved a 1776 × 592 RGB PNG.
+
+On Jetson Thor, U0-4B-Sequence reached `eos` after 5357 generated tokens with seed 42, using FlashInfer and the native vision tokenizer. The 592 × 448 H.264 MP4 contained the initial observation and five predicted frames at 1 FPS. In the final prediction, the gripper held the green bottle nearly upright.
 
 See the [full guide](../../docs/models/xiaomi-u0/text-to-image.mdx#validation) for a validation summary and links to the comparison results.
