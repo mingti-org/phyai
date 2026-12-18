@@ -1,0 +1,118 @@
+---
+title: "天数智芯 CoreX（实验性）"
+description: "在天数智芯 GPU 上从源码安装 PhyAI 并使用原生 CoreX 算子，不替换镜像里的 Torch。"
+---
+
+PhyAI 把天数智芯GPU 当作 `cuda` 设备。`gcnArchName` 以 `Iluvatar` 开头时，kernel selector 把厂商记为 `iluvatar`。已在天数智芯GPU 上用 CoreX 5.1.0 验证（`torch==2.13.0+corex.5.1.0`，Python 3.12）。这个构建报出的计算能力是 `(7, 1)`，不是 NVIDIA 的 SM 版本。
+
+| 算子 | 天数实现 |
+| --- | --- |
+| Cacheless Attention | `iluvatar.attention`（基于 ixinfer FMHA），支持 ragged varlen 与 padded 布局的 BF16/FP16 输入，覆盖 head_dim 16、32、40、48、64、72、80、96、112、128、160、192、256。含 additive bias 或 `segments` mask 时回退到 SDPA，其中显式 mask 在天数上固定走 `SDPBackend.MATH` 以兼容 CUDA Graph。 |
+| Paged Attention | `iluvatar.attention_paged`（基于 ixinfer FMHA），支持 BF16/FP16 与 head_dim 64、128、256，支持 CUDA Graph 捕获和变长 replay。 |
+| Gated DeltaNet | `iluvatar.attention_gdn`，使用自包含 Triton chunked WY prefill 与原生 CUDA recurrent decode 核，支持 BF16/FP16/FP32，不依赖 `flash-linear-attention`。 |
+| Fused MoE | `iluvatar.moe.ixmm_fused_moe`，安装 `ixmm` 后通过 grouped GEMM 执行 BF16/FP16 SwiGLU MoE。 |
+| Normalization | 原生 CUDA 核（`iluvatar.rmsnorm`、`iluvatar.rmsnorm_add`、`iluvatar.rmsnorm_cast_affine`、`iluvatar.rmsnorm_silu_mul`、`iluvatar.layernorm`、`iluvatar.adarmsnorm`），支持 BF16/FP16/FP32。 |
+| RoPE 与激活 | 原生 CUDA `iluvatar.rope`（支持完整与部分 RoPE 及 strided Q/K 视图，BF16/FP16/FP32）、门控激活（`silu_and_mul`、`gelu_and_mul`、`gelu_tanh_and_mul`）以及 `t5_gelu`（BF16/FP16）。 |
+| Dense GEMM | `torch.gemm.bf16`（CoreX `ixblas`），对 `K >= 256` 且 `K % 32 != 0` 的层启用 `iluvatar.gemm.kpad`（将 `K` 补齐至 32 的倍数并缓存 padded 权重以规避慢速 Split-K 核）。 |
+
+## 从源码安装
+
+使用已经带好 CoreX 驱动、编译器、`libcuinfer`，以及 CoreX 版 Torch、TorchVision、Triton 的镜像。不要从 PyPI 安装 Torch 或 FlashInfer。
+
+`phyai/pyproject_iluvatar.toml`、`phyai-kernel/pyproject_iluvatar.toml` 与 `phyai-utils-tools/pyproject_iluvatar.toml` 去掉了 `torch`、`torchvision` 和 `flash-linear-attention`。把它们拷成默认文件，再用 constraints 锁住镜像里已装好的 CoreX 包，避免传递依赖把它们替换掉，然后安装 workspace 各包：
+
+```bash
+git clone https://github.com/mingti-org/phyai.git
+cd phyai
+cp phyai/pyproject_iluvatar.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_iluvatar.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_iluvatar.toml phyai-utils-tools/pyproject.toml
+pip install uv
+
+constraints=$(mktemp)
+python -m pip list --format=freeze | grep -Ei '^(torch|torchvision|triton)==' > "$constraints"
+uv pip install --python "$(command -v python)" -c "$constraints" -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
+  -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+离线节点部署时，可先在联网且 CoreX 环境一致的机器上应用上述三份配置并构建 wheelhouse：
+
+```bash
+python -m pip wheel --wheel-dir wheelhouse -c "$constraints" \
+  ./phyai ./phyai-kernel ./phyai-ext ./phyai-gateway \
+  ./phyai-utils-tools ./phyai-model-optimizer
+```
+
+将 wheelhouse 拷到离线节点后直接离线安装：
+
+```bash
+python -m pip install --no-index --find-links /path/to/wheelhouse phyai
+```
+
+| 天数上不装的包 | 原因 |
+| --- | --- |
+| `torch`、`torchvision` | 镜像里已有 CoreX 构建。写上版本钉会把它们换成 PyPI 构建。 |
+| `flash-linear-attention` | `iluvatar.attention_gdn` 已使用自包含 Triton prefill 与原生 CUDA decode 核，不依赖 FLA，去掉后也能避免拉取 PyPI 的 Torch 或 Triton。 |
+| `flashinfer-python`、`humming-kernels`、`flash-qla` | 仅支持 NVIDIA。它们都是惰性导入的，缺失时 kernel selector 会跳过对应行。 |
+| `nvidia-ml-py` | NVML 只支持 NVIDIA。 |
+| `torch-c-dlpack-ext` | 只带 CPU 与 NVIDIA CUDA 两种 addon。不装它时，`apache-tvm-ffi` 会在首次使用时编译自己的 addon。 |
+
+`phyai-ext` 使用与 CUDA 相同的 CMake 配置从源码构建。不要运行 `uv sync` 或普通的 `uv run`：它们按默认的 `uv.lock` 解析，会装上 NVIDIA 版 Torch 和 FlashInfer。
+
+## 检查安装
+
+```bash
+python -c "import torch, phyai; from phyai.kernel.device import probe_device; print(torch.__version__, probe_device('cuda:0'))"
+phyai-kernel show-env
+```
+
+确认 `probe_device('cuda:0')` 返回 `vendor='iluvatar'`。分页注意力测试会跳过其他厂商的设备。在天数智芯 GPU 上，如果无法加载 `libcuinfer.so`，安装检查会报错。请检查 `LD_LIBRARY_PATH`，或将 `COREX_PATH` 设为包含 `lib64` 或 `lib` 的工具链根目录。
+
+运行天数算子与注意力测试（如果镜像里尚未预装 `pytest`，请先执行 `pip install pytest`）：
+
+```bash
+pytest -q \
+  phyai/tests/layers/attention/test_iluvatar_nocache.py \
+  phyai/tests/layers/attention/test_iluvatar_paged.py \
+  phyai/tests/kernel/test_iluvatar_*.py && \
+pytest -q phyai/tests/layers/attention/test_gated_delta_net.py -k "not flashinfer" && \
+pytest -q phyai/tests/kernel/test_moe_op.py -k iluvatar
+```
+
+## 运行 PI0.5
+
+使用本地权重直接运行 PI0.5 示例（`--raw` 使用合成输入，默认开启 CUDA Graph 重放）：
+
+```bash
+python examples/pi05/run_pi05.py --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+CoreX 把 GPU 暴露成 `cuda` 设备，在 Python 中通过 `DeviceConfig(target="cuda")` 即可选中它：
+
+```python
+from phyai import Engine, EngineArgs
+from phyai.engine_config import DeviceConfig, EngineConfig
+from phyai.models.pi05.main_pi05 import PI05Args
+
+engine = Engine(
+    EngineArgs(
+        plugin="pi05",
+        plugin_args=PI05Args(
+            checkpoint_dir="/path/to/pi05_base/",
+            max_batch_size=1,
+            inputs_image_shape=[[224, 224, 3]] * 2,
+        ),
+        config=EngineConfig(device=DeviceConfig(target="cuda")),
+    )
+)
+```
+
+## 限制
+
+- FlashInfer、Humming 量化核以及 SM110 CUDA 核仅支持 NVIDIA，在天数上会自动跳过。
+- Dense GEMM 通过 CoreX `ixblas` 执行 `F.linear`。当 `K >= 256` 且 `K % 32 != 0` 时，`iluvatar.gemm.kpad` 会为每层缓存一份补零后的权重。在推理模式下创建的权重没有版本计数器，每次调用或重放时都会重新补零。
+- 预热后捕获的 CUDA Graph 会直接读取缓存权重。加载器会通过 `post_load()` 刷新缓存。如果手动原地修改权重，重放前请调用 `phyai_kernel.iluvatar.gemm.refresh_kpad_weights(layer)`。跨流使用时，先等初始化或刷新完成再读取，也要等读取结束再刷新。
+- 调用 `phyai_kernel.iluvatar.gemm.clear_kpad_cache()` 前，先销毁所有使用这些缓存权重的图。清理后需要重新预热并捕获，才能重放。
+- vGPU green context 要求计算能力 >= 8.0。天数智芯GPU 构建报的是 `(7, 1)`，这条路径会被拒绝。
+- `phyai.utils.env_setup` 在 CoreX 上会跳过 `CUDA_DEVICE_MAX_CONNECTIONS=8`（该值会导致 `torch.cuda.Stream()` 报 `ixErrorInvalidValue`）；`DeviceGraph` 会在 warmup 所在的同一个 stream 上捕获，确保 `ixblas` 和 `ixinfer` 的 workspace 绑定一致。

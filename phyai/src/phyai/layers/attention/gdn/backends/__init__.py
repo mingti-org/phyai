@@ -12,6 +12,10 @@ from phyai.layers.attention.gdn.backends.flashinfer import (
     FlashInferGatedDeltaNetBackend,
     FlashInferGatedDeltaNetPlan,
 )
+from phyai.layers.attention.gdn.backends.iluvatar import (
+    IluvatarGatedDeltaNetBackend,
+    IluvatarGatedDeltaNetPlan,
+)
 
 
 __all__ = [
@@ -21,4 +25,6 @@ __all__ = [
     "FlashInferGatedDeltaNetPlan",
     "FlashQlaGatedDeltaNetBackend",
     "FlashQlaGatedDeltaNetPlan",
+    "IluvatarGatedDeltaNetBackend",
+    "IluvatarGatedDeltaNetPlan",
 ]

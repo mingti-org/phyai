@@ -75,7 +75,7 @@ class HumanWAMGoalEntry(Entry):
             raise ValueError("HumanWAM-Goal requires BF16 model parameters")
         if engine.runtime.allow_tf32:
             raise ValueError("HumanWAM-Goal requires runtime.allow_tf32=False")
-        configure_humanwam_goal_kernels()
+        attn_backend = configure_humanwam_goal_kernels()
         if resolve_quant_plan(checkpoint / "transformer") is not None:
             raise ValueError("HumanWAM-Goal requires unquantized weights")
         config = args.config or load_config(
@@ -91,7 +91,7 @@ class HumanWAMGoalEntry(Entry):
                     config,
                     params_dtype=engine.device.params_dtype,
                     device="cpu",
-                    attn_backend="humanwam_goal_fa3",
+                    attn_backend=attn_backend,
                 )
                 .eval()
                 .requires_grad_(False)

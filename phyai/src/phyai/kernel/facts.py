@@ -209,7 +209,7 @@ class Facts:
 class DeviceNamespace:
     """Expose accelerator facts derived from a device profile."""
 
-    #: Canonical device vendor name (nvidia / amd / ascend / cpu / ...).
+    #: Canonical device vendor name (nvidia / amd / iluvatar / metax / ascend / cpu / ...).
     vendor = Fact("device.vendor", FactKind.STR)
 
     #: Canonical architecture name.

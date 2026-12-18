@@ -72,6 +72,7 @@ def test_implementations_are_ordered_best_first_whatever_the_registration_order(
     assert [item.kernel_id for item in rows] == [
         "aiter.rmsnorm",
         "flashinfer.rmsnorm",
+        "iluvatar.rmsnorm",
         "mcflashinfer.rmsnorm",
         "phyai_kernel.rmsnorm",
         "torch.rmsnorm",
@@ -183,6 +184,8 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
         "aiter",
         "flash_attn",
         "flashinfer",
+        "iluvatar",
+        "ixmm",
         "mcflashinfer",
         "mcflashinfer_norm",
         "mcflashinfer_prefill_bf16_64",
@@ -203,7 +206,12 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
         "phyai_kernel",
         "triton",
     }
-    assert catalog.libraries("attention_gdn") == {"flashinfer", "fla", "flash_qla"}
+    assert catalog.libraries("attention_gdn") == {
+        "flashinfer",
+        "fla",
+        "flash_qla",
+        "phyai_kernel",
+    }
     assert set(catalog.match_ids("flashinfer.gemm.*")) == {
         "flashinfer.gemm.bf16",
         "flashinfer.gemm.fp8_block",
@@ -220,14 +228,17 @@ def test_libraries_and_id_patterns_are_derived_from_the_rows(catalog):
 ATTENTION_BACKENDS = {
     "flashinfer.attention": attention_ops.ATTENTION_FLASHINFER_CLS,
     "metax.attention": attention_ops.ATTENTION_METAX_CLS,
+    "iluvatar.attention": attention_ops.ATTENTION_ILUVATAR_CLS,
     "sdpa.attention": attention_ops.ATTENTION_SDPA_CLS,
     "eager.attention": attention_ops.ATTENTION_EAGER_CLS,
     "flashinfer.attention_paged": attention_ops.PAGED_FLASHINFER_CLS,
+    "iluvatar.attention_paged": attention_ops.PAGED_ILUVATAR_CLS,
     "mcflashinfer.attention_paged": attention_ops.PAGED_FLASHINFER_CLS,
     "sdpa.attention_paged": attention_ops.PAGED_SDPA_CLS,
     "flashinfer.attention_gdn": attention_ops.GDN_FLASHINFER_CLS,
     "fla.attention_gdn": attention_ops.GDN_FLA_CLS,
     "flash_qla.attention_gdn": attention_ops.GDN_FLASH_QLA_CLS,
+    "iluvatar.attention_gdn": attention_ops.GDN_ILUVATAR_CLS,
 }
 
 
@@ -257,6 +268,7 @@ def test_catalog_wide_invariants(catalog):
     assert catalog.get("flashinfer.attention_gdn").capture_safe is False
     assert catalog.get("flash_qla.attention_gdn").capture_safe is False
     assert catalog.get("fla.attention_gdn").capture_safe is True
+    assert catalog.get("iluvatar.attention_gdn").capture_safe is True
     # A row eligible for everything would be a bug, not a feature.
     for impl in catalog.impls():
         assert impl.when.facts_used(), f"{impl.kernel_id} constrains nothing"

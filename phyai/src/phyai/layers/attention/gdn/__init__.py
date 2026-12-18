@@ -9,6 +9,8 @@ from phyai.layers.attention.gdn.backends import (
     FlashInferGatedDeltaNetPlan,
     FlashQlaGatedDeltaNetBackend,
     FlashQlaGatedDeltaNetPlan,
+    IluvatarGatedDeltaNetBackend,
+    IluvatarGatedDeltaNetPlan,
 )
 from phyai.layers.attention.gdn.base import (
     GatedDeltaNetBackend,
@@ -33,4 +35,6 @@ __all__ = [
     "GatedDeltaNetLayerProto",
     "GatedDeltaNetMetadata",
     "GatedDeltaNetPlanHandle",
+    "IluvatarGatedDeltaNetBackend",
+    "IluvatarGatedDeltaNetPlan",
 ]

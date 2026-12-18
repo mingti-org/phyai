@@ -140,6 +140,8 @@ class envs:
     PHYAI_FLASHINFER_WORKSPACE_BYTES = EnvField(
         "PHYAI_FLASHINFER_WORKSPACE_BYTES", None, int
     )
+    # Target ivcore offload architecture for JIT-compiled Iluvatar CUDA kernels.
+    PHYAI_IVCORE_ARCH = EnvField("PHYAI_IVCORE_ARCH", "ivcore11", str)
 
     # Tensor-dump output and operator filters.
     PHYAI_DEBUG_TENSOR_DUMP_DIR = EnvField("PHYAI_DEBUG_TENSOR_DUMP_DIR", None, str)

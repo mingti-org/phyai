@@ -28,6 +28,7 @@ up as a 20% throughput mystery three months later.
 
 from __future__ import annotations
 
+import importlib.metadata
 import os
 import resource
 import faulthandler
@@ -67,9 +68,27 @@ class TunedVar:
     applies_when: Callable[[int, str], bool]
 
 
+def _is_iluvatar_corex() -> bool:
+    """Detect an Iluvatar CoreX runtime without initializing CUDA."""
+    if os.environ.get("COREX_VERSION"):
+        return True
+    try:
+        if "corex" in importlib.metadata.version("torch").lower():
+            return True
+    except importlib.metadata.PackageNotFoundError:
+        pass
+    return False
+
+
 def _cuda_only(world_size: int, device_type: str) -> bool:
     del world_size
     return device_type == "cuda"
+
+
+def _cuda_non_iluvatar(world_size: int, device_type: str) -> bool:
+    """Apply CUDA tuning that breaks Iluvatar CoreX stream creation."""
+    del world_size
+    return device_type == "cuda" and not _is_iluvatar_corex()
 
 
 def _never(world_size: int, device_type: str) -> bool:
@@ -87,9 +106,11 @@ TUNED_ENV_VARS: tuple[TunedVar, ...] = (
         value="8",
         why=(
             "hardware work queues per device; a low value serializes streams "
-            "that should overlap (green-context multi-replica, CFG-parallel)"
+            "that should overlap (green-context multi-replica, CFG-parallel). "
+            "Skipped on Iluvatar CoreX where value 8 breaks torch.cuda.Stream() "
+            "with ixErrorInvalidValue"
         ),
-        applies_when=_cuda_only,
+        applies_when=_cuda_non_iluvatar,
     ),
     TunedVar(
         name="CUDA_MODULE_LOADING",

@@ -79,7 +79,7 @@ class MOSSImageRunner(ModelRunner):
         self.torch_compile = torch_compile
         if type(graph_cache_size) is not int or graph_cache_size < 1:
             raise ValueError("graph_cache_size must be a positive integer")
-        # Capacity buckets require FlashInfer's CUDA graph-enabled ragged wrapper.
+        # Capacity buckets require a CUDA graph-capable ragged backend (FlashInfer or Iluvatar).
         self.use_cuda_graph = use_cuda_graph and self.device.type == "cuda"
         self.graph_cache_size = graph_cache_size
         self.graphs: OrderedDict[tuple, MOSSImageGraphBucket] = OrderedDict()
@@ -231,10 +231,10 @@ class MOSSImageRunner(ModelRunner):
             prefer=layer.prefer,
         )
         backend = selection.implementation(self)
-        if backend.name != "flashinfer":
+        if backend.name not in ("flashinfer", "iluvatar"):
             self.graph_attention_supported = False
             logger.warning_once(
-                "MOSS-Image capacity buckets require FlashInfer ragged attention; using uncaptured inference for the selected backend"
+                "MOSS-Image capacity buckets require FlashInfer or Iluvatar ragged attention; using uncaptured inference for the selected backend"
             )
             return None
         # Padding forms a second independent sequence. The sentinel guarantees
@@ -256,7 +256,7 @@ class MOSSImageRunner(ModelRunner):
             kv_dtype=sample.text.dtype,
         )
         plan = backend.init_capture_metadata(meta)
-        if (
+        if backend.name == "flashinfer" and (
             not isinstance(plan, FlashInferAttentionPlan)
             or plan.wrapper is None
             or not plan.wrapper.is_cuda_graph_enabled

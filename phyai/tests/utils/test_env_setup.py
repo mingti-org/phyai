@@ -82,3 +82,18 @@ def test_init_process_debug_sets_only_the_requested_title(monkeypatch):
     init_process_debug()
     init_process_debug(title="phyai::test_DP1_TP2")
     assert titles == ["phyai::test_DP1_TP2"]
+
+
+def test_cuda_device_max_connections_skipped_on_iluvatar_corex(monkeypatch):
+    monkeypatch.setattr("phyai.utils.env_setup._is_iluvatar_corex", lambda: True)
+    applied_corex = init_env(world_size=1, device_type="cuda")
+    assert "CUDA_DEVICE_MAX_CONNECTIONS" not in applied_corex
+    assert "CUDA_DEVICE_MAX_CONNECTIONS" not in os.environ
+
+    for var in TUNED_ENV_VARS:
+        os.environ.pop(var.name, None)
+
+    monkeypatch.setattr("phyai.utils.env_setup._is_iluvatar_corex", lambda: False)
+    applied_nv = init_env(world_size=1, device_type="cuda")
+    assert applied_nv["CUDA_DEVICE_MAX_CONNECTIONS"] == "8"
+    assert os.environ["CUDA_DEVICE_MAX_CONNECTIONS"] == "8"

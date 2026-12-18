@@ -63,6 +63,17 @@ def _triton_gated(activation: str):
     return prepare
 
 
+def _iluvatar(function_name: str):
+    """Prepare one named Iluvatar gated activation."""
+
+    def prepare(facts, params):
+        from phyai_kernel.iluvatar import activation as module
+
+        return getattr(module, function_name)
+
+    return prepare
+
+
 def _torch(name: str, *, gated: bool):
     """Prepare one exact Torch activation topology."""
 
@@ -183,7 +194,46 @@ def register(catalog: Catalog) -> None:
             )
             for activation, function_name in FLASHINFER_KERNELS
         )
+        + tuple(
+            Impl(
+                kernel_id=f"iluvatar.activation.{function_name}",
+                op="activation",
+                priority=Priority.OPTIMIZED + 2,
+                when=all_of(
+                    device.vendor == "iluvatar",
+                    lib.has("phyai_kernel"),
+                    attrs.gated,
+                    dtype.input.in_({"bf16", "fp16"}),
+                    attrs.activation == activation,
+                ),
+                prepare=_iluvatar(function_name),
+                metadata={
+                    "package": "iluvatar",
+                    "activation": activation,
+                    "gated": True,
+                },
+            )
+            for activation, function_name in FLASHINFER_KERNELS
+        )
         + (
+            Impl(
+                kernel_id="iluvatar.activation.t5_gelu",
+                op="activation",
+                priority=Priority.OPTIMIZED + 2,
+                when=all_of(
+                    device.vendor == "iluvatar",
+                    lib.has("phyai_kernel"),
+                    dtype.input.in_({"bf16", "fp16"}),
+                    attrs.activation == "t5_gelu",
+                    attrs.gated == False,
+                ),
+                prepare=_iluvatar("t5_gelu"),
+                metadata={
+                    "package": "iluvatar",
+                    "activation": "t5_gelu",
+                    "gated": False,
+                },
+            ),
             Impl(
                 kernel_id="phyai_kernel.activation.t5_gelu",
                 op="activation",
@@ -209,7 +259,7 @@ def register(catalog: Catalog) -> None:
                 priority=Priority.OPTIMIZED,
                 when=all_of(
                     lib.has("phyai_kernel"),
-                    device.vendor == "nvidia",
+                    device.vendor.in_({"nvidia", "iluvatar"}),
                     dtype.input.in_({"bf16", "fp16", "fp32"}),
                     attrs.activation == "situ",
                     attrs.gated,

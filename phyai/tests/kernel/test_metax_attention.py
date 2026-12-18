@@ -18,7 +18,11 @@ from phyai.kernel.types import DeviceProfile, KernelQuery
 
 def test_metax_device_uses_cuda_without_nvidia_sm(monkeypatch):
     monkeypatch.setattr(torch.version, "hip", None)
-    monkeypatch.setattr(torch.cuda, "get_device_name", lambda _: "MetaX C500")
+    monkeypatch.setattr(
+        torch.cuda,
+        "get_device_properties",
+        lambda _: SimpleNamespace(name="MetaX C500"),
+    )
     monkeypatch.setattr(torch.cuda, "get_device_capability", lambda _: (8, 0))
     _probe_device_cached.cache_clear()
     try:

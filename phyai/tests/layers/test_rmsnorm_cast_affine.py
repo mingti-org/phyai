@@ -32,7 +32,12 @@ def test_fused_dispatch(device, dtype):
         dtype
     ]
     torch.testing.assert_close(actual, expected, atol=tolerance, rtol=tolerance)
-    backend = "torch" if device == "cpu" else "phyai_kernel"
+    if device == "cpu":
+        backend = "torch"
+    else:
+        from phyai.kernel.device import probe_device
+
+        backend = "iluvatar" if probe_device().vendor == "iluvatar" else "phyai_kernel"
     assert {handle.kernel_id for handle in norm._cast_affine_call._memo.values()} == {
         f"{backend}.rmsnorm_cast_affine"
     }

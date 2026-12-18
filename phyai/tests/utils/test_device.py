@@ -45,6 +45,54 @@ def test_worker_binding_and_kernel_profile_keep_the_selected_index(monkeypatch):
         assert profile_torch_device(profile) == torch.device("xpu", ordinal)
 
 
+def test_iluvatar_is_identified_by_gcn_arch_name(monkeypatch):
+    from phyai.kernel import device as kernel_device
+
+    class Props:
+        gcnArchName = "Iluvatar GPU"
+
+    monkeypatch.setattr(torch.cuda, "get_device_properties", lambda index: Props())
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda index: (7, 1))
+    monkeypatch.setattr(torch.version, "hip", None, raising=False)
+    kernel_device._probe_device_cached.cache_clear()
+    try:
+        profile = probe_device("cuda:0")
+    finally:
+        kernel_device._probe_device_cached.cache_clear()
+
+    assert profile.vendor == "iluvatar"
+    assert profile.arch == "iluvatar-gpu"
+    assert profile.index == 0
+    assert profile_torch_device(profile).type == "cuda"
+
+
+def test_cuda_without_an_iluvatar_name_stays_nvidia_or_amd(monkeypatch):
+    from phyai.kernel import device as kernel_device
+
+    class Nvidia:
+        gcnArchName = ""
+
+    class Amd:
+        gcnArchName = "gfx942:sramecc+:xnack-"
+
+    kernel_device._probe_device_cached.cache_clear()
+    try:
+        monkeypatch.setattr(torch.version, "hip", None, raising=False)
+        monkeypatch.setattr(torch.cuda, "get_device_properties", lambda index: Nvidia())
+        monkeypatch.setattr(torch.cuda, "get_device_capability", lambda index: (9, 0))
+        nvidia = probe_device("cuda:0")
+
+        monkeypatch.setattr(torch.version, "hip", "7.2", raising=False)
+        monkeypatch.setattr(torch.cuda, "get_device_properties", lambda index: Amd())
+        kernel_device._probe_device_cached.cache_clear()
+        amd = probe_device("cuda:1")
+    finally:
+        kernel_device._probe_device_cached.cache_clear()
+
+    assert (nvidia.vendor, nvidia.arch) == ("nvidia", "sm90")
+    assert (amd.vendor, amd.arch) == ("amd", "gfx942")
+
+
 def test_registration_applies_after_eager_only_lookup(monkeypatch):
     monkeypatch.setattr(runtime, "_backends", runtime._backends.copy())
     monkeypatch.delitem(runtime._backends, "xpu", raising=False)
