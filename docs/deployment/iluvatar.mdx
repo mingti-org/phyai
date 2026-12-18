@@ -11,7 +11,7 @@ PhyAI treats an Iluvatar GPU as a `cuda` device. The kernel selector identifies 
 | Paged attention | `iluvatar.attention_paged` via ixinfer FMHA for BF16 or FP16 at head dimensions 64, 128, and 256, with CUDA Graph capture and variable-length replay. |
 | Gated DeltaNet | `iluvatar.attention_gdn` using self-contained Triton chunked WY prefill and native CUDA recurrent decode kernels for BF16, FP16, and FP32, with no dependency on `flash-linear-attention`. |
 | Fused MoE | `iluvatar.moe.ixmm_fused_moe` via `ixmm` grouped GEMM for SwiGLU MoE in BF16 or FP16 when `ixmm` is installed. |
-| Normalization | Native CUDA kernels (`iluvatar.rmsnorm`, `iluvatar.rmsnorm_add`, `iluvatar.rmsnorm_cast_affine`, `iluvatar.rmsnorm_silu_mul`, `iluvatar.layernorm`, `iluvatar.adarmsnorm`, `iluvatar.adarmsnorm_gated_residual`) for BF16, FP16, and FP32. |
+| Normalization | Native CUDA kernels (`iluvatar.rmsnorm`, `iluvatar.rmsnorm_add`, `iluvatar.rmsnorm_cast_affine`, `iluvatar.rmsnorm_silu_mul`, `iluvatar.layernorm`, `iluvatar.adarmsnorm`) for BF16, FP16, and FP32. |
 | RoPE and activations | Native CUDA `iluvatar.rope` (full and partial rotary in BF16, FP16, and FP32, including strided Q/K views), gated activations (`silu_and_mul`, `gelu_and_mul`, `gelu_tanh_and_mul`), and `t5_gelu` in BF16 or FP16. |
 | Dense GEMM | `torch.gemm.bf16` via CoreX `ixblas`, plus `iluvatar.gemm.kpad` for `K >= 256` with `K % 32 != 0` (pads `K` to a multiple of 32 and caches padded weights to avoid slow split-K kernels). |
 
@@ -31,7 +31,7 @@ pip install uv
 
 constraints=$(mktemp)
 python -m pip list --format=freeze | grep -Ei '^(torch|torchvision|triton)==' > "$constraints"
-uv pip install -c "$constraints" -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
+uv pip install --python "$(command -v python)" -c "$constraints" -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
   -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
 python -m pip check
 ```
@@ -67,17 +67,17 @@ python -c "import torch, phyai; from phyai.kernel.device import probe_device; pr
 phyai-kernel show-env
 ```
 
-On Iluvatar GPU, `probe_device('cuda:0')` reports `vendor='iluvatar'` and an `arch` derived from `gcnArchName` (prefixed with `iluvatar-`).
+Check that `probe_device('cuda:0')` reports `vendor='iluvatar'`. The paged attention tests skip other vendors. On Iluvatar, the installation test fails if `libcuinfer.so` cannot load. Check `LD_LIBRARY_PATH` or set `COREX_PATH` to the toolkit root containing `lib64` or `lib`.
 
-Run the Iluvatar kernel and attention checks with `pytest`:
+Run the Iluvatar kernel and attention checks with `pytest` (install it with `pip install pytest` if the image does not include it):
 
 ```bash
 pytest -q \
   phyai/tests/layers/attention/test_iluvatar_nocache.py \
   phyai/tests/layers/attention/test_iluvatar_paged.py \
-  phyai/tests/kernel/test_iluvatar_operators.py \
-  phyai/tests/layers/attention/test_gated_delta_net.py \
-  phyai/tests/kernel/test_moe_op.py
+  phyai/tests/kernel/test_iluvatar_*.py && \
+pytest -q phyai/tests/layers/attention/test_gated_delta_net.py -k "not flashinfer" && \
+pytest -q phyai/tests/kernel/test_moe_op.py -k iluvatar
 ```
 
 ## Run PI0.5
@@ -111,6 +111,8 @@ engine = Engine(
 ## Limitations
 
 - FlashInfer, Humming quantization kernels, and SM110 CUDA kernels are NVIDIA-only and are skipped on Iluvatar.
-- Dense GEMM uses `F.linear` through CoreX `ixblas`, with `iluvatar.gemm.kpad` zero-padding non-32-aligned `K >= 256` layers (caching a padded weight copy per layer; call `phyai_kernel.iluvatar.gemm.clear_kpad_cache()` to release cached copies). There is no separate Iluvatar dense GEMM tuning table yet.
+- Dense GEMM uses `F.linear` through CoreX `ixblas`. For `K >= 256` with `K % 32 != 0`, `iluvatar.gemm.kpad` caches a padded weight per layer. Weights created in inference mode lack a version counter and are padded on each call or replay.
+- A CUDA Graph captured after warmup reads the cached weight directly. The loader refreshes it through `post_load()`. After a direct in-place update, call `phyai_kernel.iluvatar.gemm.refresh_kpad_weights(layer)` before replay. Across streams, wait for initialization or refresh to finish before reading, and for reads to finish before refreshing.
+- Destroy all graphs that use padded weights before calling `phyai_kernel.iluvatar.gemm.clear_kpad_cache()`. Warm up and capture again before replay.
 - vGPU green contexts require compute capability >= 8.0. Iluvatar GPU builds report `(7, 1)`, so PhyAI rejects that path.
 - `phyai.utils.env_setup` skips `CUDA_DEVICE_MAX_CONNECTIONS=8` on CoreX because that value breaks `torch.cuda.Stream()` with `ixErrorInvalidValue`. `DeviceGraph` captures on the warmup stream so `ixblas` and `ixinfer` workspaces stay bound to the same stream.

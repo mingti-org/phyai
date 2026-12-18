@@ -15,26 +15,41 @@ import math
 
 import torch
 
+from phyai_kernel.iluvatar._gdn import (
+    DTYPE,
+    INT_MAX,
+    checked_offsets,
+    prepare_buffers,
+    slot_indices,
+)
 from phyai_kernel.iluvatar._library import load as _load
 from phyai_kernel.iluvatar.gdn_triton import chunk_gated_delta_rule_triton
 
-_DTYPE = {torch.float16: 0, torch.bfloat16: 1, torch.float32: 2}
 _RECURRENT_PREFILL_THRESHOLD = 32
-
-
-def _dtype_code(tensor: torch.Tensor, name: str) -> int:
-    code = _DTYPE.get(tensor.dtype)
-    if code is None:
-        raise TypeError(
-            f"iluvatar GDN {name} supports fp16, bf16, and fp32, got {tensor.dtype}"
-        )
-    return code
 
 
 def _optional_ptr(tensor: torch.Tensor | None) -> ctypes.c_void_p:
     if tensor is None:
         return ctypes.c_void_p()
     return ctypes.c_void_p(tensor.data_ptr())
+
+
+def _unique_destinations(
+    inputs: torch.Tensor | None,
+    destinations: torch.Tensor,
+    input_rows: int,
+    output_rows: int,
+) -> torch.Tensor:
+    """On each replay the first active sequence owns a contested slot."""
+    batch = destinations.numel()
+    order = torch.arange(batch, device=destinations.device, dtype=torch.int32)
+    valid = (destinations >= 0) & (destinations < output_rows)
+    if inputs is not None:
+        valid &= (inputs >= 0) & (inputs < input_rows)
+    slots = torch.where(valid, destinations, output_rows).long()
+    owners = order.new_full((output_rows + 1,), batch)
+    owners.scatter_reduce_(0, slots, order, reduce="amin")
+    return torch.where(valid & (owners[slots] == order), destinations, -1)
 
 
 def fused_recurrent_gated_delta_rule(
@@ -56,35 +71,47 @@ def fused_recurrent_gated_delta_rule(
     use_qk_l2norm: bool = True,
     l2norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """Run fused recurrent Gated DeltaNet over padded 4D or ragged 3D inputs."""
+    """Run recurrent GDN. Invalid input slots or device offsets produce zeros
+    without updating state. Invalid output slots skip only state writeback.
+    For duplicate destinations only the first active sequence writes state.
+    """
+    batch_size, out, out_buf = prepare_buffers(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        initial_state,
+        output_state,
+        output,
+        cu_seqlens,
+        state_indices,
+        output_state_indices,
+    )
     ragged = cu_seqlens is not None
+    num_k_heads, head_k_dim = q.shape[-2:]
+    num_v_heads, head_v_dim = v.shape[-2:]
+    seq_len = 0 if ragged else q.shape[1]
+    if batch_size == 0 or (q.numel() == 0 and output_state is None):
+        if ragged and cu_seqlens.is_cpu:
+            checked_offsets(cu_seqlens, 0, cu_seqlens.device, torch.int32)
+        return out, output_state
+    if batch_size * num_v_heads > INT_MAX or head_v_dim > INT_MAX:
+        raise ValueError("GDN recurrent launch exceeds int32 indexing")
+    cu_c = None
     if ragged:
-        if q.ndim != 3 or k.ndim != 3 or v.ndim != 3:
-            raise ValueError("Ragged GDN expects 3D q, k, v tensors.")
-        total_tokens, num_k_heads, head_k_dim = q.shape
-        num_v_heads, head_v_dim = v.shape[1], v.shape[2]
-        batch_size = cu_seqlens.shape[0] - 1
-        seq_len = 0
-        out_shape = (total_tokens, num_v_heads, head_v_dim)
-    else:
-        if q.ndim != 4 or k.ndim != 4 or v.ndim != 4:
-            raise ValueError("Padded GDN expects 4D q, k, v tensors.")
-        batch_size, seq_len, num_k_heads, head_k_dim = q.shape
-        num_v_heads, head_v_dim = v.shape[2], v.shape[3]
-        out_shape = (batch_size, seq_len, num_v_heads, head_v_dim)
+        cu_c = checked_offsets(cu_seqlens, q.shape[0], q.device, torch.int32)
+        out_buf.zero_()
 
     if scale is None:
         scale = 1.0 / math.sqrt(head_k_dim)
 
-    io_dtype = _dtype_code(q, "q")
-    if k.dtype != q.dtype or v.dtype != q.dtype:
-        raise ValueError("iluvatar GDN requires q, k, and v to have the same dtype.")
-    gate_dtype = _dtype_code(a, "a")
     if b.dtype != a.dtype:
-        b = b.to(a.dtype)
-    if a_log.dtype != torch.float32:
-        raise ValueError(f"iluvatar GDN a_log must be float32, got {a_log.dtype}.")
-    dt_bias_dtype = _dtype_code(dt_bias, "dt_bias")
+        common_gate_dtype = torch.promote_types(a.dtype, b.dtype)
+        a = a.to(common_gate_dtype)
+        b = b.to(common_gate_dtype)
 
     q_c = q.contiguous()
     k_c = k.contiguous()
@@ -94,45 +121,44 @@ def fused_recurrent_gated_delta_rule(
     a_log_c = a_log.contiguous()
     dt_bias_c = dt_bias.contiguous()
 
-    if output is not None:
-        out = output
-        out_buf = out if out.is_contiguous() else torch.empty_like(v_c)
-    else:
-        out = torch.empty(out_shape, device=q.device, dtype=q.dtype)
-        out_buf = out
-
     state_c = initial_state.contiguous() if initial_state is not None else None
-    out_state_buf = None
-    if output_state is not None:
-        if output_state.is_contiguous():
-            out_state_buf = output_state
-        else:
-            out_state_buf = torch.empty_like(
-                output_state, memory_format=torch.contiguous_format
+    out_state_buf = output_state.contiguous() if output_state is not None else None
+    in_idx_c = slot_indices(state_indices, q.device)
+    out_idx_c = slot_indices(output_state_indices, q.device)
+    destinations = out_idx_c if out_idx_c is not None else in_idx_c
+    if batch_size > 1 and out_state_buf is not None and destinations is not None:
+        out_idx_c = _unique_destinations(
+            in_idx_c,
+            destinations,
+            INT_MAX if state_c is None else state_c.shape[0],
+            out_state_buf.shape[0],
+        )
+
+    if (
+        state_c is not None
+        and out_state_buf is not None
+        and state_c.untyped_storage().data_ptr()
+        == out_state_buf.untyped_storage().data_ptr()
+    ):
+        s_lo = state_c.data_ptr()
+        s_hi = s_lo + state_c.numel() * state_c.element_size()
+        o_lo = out_state_buf.data_ptr()
+        o_hi = o_lo + out_state_buf.numel() * out_state_buf.element_size()
+        overlaps = not (s_hi <= o_lo or o_hi <= s_lo)
+        if overlaps and in_idx_c is not None and batch_size > 1:
+            # Snapshot the selected rows, not the entire pool: even a losing
+            # writer still needs the original input to compute its token.
+            rows = state_c.shape[0]
+            state_c = state_c.index_select(0, in_idx_c.clamp(0, rows - 1).long())
+            in_idx_c = torch.where(
+                (in_idx_c >= 0) & (in_idx_c < rows),
+                torch.arange(batch_size, device=q.device, dtype=torch.int32),
+                -1,
             )
-            if (
-                state_c is not None
-                and output_state.data_ptr() == initial_state.data_ptr()
-            ):
-                out_state_buf.copy_(state_c)
+        elif overlaps and (s_lo != o_lo or output_state_indices is not None):
+            state_c = state_c.clone()
 
-    cu_c = (
-        cu_seqlens.to(device=q.device, dtype=torch.int32).contiguous()
-        if ragged
-        else None
-    )
-    in_idx_c = (
-        state_indices.to(device=q.device, dtype=torch.int32).contiguous()
-        if state_indices is not None
-        else None
-    )
-    out_idx_c = (
-        output_state_indices.to(device=q.device, dtype=torch.int32).contiguous()
-        if output_state_indices is not None
-        else None
-    )
-
-    if batch_size > 0 and (ragged or seq_len > 0):
+    with torch.cuda.device(q.device):
         status = _load().phyai_iluvatar_gdn_recurrent(
             q_c.data_ptr(),
             k_c.data_ptr(),
@@ -149,6 +175,8 @@ def fused_recurrent_gated_delta_rule(
             _optional_ptr(out_idx_c),
             batch_size,
             seq_len,
+            INT_MAX if state_c is None else state_c.shape[0],
+            0 if out_state_buf is None else out_state_buf.shape[0],
             num_k_heads,
             num_v_heads,
             head_k_dim,
@@ -156,13 +184,13 @@ def fused_recurrent_gated_delta_rule(
             float(scale),
             1 if use_qk_l2norm else 0,
             float(l2norm_eps),
-            io_dtype,
-            gate_dtype,
-            dt_bias_dtype,
+            DTYPE[q.dtype],
+            DTYPE[a.dtype],
+            DTYPE[dt_bias.dtype],
             torch.cuda.current_stream(q.device).cuda_stream,
         )
-        if status != 0:
-            raise RuntimeError(f"iluvatar gdn_recurrent failed with status {status}")
+    if status != 0:
+        raise RuntimeError(f"iluvatar gdn_recurrent failed with status {status}")
 
     if out_buf is not out:
         out.copy_(out_buf)
@@ -188,75 +216,15 @@ def chunk_gated_delta_rule(
     use_qk_l2norm: bool = True,
     l2norm_eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor | None]:
-    """Run Gated DeltaNet prefill over padded 4D or ragged 3D inputs."""
-    _dtype_code(q, "q")
-    if k.dtype != q.dtype or v.dtype != q.dtype:
-        raise ValueError("iluvatar GDN requires q, k, and v to have the same dtype.")
-    _dtype_code(a, "a")
-    _dtype_code(b, "b")
-    if a_log.dtype != torch.float32:
-        raise ValueError(f"iluvatar GDN a_log must be float32, got {a_log.dtype}.")
-    _dtype_code(dt_bias, "dt_bias")
-
-    head_k_dim = q.shape[-1]
-    if scale is None:
-        scale = 1.0 / math.sqrt(head_k_dim)
-
-    if cu_seqlens is not None:
-        if q.ndim != 3 or k.ndim != 3 or v.ndim != 3:
-            raise ValueError("Ragged GDN prefill expects 3D q, k, v tensors.")
-        total_tokens = q.shape[0]
-        if (
-            total_tokens <= _RECURRENT_PREFILL_THRESHOLD
-            or cu_seqlens.shape[0] <= 1
-            or head_k_dim > 256
-        ):
-            return fused_recurrent_gated_delta_rule(
-                q,
-                k,
-                v,
-                a,
-                b,
-                a_log,
-                dt_bias,
-                scale=scale,
-                initial_state=initial_state,
-                output_state=output_state,
-                output=output,
-                cu_seqlens=cu_seqlens,
-                use_qk_l2norm=use_qk_l2norm,
-                l2norm_eps=l2norm_eps,
-            )
-    else:
-        if q.ndim != 4 or k.ndim != 4 or v.ndim != 4:
-            raise ValueError("Padded GDN prefill expects 4D q, k, v tensors.")
-        seq_len = q.shape[1]
-        if seq_len == 0:
-            out = output if output is not None else torch.empty_like(v)
-            if output_state is not None:
-                if initial_state is not None:
-                    output_state.copy_(initial_state)
-                else:
-                    output_state.zero_()
-            return out, output_state
-        if seq_len <= _RECURRENT_PREFILL_THRESHOLD or head_k_dim > 256:
-            return fused_recurrent_gated_delta_rule(
-                q,
-                k,
-                v,
-                a,
-                b,
-                a_log,
-                dt_bias,
-                scale=scale,
-                initial_state=initial_state,
-                output_state=output_state,
-                output=output,
-                use_qk_l2norm=use_qk_l2norm,
-                l2norm_eps=l2norm_eps,
-            )
-
-    return chunk_gated_delta_rule_triton(
+    """Run prefill. Invalid device offsets yield zeros and leave state untouched."""
+    if q.ndim not in (3, 4):
+        raise ValueError("GDN expects a 3D or 4D query.")
+    run = (
+        fused_recurrent_gated_delta_rule
+        if q.shape[-3] <= _RECURRENT_PREFILL_THRESHOLD
+        else chunk_gated_delta_rule_triton
+    )
+    return run(
         q,
         k,
         v,

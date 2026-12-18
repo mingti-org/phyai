@@ -200,24 +200,27 @@ We thank the contributors below and welcome more developers to join us in buildi
 
 ## Sponsors & Adoption
 
-PhyAI is a latency-first, open-source serving engine for Physical AI. It is being adopted by companies working across AI infrastructure and robotics, including Mingti, ModelBest, RLInf and AMD.
+PhyAI is a latency-first, open-source serving engine for Physical AI. It is being adopted by companies working across AI infrastructure and robotics, including Mingti, ModelBest, RLInf, AMD and Iluvatar.
 
 We are actively seeking partnerships with compute providers, chip vendors, and robotics companies. If you are interested in working with us, please [contact us](#contact).
 
-<table align="center" width="80%">
+<table align="center" width="100%">
   <tbody>
     <tr>
-      <td align="center" width="25%">
+      <td align="center" width="20%">
         <img src="assets/mingti-new.png" alt="Mingti" width="240">
       </td>
-      <td align="center" width="25%">
+      <td align="center" width="20%">
         <img src="assets/modelbest.svg" alt="ModelBest" width="240">
       </td>
-      <td align="center" width="25%">
+      <td align="center" width="20%">
         <img src="assets/logo_white.svg" alt="RLInf" width="240">
       </td>
-      <td align="center" width="25%">
+      <td align="center" width="20%">
         <img src="assets/amd.svg" alt="AMD" width="240">
+      </td>
+      <td align="center" width="20%">
+        <img src="assets/logo_iluvatar.jpg" alt="Iluvatar" width="240">
       </td>
     </tr>
   </tbody>

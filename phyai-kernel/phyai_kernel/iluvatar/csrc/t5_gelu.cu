@@ -17,6 +17,7 @@
 #include <cuda_runtime.h>
 
 #include <cstdint>
+#include <cstring>
 
 namespace {
 
@@ -104,11 +105,13 @@ __global__ void t5_gelu_vec8_kernel(const T* __restrict__ input, T* __restrict__
   const int64_t idx = (static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x) * 8;
   if (idx + 8 <= numel) {
     uint4 raw = iluvatar_load_u4(input + idx);
-    T vals[8];
-    *reinterpret_cast<uint4*>(vals) = raw;
+    alignas(16) T vals[8];
+    std::memcpy(vals, &raw, sizeof(vals));
 #pragma unroll
     for (int i = 0; i < 8; ++i) { vals[i] = t5_gelu_elem(vals[i]); }
-    iluvatar_store_u4(output + idx, *reinterpret_cast<const uint4*>(vals));
+    uint4 packed;
+    std::memcpy(&packed, vals, sizeof(packed));
+    iluvatar_store_u4(output + idx, packed);
   } else {
     for (int64_t i = idx; i < numel; ++i) { output[i] = t5_gelu_elem(input[i]); }
   }
@@ -149,11 +152,13 @@ __global__ void t5_gelu_strided_inner_kernel(const T* __restrict__ input, T* __r
   const int64_t col = tid * 8;
   if (aligned16 && col + 8 <= inner_size) {
     uint4 raw = iluvatar_load_u4(src_row + col);
-    T vals[8];
-    *reinterpret_cast<uint4*>(vals) = raw;
+    alignas(16) T vals[8];
+    std::memcpy(vals, &raw, sizeof(vals));
 #pragma unroll
     for (int i = 0; i < 8; ++i) { vals[i] = t5_gelu_elem(vals[i]); }
-    iluvatar_store_u4(dst_row + col, *reinterpret_cast<const uint4*>(vals));
+    uint4 packed;
+    std::memcpy(&packed, vals, sizeof(packed));
+    iluvatar_store_u4(dst_row + col, packed);
     return;
   }
 

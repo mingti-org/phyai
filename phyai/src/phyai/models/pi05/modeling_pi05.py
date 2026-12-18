@@ -741,69 +741,6 @@ class PI05ExpertLayer(nn.Module):
         v = v.reshape(*leading, self.kv_heads_local, self.head_dim)
         return q, k, v
 
-    def _forward_pending(
-        self,
-        h: torch.Tensor,
-        position_ids: torch.Tensor,
-        cond: torch.Tensor | None,
-        rope: RotaryEmbedding,
-        attn_ctx: PagedAttnCtx,
-        *,
-        modulation: ExpertLayerModulation | None = None,
-        pending_residual: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Run one expert layer leaving the trailing MLP residual pending.
-
-        When ``pending_residual=(prev_residual, prev_branch, prev_gate)`` is
-        supplied, the preceding layer's gated residual fuses directly into
-        ``input_layernorm``. The attention gated residual always fuses into
-        ``post_attention_layernorm``. Returns ``(residual, mlp_branch, gate_mlp)``
-        so the next layer's ``input_layernorm`` (or ``final_norm``) can fuse
-        the MLP residual as well.
-        """
-        if pending_residual is None:
-            residual = h
-            if modulation is None:
-                n, gate_attn = self.input_layernorm(h, cond)
-            else:
-                n, gate_attn = self.input_layernorm(h, modulation=modulation.input_ln)
-        else:
-            prev_res, prev_branch, prev_gate = pending_residual
-            if modulation is None:
-                n, residual, gate_attn = self.input_layernorm.forward_gated_residual(
-                    prev_res, prev_branch, prev_gate, cond
-                )
-            else:
-                n, residual, gate_attn = self.input_layernorm.forward_gated_residual(
-                    prev_res,
-                    prev_branch,
-                    prev_gate,
-                    modulation=modulation.input_ln,
-                )
-        fused, _ = self.qkv_proj(n)
-        q, k, v = self._split_qkv(fused, residual.shape[:-1])
-        q, k = rope(position_ids, q, k)
-        attn_out = self.attn(q, k, v, attn_ctx)
-        attn_flat = attn_out.reshape(*attn_out.shape[:-2], -1)
-        out, _ = self.o_proj(attn_flat)
-        if modulation is None:
-            m, residual, gate_mlp = (
-                self.post_attention_layernorm.forward_gated_residual(
-                    residual, out, gate_attn, cond
-                )
-            )
-        else:
-            m, residual, gate_mlp = (
-                self.post_attention_layernorm.forward_gated_residual(
-                    residual,
-                    out,
-                    gate_attn,
-                    modulation=modulation.post_attention_ln,
-                )
-            )
-        m = self.mlp(m)
-        return residual, m, gate_mlp
-
     def forward(
         self,
         h: torch.Tensor,
@@ -815,9 +752,29 @@ class PI05ExpertLayer(nn.Module):
         modulation: ExpertLayerModulation | None = None,
     ) -> torch.Tensor:
         """Pre-AdaRMS self-attention + gated MLP, with KV cache scatter."""
-        residual, m, gate_mlp = self._forward_pending(
-            h, position_ids, cond, rope, attn_ctx, modulation=modulation
-        )
+        residual = h
+        if modulation is None:
+            n, gate_attn = self.input_layernorm(h, cond)
+        else:
+            n, gate_attn = self.input_layernorm(h, modulation=modulation.input_ln)
+        fused, _ = self.qkv_proj(n)
+        q, k, v = self._split_qkv(fused, h.shape[:-1])
+        q, k = rope(position_ids, q, k)
+        attn_out = self.attn(q, k, v, attn_ctx)
+        attn_flat = attn_out.reshape(*attn_out.shape[:-2], -1)
+        out, _ = self.o_proj(attn_flat)
+        # ``residual + out * gate`` as one fused-multiply-add kernel (saves a
+        # separate mul + add per gated residual; FMA rounds once instead of
+        # twice, so it matches the old two-op form to bf16 ulp).
+        h = torch.addcmul(residual, out, gate_attn)
+        residual = h
+        if modulation is None:
+            m, gate_mlp = self.post_attention_layernorm(h, cond)
+        else:
+            m, gate_mlp = self.post_attention_layernorm(
+                h, modulation=modulation.post_attention_ln
+            )
+        m = self.mlp(m)
         return torch.addcmul(residual, m, gate_mlp)
 
 
@@ -916,29 +873,11 @@ class PI05ExpertStack(nn.Module):
         (``cond`` may be ``None``); each layer gets its precomputed row pair
         and the final norm its row, so no ``dense`` projection runs here.
         """
-        pending: tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None = None
         for j, layer in enumerate(self.layers):
             layer_mod = None if modulation is None else modulation.layers[j]
-            pending = layer._forward_pending(
-                h,
-                position_ids,
-                cond,
-                rope,
-                attn_ctx,
-                modulation=layer_mod,
-                pending_residual=pending,
-            )
+            h = layer(h, position_ids, cond, rope, attn_ctx, modulation=layer_mod)
         final_mod = None if modulation is None else modulation.final
-        if pending is None:
-            return self.final_norm(h, cond, modulation=final_mod)
-        res, branch, gate = pending
-        if final_mod is None:
-            out, _, _ = self.norm.forward_gated_residual(res, branch, gate, cond)
-        else:
-            out, _, _ = self.norm.forward_gated_residual(
-                res, branch, gate, modulation=final_mod
-            )
-        return out
+        return self.final_norm(h, cond, modulation=final_mod)
 
 
 def create_sinusoidal_pos_embedding(

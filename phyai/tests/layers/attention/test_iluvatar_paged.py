@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gc
+import weakref
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -34,10 +36,47 @@ def _is_iluvatar() -> bool:
     )
 
 
+@pytest.mark.skipif(
+    not torch.cuda.is_available() or probe_device("cuda").vendor != "iluvatar",
+    reason="requires an Iluvatar GPU",
+)
+def test_iluvatar_corex_installation():
+    assert library_available(
+        "iluvatar"
+    ), "Cannot load libcuinfer.so on Iluvatar. Check COREX_PATH and LD_LIBRARY_PATH."
+
+
 def _tol(dtype: torch.dtype) -> tuple[float, float]:
     if dtype == torch.bfloat16:
         return 3e-2, 2e-2
     return 1e-2, 1e-2
+
+
+@pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
+def test_iluvatar_graph_buffer_init_is_retryable(monkeypatch):
+    backend = IluvatarPagedBackend()
+    kwargs = dict(
+        max_batch_size=2,
+        max_num_tokens=8,
+        max_paged_kv_indices=16,
+        device=torch.device("cuda"),
+        params_dtype=torch.float16,
+        layer_proto=None,
+    )
+    with monkeypatch.context() as patch:
+
+        def fail_alloc(*args, **kwargs):
+            raise torch.OutOfMemoryError("test allocation failure")
+
+        patch.setattr(torch, "zeros_like", fail_alloc)
+        with pytest.raises(torch.OutOfMemoryError):
+            backend.init_cuda_graph_state(**kwargs)
+    assert backend._cu_q_buf is None and backend._max_seqlen_q == 0
+    backend.init_cuda_graph_state(**kwargs)
+    buf = backend._kv_indices_buf
+    assert buf.numel() == 16
+    backend.init_cuda_graph_state(**kwargs)
+    assert backend._kv_indices_buf is buf
 
 
 def test_iluvatar_paged_selection_rules(monkeypatch):
@@ -135,6 +174,13 @@ def test_iluvatar_paged_lifecycle_and_capacity_check():
 
     with pytest.raises(ValueError, match="exceeds the captured capacity"):
         backend.replay_metadata(plan, make_meta(batch=3, kv_len=16))
+    backend.replay_metadata(plan, make_meta(batch=2, kv_len=32))
+    assert plan.batch == 2
+
+    small = backend.init_capture_metadata(make_meta(batch=1, kv_len=32))
+    with pytest.raises(ValueError, match="exceeds the captured capacity 1"):
+        backend.replay_metadata(small, make_meta(batch=2, kv_len=16))
+    assert small.batch == 1
 
 
 @pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
@@ -245,7 +291,7 @@ def test_iluvatar_paged_eager_and_graph_replay_match_math_sdpa(dtype, head_dim, 
 @pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
 @pytest.mark.parametrize("causal", [False, True])
 @torch.inference_mode()
-def test_iluvatar_paged_multibatch_permuted_pages_and_pack_reset(causal):
+def test_iluvatar_paged_multibatch_permuted_pages_and_prefix_rewrite(causal):
     device = torch.device("cuda")
     dtype = torch.bfloat16
     head_dim = 128
@@ -334,27 +380,47 @@ def test_iluvatar_paged_multibatch_permuted_pages_and_pack_reset(causal):
             )
         torch.testing.assert_close(captured, expected, atol=atol, rtol=rtol)
 
-    # Populate the pack cache with an eager plan, then mutate prefix slots
-    # outside write_indices and verify reset_pack_cache() invalidates the cache
-    # even when the same plan handle is reused without re-planning.
-    eager_plan = backend.init_forward_metadata(seed)
-    eager_ctx = replace(ctx, plan=eager_plan)
-    backend.forward(layer, q, k, v, eager_ctx)
-    pool.k_buffer(0)[100:200].normal_(generator=generator)
-    pool.v_buffer(0)[100:200].normal_(generator=generator)
-    backend.reset_pack_cache()
-    eager_after_reset = backend.forward(layer, q, k, v, eager_ctx)
+    # Use a pool without captured writers: the next request reuses the plan
+    # but an external writer changes the prefix outside write_indices.
+    eager_pool = KVCachePool(
+        num_layers=1,
+        num_slots=512,
+        num_kv_heads=2,
+        head_dim=head_dim,
+        dtype=dtype,
+        device=device,
+    )
+    eager_pool.k_buffer(0).normal_(generator=generator)
+    eager_pool.v_buffer(0).normal_(generator=generator)
+    eager_ctx = replace(
+        ctx, kv_pool=eager_pool, plan=backend.init_forward_metadata(seed)
+    )
+    before = backend.forward(layer, q, k, v, eager_ctx)
+    eager_pool.write_kv(
+        0,
+        torch.arange(100, 200, device=device),
+        torch.empty_like(eager_pool.k_buffer(0)[100:200, 0]).normal_(
+            generator=generator
+        ),
+        torch.empty_like(eager_pool.v_buffer(0)[100:200, 0]).normal_(
+            generator=generator
+        ),
+    )
+    after = backend.forward(layer, q, k, v, eager_ctx)
+    assert not torch.equal(before, after)
     with sdpa_kernel(SDPBackend.MATH):
-        expected_after_reset = reference.forward(
+        expected = reference.forward(
             layer,
             q,
             k,
             v,
-            replace(ctx, backend=reference, plan=reference.init_forward_metadata(seed)),
+            replace(
+                eager_ctx,
+                backend=reference,
+                plan=reference.init_forward_metadata(seed),
+            ),
         )
-    torch.testing.assert_close(
-        eager_after_reset, expected_after_reset, atol=atol, rtol=rtol
-    )
+    torch.testing.assert_close(after, expected, atol=atol, rtol=rtol)
 
 
 @pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
@@ -428,7 +494,6 @@ def test_unit_page_pack_refreshes_slot_zero():
     v0 = pool.v_buffer(0)[0:1, 0].clone()
     write_zero = torch.tensor([0], dtype=torch.int64, device=device)
 
-    # First call populates the unit-page pack cache (full_packs == 1).
     ctx = PagedAttnCtx(
         backend=backend,
         plan=plan,
@@ -437,14 +502,19 @@ def test_unit_page_pack_refreshes_slot_zero():
         kv_pool=pool,
         write_indices=write_zero,
     )
-    backend.forward(layer, q, k0, v0, ctx)
-    assert backend._pack_state.full_packs == 1
-
-    # Second call rewrites slot 0 with a drastically different value via refresh.
     k0_new = torch.full_like(k0, 2.0)
     v0_new = torch.full_like(v0, -3.0)
-    refreshed = backend.forward(layer, q, k0_new, v0_new, ctx)
+    backend.forward(layer, q, k0, v0, ctx)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        backend.forward(layer, q, k0, v0, ctx)
+        refreshed = backend.forward(layer, q, k0_new, v0_new, ctx)
+    graph.replay()
     assert backend._pack_state.refreshes == 1
+    # Verify the fused path wrote k0_new/v0_new into ctx.kv_pool BEFORE the SDPA
+    # reference overwrites the same slot.
+    torch.testing.assert_close(pool.k_buffer(0)[0, 0], k0_new[0], rtol=0, atol=0)
+    torch.testing.assert_close(pool.v_buffer(0)[0, 0], v0_new[0], rtol=0, atol=0)
 
     with sdpa_kernel(SDPBackend.MATH):
         expected = reference.forward(
@@ -564,7 +634,6 @@ def test_iluvatar_paged_multistep_cuda_graph_refresh_and_variable_replay(causal)
     )
 
     def run_steps(qs: torch.Tensor, ks: torch.Tensor, vs: torch.Tensor) -> torch.Tensor:
-        backend.reset_pack_cache()
         outs = []
         for s in range(num_steps):
             outs.append(backend.forward(layer, qs[s], ks[s], vs[s], ctx))
@@ -574,18 +643,28 @@ def test_iluvatar_paged_multistep_cuda_graph_refresh_and_variable_replay(causal)
     backend._pack_state.refreshes = 0
     graph = CudaGraph()
     graph.capture(run_steps, {"qs": q_steps, "ks": k_steps, "vs": v_steps})
-    # Warmup + capture each execute 1 full pack on step 0 and (num_steps - 1)
-    # fused write+refresh launches on steps 1..num_steps-1.
-    assert backend._pack_state.full_packs >= 2
-    assert backend._pack_state.refreshes == backend._pack_state.full_packs * (
-        num_steps - 1
-    )
+    # Only the captured steps share a pack. Eager warmups have no reuse boundary.
+    assert backend._pack_state.full_packs == 1
+    assert backend._pack_state.refreshes == num_steps - 1
 
     atol, rtol = _tol(dtype)
-    for prefix_len in (600, 12, 150):
-        meta, _ = metadata(prefix_len)
-        backend.replay_metadata(plan, meta)
+    meta = seed_meta
+    for prefix_len in (600, 12, 150, None):
+        if prefix_len is None:
+            # Same layout and plan, different prefix on the next replay.
+            pool.k_buffer(0)[:700].normal_(generator=generator)
+            pool.v_buffer(0)[:700].normal_(generator=generator)
+        else:
+            meta, _ = metadata(prefix_len)
+            backend.replay_metadata(plan, meta)
         captured = graph.replay({"qs": q_steps, "ks": k_steps, "vs": v_steps})
+        # Verify the fused replay updated the suffix slots in pool BEFORE SDPA runs.
+        torch.testing.assert_close(
+            pool.k_buffer(0)[suffix_slots, 0], k_steps[-1], rtol=0, atol=0
+        )
+        torch.testing.assert_close(
+            pool.v_buffer(0)[suffix_slots, 0], v_steps[-1], rtol=0, atol=0
+        )
 
         ref_outs = []
         ref_plan = reference.init_forward_metadata(meta)
@@ -1075,3 +1154,430 @@ def test_iluvatar_paged_replays_edge_offsets_and_smaller_batch(causal: bool) -> 
                 ),
             )
         torch.testing.assert_close(captured, expected, atol=0.04, rtol=0.03)
+
+
+@pytest.mark.skipif(not _is_iluvatar(), reason="requires Iluvatar ixinfer")
+def test_iluvatar_paged_duplicate_slots_refresh_and_compact_pack() -> None:
+    """Refresh every shared slot copy and bound the number of packed K/V rows."""
+    from phyai_kernel.iluvatar.attention import (
+        PagePackState,
+        batch_prefill_paged,
+        write_kv_unit,
+    )
+
+    device = torch.device("cuda")
+    dtype = torch.bfloat16
+    num_slots, kv_heads, q_heads, head_dim = 128, 2, 4, 64
+    k_cache = torch.randn(num_slots, 1, kv_heads, head_dim, device=device, dtype=dtype)
+    v_cache = torch.randn(num_slots, 1, kv_heads, head_dim, device=device, dtype=dtype)
+    q = torch.randn(4, q_heads, head_dim, device=device, dtype=dtype)
+    cu_q = torch.tensor([0, 2, 4], dtype=torch.int32, device=device)
+    # Two sequences sharing physical slots [1, 2, 3] in their prefix.
+    kv_indptr = torch.tensor([0, 5, 10], dtype=torch.int32, device=device)
+    kv_indices = torch.tensor(
+        [1, 2, 3, 4, 5, 1, 2, 3, 6, 7], dtype=torch.int32, device=device
+    )
+    last_lens = torch.ones(2, dtype=torch.int32, device=device)
+
+    pack_state = PagePackState()
+    dirty = torch.tensor([2], dtype=torch.int64, device=device)
+    # Initial full pack.
+    batch_prefill_paged(
+        q,
+        k_cache,
+        v_cache,
+        cu_q,
+        kv_indptr,
+        kv_indices,
+        last_lens,
+        max_seqlen_q=2,
+        max_seqlen_kv=10,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+        pack_state=pack_state,
+        pack_key=0,
+        dirty_slots=dirty,
+    )
+    assert pack_state.full_packs == 1
+
+    # Mutate shared slot 2 via fused write+refresh; both sequence copies must update.
+    new_k = torch.randn(1, kv_heads, head_dim, device=device, dtype=dtype) * 5.0
+    new_v = torch.randn(1, kv_heads, head_dim, device=device, dtype=dtype) * 5.0
+    refreshed = batch_prefill_paged(
+        q,
+        k_cache,
+        v_cache,
+        cu_q,
+        kv_indptr,
+        kv_indices,
+        last_lens,
+        max_seqlen_q=2,
+        max_seqlen_kv=10,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+        pack_state=pack_state,
+        pack_key=0,
+        dirty_slots=dirty,
+        new_k=new_k,
+        new_v=new_v,
+    )
+    assert pack_state.refreshes == 1
+    torch.testing.assert_close(k_cache[2, 0], new_k[0], rtol=0, atol=0)
+    torch.testing.assert_close(v_cache[2, 0], new_v[0], rtol=0, atol=0)
+    fresh = batch_prefill_paged(
+        q,
+        k_cache,
+        v_cache,
+        cu_q,
+        kv_indptr,
+        kv_indices,
+        last_lens,
+        max_seqlen_q=2,
+        max_seqlen_kv=10,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+    )
+    torch.testing.assert_close(refreshed, fresh, rtol=0, atol=0)
+
+    # Compact O(total_kv) packing check for B=8 with large total max_seqlen_kv.
+    batch = 8
+    per_seq = 32
+    total_kv = batch * per_seq
+    k_big = torch.randn(total_kv + 4, 1, kv_heads, head_dim, device=device, dtype=dtype)
+    v_big = torch.randn_like(k_big)
+    q_big = torch.randn(batch, q_heads, head_dim, device=device, dtype=dtype)
+    cu_q_big = torch.arange(batch + 1, dtype=torch.int32, device=device)
+    indptr_big = torch.arange(
+        0, total_kv + 1, per_seq, dtype=torch.int32, device=device
+    )
+    indices_big = torch.arange(total_kv, dtype=torch.int32, device=device)
+    last_big = torch.ones(batch, dtype=torch.int32, device=device)
+    ps_big = PagePackState()
+    batch_prefill_paged(
+        q_big,
+        k_big,
+        v_big,
+        cu_q_big,
+        indptr_big,
+        indices_big,
+        last_big,
+        max_seqlen_q=1,
+        max_seqlen_kv=total_kv,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+        pack_state=ps_big,
+        pack_key=0,
+    )
+    entry = ps_big.entries[0]
+    assert entry.packed_k.shape[0] <= (total_kv // 16) + batch
+
+    # Native page_size=16 with empty kv_indices returns zeros without crashing.
+    k_p16 = torch.randn(4, 16, kv_heads, head_dim, device=device, dtype=dtype)
+    v_p16 = torch.randn_like(k_p16)
+    empty_p16 = batch_prefill_paged(
+        q,
+        k_p16,
+        v_p16,
+        cu_q,
+        torch.tensor([0, 0, 0], dtype=torch.int32, device=device),
+        torch.empty(0, dtype=torch.int32, device=device),
+        torch.zeros(2, dtype=torch.int32, device=device),
+        max_seqlen_q=2,
+        max_seqlen_kv=16,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+    )
+    assert torch.count_nonzero(empty_p16) == 0
+
+    # write_kv_unit rejects mismatched dtypes or non-contiguous caches.
+    with pytest.raises(ValueError, match="dtype"):
+        write_kv_unit(
+            k_cache,
+            v_cache.float(),
+            dirty,
+            new_k,
+            new_v.float(),
+        )
+    with pytest.raises(ValueError, match="contiguous"):
+        write_kv_unit(
+            k_cache.transpose(2, 3),
+            v_cache.transpose(2, 3),
+            dirty,
+            new_k.transpose(1, 2),
+            new_v.transpose(1, 2),
+        )
+
+    # batch_prefill_paged rejects mismatched k_cache/v_cache shapes.
+    with pytest.raises(ValueError, match="k_cache shape"):
+        batch_prefill_paged(
+            q,
+            k_cache,
+            v_cache[:, :, :1, :].contiguous(),
+            cu_q,
+            kv_indptr,
+            kv_indices,
+            last_lens,
+            max_seqlen_q=2,
+            max_seqlen_kv=10,
+            softmax_scale=head_dim**-0.5,
+            causal=True,
+        )
+
+    # Standalone refresh with duplicate dirty slot IDs updates all packed copies.
+    dup_dirty = torch.tensor([2, 2, 2, 2], dtype=torch.int64, device=device)
+    k_dup = torch.randn(1, kv_heads, head_dim, device=device, dtype=dtype) * 3.0
+    v_dup = torch.randn(1, kv_heads, head_dim, device=device, dtype=dtype) * 3.0
+    k_cache[2, 0].copy_(k_dup[0])
+    v_cache[2, 0].copy_(v_dup[0])
+    dup_out = batch_prefill_paged(
+        q,
+        k_cache,
+        v_cache,
+        cu_q,
+        kv_indptr,
+        kv_indices,
+        last_lens,
+        max_seqlen_q=2,
+        max_seqlen_kv=10,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+        pack_state=pack_state,
+        pack_key=0,
+        dirty_slots=dup_dirty,
+    )
+    fresh_dup = batch_prefill_paged(
+        q,
+        k_cache,
+        v_cache,
+        cu_q,
+        kv_indptr,
+        kv_indices,
+        last_lens,
+        max_seqlen_q=2,
+        max_seqlen_kv=10,
+        softmax_scale=head_dim**-0.5,
+        causal=True,
+    )
+    torch.testing.assert_close(dup_out, fresh_dup, rtol=0, atol=0)
+
+
+@pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
+@torch.inference_mode()
+def test_standalone_kv_write_invalidates_pack_after_epoch_change(monkeypatch):
+    from phyai_kernel.iluvatar import attention
+
+    monkeypatch.setattr(attention, "_cache_write_seq", {})
+    monkeypatch.setattr(attention, "_default_write_seq", 0)
+    monkeypatch.setattr(attention, "_write_seq_counter", 0)
+    cache = torch.zeros(16, 1, 1, 64, dtype=torch.bfloat16, device="cuda")
+    values = torch.zeros_like(cache)
+    q = torch.zeros(1, 2, 64, dtype=cache.dtype, device="cuda")
+    cu = torch.tensor([0, 1], dtype=torch.int32, device="cuda")
+    indices = torch.tensor([8], dtype=torch.int32, device="cuda")
+    last = torch.ones(1, dtype=torch.int32, device="cuda")
+    dirty = torch.tensor([1], device="cuda")
+    state = attention.PagePackState()
+
+    def read():
+        return attention.batch_prefill_paged(
+            q,
+            cache,
+            values,
+            cu,
+            cu,
+            indices,
+            last,
+            1,
+            1,
+            0.125,
+            False,
+            pack_state=state,
+            pack_key=0,
+            dirty_slots=dirty,
+        )
+
+    torch.testing.assert_close(read(), torch.zeros_like(q))
+    read()
+    assert state.full_packs == 1
+    for i, value in enumerate((4.0, 8.0, 12.0, 16.0)):
+        offset = 1 if i >= 2 else 0
+        attention.write_kv_unit(
+            cache[offset:] if i != 3 else cache[offset:].clone(),
+            values[offset:],
+            indices.long() - offset,
+            cache[:1, 0].clone(),
+            torch.full_like(values[:1, 0], value),
+        )
+        if i == 0:
+            # Evict the write before a reader with the original zero stamp runs.
+            attention._cache_write_seq.update(dict.fromkeys(range(4096), 1))
+            attention._notify_cache_write(cache.clone(), values.clone())
+            assert cache.data_ptr() not in attention._cache_write_seq
+        torch.testing.assert_close(read(), torch.full_like(q, value))
+        assert state.full_packs == i + 2
+
+
+@pytest.mark.parametrize(
+    "page_size,missing", [(1, "new_k"), (1, "new_v"), (1, "dirty_slots"), (16, None)]
+)
+def test_reject_unsupported_deferred_kv_write(page_size, missing):
+    from phyai_kernel.iluvatar.attention import batch_prefill_paged
+
+    q = torch.empty(1, 1, 64, dtype=torch.bfloat16)
+    cache = q.unsqueeze(1).expand(1, page_size, 1, 64)
+    slots = torch.zeros(1, dtype=torch.int32)
+    kwargs = dict(new_k=q, new_v=q, dirty_slots=slots)
+    if missing:
+        del kwargs[missing]
+    with pytest.raises(ValueError, match="Deferred writes"):
+        batch_prefill_paged(
+            q, cache, cache, slots, slots, slots, slots, 1, 1, 0.125, False, **kwargs
+        )
+
+
+@pytest.mark.skipif(not _is_iluvatar(), reason="requires an Iluvatar GPU with ixinfer")
+@torch.inference_mode()
+def test_iluvatar_paged_eager_read_after_other_backend_graph_replay():
+    """Eager backend reading a shared pool must see writes from another backend's graph replay."""
+    device = torch.device("cuda")
+    dtype = torch.bfloat16
+    num_heads, num_kv_heads, head_dim = 4, 2, 128
+    generator = torch.Generator(device=device).manual_seed(909)
+
+    layer = SimpleNamespace(
+        num_heads=num_heads,
+        num_kv_heads=num_kv_heads,
+        head_dim=head_dim,
+        scale=head_dim**-0.5,
+        causal=False,
+        layer_id=0,
+    )
+    pool = KVCachePool(
+        num_layers=1,
+        num_slots=64,
+        num_kv_heads=num_kv_heads,
+        head_dim=head_dim,
+        dtype=dtype,
+        device=device,
+    )
+    pool.k_buffer(0).normal_(generator=generator)
+    pool.v_buffer(0).normal_(generator=generator)
+
+    writer_backend = IluvatarPagedBackend()
+    reader_backend = IluvatarPagedBackend()
+    ref_backend = SdpaPagedBackend()
+    for impl in (writer_backend, reader_backend, ref_backend):
+        impl.init_cuda_graph_state(
+            max_batch_size=1,
+            max_num_tokens=8,
+            max_paged_kv_indices=32,
+            device=device,
+            params_dtype=dtype,
+            layer_proto=layer,
+        )
+
+    shared_slots = torch.arange(1, 9, dtype=torch.int64, device=device)
+    reader_slots = torch.arange(9, 17, dtype=torch.int64, device=device)
+    writer_meta = PagedAttnMetadata(
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.RAGGED_3D,
+        batch_size=1,
+        num_query_tokens=8,
+        cu_seqlens_q=torch.tensor([0, 8], dtype=torch.int32, device=device),
+        paged_kv_indptr=torch.tensor([0, 8], dtype=torch.int32, device=device),
+        paged_kv_indices=shared_slots.to(torch.int32),
+        paged_kv_last_page_len=torch.ones(1, dtype=torch.int32, device=device),
+    )
+    reader_meta = PagedAttnMetadata(
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.RAGGED_3D,
+        batch_size=1,
+        num_query_tokens=8,
+        cu_seqlens_q=torch.tensor([0, 8], dtype=torch.int32, device=device),
+        paged_kv_indptr=torch.tensor([0, 16], dtype=torch.int32, device=device),
+        paged_kv_indices=torch.cat(
+            [shared_slots.to(torch.int32), reader_slots.to(torch.int32)]
+        ),
+        paged_kv_last_page_len=torch.ones(1, dtype=torch.int32, device=device),
+    )
+
+    writer_ctx = PagedAttnCtx(
+        backend=writer_backend,
+        plan=writer_backend.init_capture_metadata(writer_meta),
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.RAGGED_3D,
+        kv_pool=pool,
+        write_indices=shared_slots,
+    )
+    reader_ctx = PagedAttnCtx(
+        backend=reader_backend,
+        plan=reader_backend.init_forward_metadata(reader_meta),
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.RAGGED_3D,
+        kv_pool=pool,
+        write_indices=reader_slots,
+    )
+
+    q = torch.randn(
+        8, num_heads, head_dim, dtype=dtype, device=device, generator=generator
+    )
+    k_w1 = torch.randn(
+        8, num_kv_heads, head_dim, dtype=dtype, device=device, generator=generator
+    )
+    v_w1 = torch.randn(
+        8, num_kv_heads, head_dim, dtype=dtype, device=device, generator=generator
+    )
+    k_r = torch.randn(
+        8, num_kv_heads, head_dim, dtype=dtype, device=device, generator=generator
+    )
+    v_r = torch.randn(
+        8, num_kv_heads, head_dim, dtype=dtype, device=device, generator=generator
+    )
+
+    # 1. Capture writer_backend writing shared_slots.
+    graph = CudaGraph()
+    graph.capture(
+        lambda q_in, k_in, v_in: writer_backend.forward(
+            layer, q_in, k_in, v_in, writer_ctx
+        ),
+        {"q_in": q, "k_in": k_w1, "v_in": v_w1},
+    )
+
+    # The graph can outlive the backend. Keep its metadata buffers alive.
+    writer_plan = writer_ctx.plan
+    writer_state = weakref.ref(writer_backend._pack_state)
+    del writer_ctx, writer_backend
+    gc.collect()
+    assert writer_state() is None
+    reader_backend.forward(layer, q, k_r, v_r, reader_ctx)
+    assert len(reader_backend._pack_state.entries) == 0
+
+    def replay(k, v):
+        graph.replay({"q_in": q, "k_in": k, "v_in": v})
+        torch.testing.assert_close(pool.k_buffer(0)[shared_slots, 0], k, rtol=0, atol=0)
+        torch.testing.assert_close(pool.v_buffer(0)[shared_slots, 0], v, rtol=0, atol=0)
+
+    ref_ctx = replace(
+        reader_ctx,
+        backend=ref_backend,
+        plan=ref_backend.init_forward_metadata(reader_meta),
+    )
+    atol, rtol = _tol(dtype)
+    k_w2 = torch.full_like(k_w1, 3.0)
+    v_w2 = torch.full_like(v_w1, -4.0)
+    replay(k_w2, v_w2)
+    got_live = reader_backend.forward(layer, q, k_r, v_r, reader_ctx)
+    with sdpa_kernel(SDPBackend.MATH):
+        expected_live = ref_backend.forward(layer, q, k_r, v_r, ref_ctx)
+    torch.testing.assert_close(got_live, expected_live, atol=atol, rtol=rtol)
+
+    k_w3 = torch.full_like(k_w1, -2.5)
+    v_w3 = torch.full_like(v_w1, 5.0)
+    replay(k_w3, v_w3)
+    del graph, writer_plan
+    gc.collect()
+
+    got = reader_backend.forward(layer, q, k_r, v_r, reader_ctx)
+    with sdpa_kernel(SDPBackend.MATH):
+        expected = ref_backend.forward(layer, q, k_r, v_r, ref_ctx)
+    torch.testing.assert_close(got, expected, atol=atol, rtol=rtol)

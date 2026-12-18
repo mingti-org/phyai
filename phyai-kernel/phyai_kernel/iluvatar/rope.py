@@ -57,9 +57,12 @@ def _rotate(
     out = torch.empty(x.shape, dtype=x.dtype, device=x.device)
     if tokens == 0 or n_heads == 0:
         return out
+    cache_rows = int(cache.shape[0])
+    if cache_rows <= 0:
+        raise ValueError("cos_sin_cache must be non-empty when tokens > 0")
     flat, x_stride = _row_strided(x, tokens, n_heads * head_dim)
     dest = out.view(tokens, n_heads * head_dim)
-    positions = positions.to(device=x.device, dtype=torch.int32).contiguous()
+    positions = positions.to(device=x.device, dtype=torch.int64).contiguous()
     status = _load().phyai_iluvatar_rope(
         flat.data_ptr(),
         dest.data_ptr(),
@@ -69,6 +72,7 @@ def _rotate(
         n_heads,
         head_dim,
         rotary_dim,
+        cache_rows,
         x_stride,
         cache.stride(0),
         int(interleave),
@@ -97,6 +101,10 @@ def rope_cached(
     """
 
     cache = cos_sin_cache
+    if cache.ndim != 2:
+        raise ValueError(
+            f"cos_sin_cache must be 2-D (max_pos, rotary_dim), got {tuple(cache.shape)}"
+        )
     if cache.dtype != torch.float32:
         cache = cache.float()
     cache = cache.contiguous()
@@ -125,23 +133,27 @@ def rope_cached(
         k_out = torch.empty(k.shape, dtype=k.dtype, device=k.device)
         if tokens == 0 or (n_q_heads == 0 and n_k_heads == 0):
             return q_out, k_out
+        cache_rows = int(cache.shape[0])
+        if cache_rows <= 0:
+            raise ValueError("cos_sin_cache must be non-empty when tokens > 0")
         q_flat, q_stride = _row_strided(q, tokens, n_q_heads * head_dim)
         k_flat, k_stride = _row_strided(k, tokens, n_k_heads * head_dim)
         q_dest = q_out.view(tokens, n_q_heads * head_dim)
         k_dest = k_out.view(tokens, n_k_heads * head_dim)
-        pos_i32 = positions.to(device=q.device, dtype=torch.int32).contiguous()
+        pos_i64 = positions.to(device=q.device, dtype=torch.int64).contiguous()
         status = _load().phyai_iluvatar_rope_qk(
             q_flat.data_ptr(),
             q_dest.data_ptr(),
             k_flat.data_ptr(),
             k_dest.data_ptr(),
-            pos_i32.data_ptr(),
+            pos_i64.data_ptr(),
             cache.data_ptr(),
             tokens,
             n_q_heads,
             n_k_heads,
             head_dim,
             rotary_dim,
+            cache_rows,
             q_stride,
             k_stride,
             cache.stride(0),

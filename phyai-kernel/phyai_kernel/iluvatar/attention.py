@@ -9,16 +9,16 @@ ixinfer is Iluvatar's own FMHA library. Paged prefill calls
 from __future__ import annotations
 
 import ctypes
-import fcntl
-import os
 import subprocess
 import threading
+import weakref
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
 
-from ._library import corex_root, jit_cache_dir, source_fingerprint
+from ._library import corex_root, load_jit_library, source_fingerprint
+from .availability import resolve_cuinfer
 
 _HALF = {torch.float16: 2, torch.bfloat16: 9}  # CUINFER_DATA_HALF / BFLOAT16
 _MASK_DTYPES = {
@@ -33,7 +33,31 @@ _lib = None
 _lib_lock = threading.Lock()
 
 
-def _load():
+def _compile_fmha(source: Path, binary: Path, *, corex: str) -> None:
+    cuinfer = resolve_cuinfer(corex)
+    if cuinfer is None:
+        raise RuntimeError("Cannot load libcuinfer.so for ixinfer FMHA")
+    subprocess.check_call(
+        [
+            "g++",
+            "-shared",
+            "-fPIC",
+            "-O2",
+            "-std=c++20",
+            f"-I{corex}/include",
+            str(source),
+            "-o",
+            str(binary),
+            f"-L{corex}/lib64",
+            f"-L{corex}/lib",
+            cuinfer if Path(cuinfer).is_absolute() else "-lcuinfer",
+            "-lcudart",
+            f"-Wl,-rpath,{corex}/lib64:{corex}/lib",
+        ]
+    )
+
+
+def _load() -> ctypes.CDLL:
     global _lib
     if _lib is not None:
         return _lib
@@ -43,42 +67,13 @@ def _load():
         here = Path(__file__).resolve().parent
         source = here / "csrc" / "fmha.cpp"
         corex = corex_root()
-        tag = source_fingerprint([source], f"corex={corex}")
-        binary = jit_cache_dir() / f"_fmha_{tag}.so"
-
-        if not binary.exists():
-            lock_path = binary.with_name(f"{binary.name}.lock")
-            with open(lock_path, "w") as lock_file:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-                if not binary.exists():
-                    tmp = binary.with_name(f"{binary.name}.{os.getpid()}.tmp")
-                    try:
-                        subprocess.check_call(
-                            [
-                                "g++",
-                                "-shared",
-                                "-fPIC",
-                                "-O2",
-                                "-std=c++17",
-                                f"-I{corex}/include",
-                                str(source),
-                                "-o",
-                                str(tmp),
-                                f"-L{corex}/lib64",
-                                f"-L{corex}/lib",
-                                "-lcuinfer",
-                                "-lcudart",
-                                f"-Wl,-rpath,{corex}/lib64:{corex}/lib",
-                            ]
-                        )
-                        os.replace(tmp, binary)
-                    except BaseException:
-                        tmp.unlink(missing_ok=True)
-                        raise
-        lib = ctypes.CDLL(str(binary))
-        _bind_fmha(lib)
-        _lib = lib
-        return lib
+        tag = source_fingerprint([source], f"corex={corex};std=c++20")
+        _lib = load_jit_library(
+            f"_fmha_{tag}.so",
+            lambda tmp: _compile_fmha(source, tmp, corex=corex),
+            _bind_fmha,
+        )
+        return _lib
 
 
 def _bind_fmha(lib: ctypes.CDLL) -> None:
@@ -215,7 +210,11 @@ _NATIVE_PAGES = (16, 32, 64, 128, 256)
 _PACK_PAGE = 16
 _cudart = None
 _write_seq_counter = 0
+_default_write_seq = 0
 _cache_write_seq: dict[int, int] = {}
+# Replay bypasses Python and can outlive both the pack state and the views
+# passed to capture. Disable eager reuse until the pool storage is released.
+_captured_storages: weakref.WeakSet[torch.UntypedStorage] = weakref.WeakSet()
 
 
 def _load_cudart():
@@ -223,7 +222,10 @@ def _load_cudart():
     if _cudart is not None:
         return _cudart
     corex = corex_root()
-    lib = ctypes.CDLL(f"{corex}/lib64/libcudart.so")
+    try:
+        lib = ctypes.CDLL(f"{corex}/lib64/libcudart.so")
+    except OSError:
+        lib = ctypes.CDLL(f"{corex}/lib/libcudart.so")
     lib.cudaStreamGetCaptureInfo_v2.argtypes = [
         ctypes.c_void_p,
         ctypes.POINTER(ctypes.c_int),
@@ -243,8 +245,8 @@ def _load_cudart():
     return lib
 
 
-def _capture_graph_info(device: torch.device) -> tuple[int, int]:
-    """Return ``(graph_ptr, num_nodes)`` for the currently capturing stream."""
+def _capture_graph_info(device: torch.device) -> tuple[int, int, int]:
+    """Return ``(graph_ptr, capture_id, num_nodes)`` for the currently capturing stream."""
     try:
         cudart = _load_cudart()
         status = ctypes.c_int(0)
@@ -263,21 +265,34 @@ def _capture_graph_info(device: torch.device) -> tuple[int, int]:
             != 0
             or not graph.value
         ):
-            return 0, -1
+            return 0, 0, -1
         count = ctypes.c_size_t(0)
         if cudart.cudaGraphGetNodes(graph, None, ctypes.byref(count)) != 0:
-            return int(graph.value), -1
-        return int(graph.value), int(count.value)
-    except OSError:
-        return 0, -1
+            return int(graph.value), int(cid.value), -1
+        return int(graph.value), int(cid.value), int(count.value)
+    except (OSError, AttributeError):
+        return 0, 0, -1
 
 
-def _bump_cache_write_seq(k_ptr: int) -> int:
-    global _write_seq_counter
+def _cache_write_stamp(k_cache: torch.Tensor, v_cache: torch.Tensor) -> int:
+    return max(
+        _cache_write_seq.get(k_cache.untyped_storage().data_ptr(), _default_write_seq),
+        _cache_write_seq.get(v_cache.untyped_storage().data_ptr(), _default_write_seq),
+    )
+
+
+def _notify_cache_write(k_cache: torch.Tensor, v_cache: torch.Tensor) -> int:
+    global _write_seq_counter, _default_write_seq
+    if torch.cuda.is_current_stream_capturing():
+        _captured_storages.add(k_cache.untyped_storage())
+        _captured_storages.add(v_cache.untyped_storage())
     _write_seq_counter += 1
-    if len(_cache_write_seq) > 4096:
+    if len(_cache_write_seq) >= 4096:
+        # An evicted pool must not match a read-only pack from before the clear.
+        _default_write_seq = _write_seq_counter
         _cache_write_seq.clear()
-    _cache_write_seq[k_ptr] = _write_seq_counter
+    _cache_write_seq[k_cache.untyped_storage().data_ptr()] = _write_seq_counter
+    _cache_write_seq[v_cache.untyped_storage().data_ptr()] = _write_seq_counter
     return _write_seq_counter
 
 
@@ -299,6 +314,7 @@ class PagePackState:
         self.generation = 0
         self.entries: dict[object, _PackedPages] = {}
         self.capture_entries: dict[object, _PackedPages] = {}
+        self.last_capture_id = 0
         self.last_capture_nodes = -1
         self.full_packs = 0
         self.refreshes = 0
@@ -307,6 +323,7 @@ class PagePackState:
         self.generation += 1
         self.entries.clear()
         self.capture_entries.clear()
+        self.last_capture_id = 0
         self.last_capture_nodes = -1
 
 
@@ -327,10 +344,14 @@ class _PackedPages:
         packed_v: torch.Tensor,
         table: torch.Tensor,
         cu_k: torch.Tensor,
+        block_offsets: torch.Tensor,
         slot_to_pos: torch.Tensor,
+        pos_next: torch.Tensor,
+        slot_seen: torch.Tensor,
         max_k: int,
         write_seq: int = 0,
         graph_ptr: int = 0,
+        capture_id: int = 0,
         capture_nodes: int = -1,
     ) -> None:
         self.generation = generation
@@ -346,10 +367,14 @@ class _PackedPages:
         self.packed_v = packed_v
         self.table = table
         self.cu_k = cu_k
+        self.block_offsets = block_offsets
         self.slot_to_pos = slot_to_pos
+        self.pos_next = pos_next
+        self.slot_seen = slot_seen
         self.max_k = max_k
         self.write_seq = write_seq
         self.graph_ptr = graph_ptr
+        self.capture_id = capture_id
         self.capture_nodes = capture_nodes
 
 
@@ -373,10 +398,13 @@ def _block_table(
         cu_k[1:] = torch.cumsum(kv_lens, dim=0)
     # Width is the caller's upper bound, so this stays on device.
     width = max(1, (int(max_seqlen_kv) + page_size - 1) // page_size)
+    if kv_indices.numel() == 0:
+        table = torch.zeros((batch, width), dtype=torch.int32, device=counts.device)
+        return table, cu_k, int(max_seqlen_kv), width
     columns = torch.arange(width, device=counts.device)
     pos = kv_indptr[:-1].unsqueeze(1) + columns.unsqueeze(0)
     valid = columns.unsqueeze(0) < counts.unsqueeze(1)
-    gathered = kv_indices[pos.clamp(max=max(kv_indices.numel() - 1, 0)).long()]
+    gathered = kv_indices[pos.clamp(max=kv_indices.numel() - 1).long()]
     table = torch.where(valid, gathered.to(torch.int32), zero).contiguous()
     return table, cu_k, int(max_seqlen_kv), width
 
@@ -388,12 +416,30 @@ def _prep_kv_write_inputs(
     k: torch.Tensor,
     v: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int, int, int, int, int, int, int]:
+    if k_cache.ndim != 4 or v_cache.ndim != 4:
+        raise ValueError(
+            "k_cache and v_cache must be 4-D (num_slots, 1, num_kv_heads, head_dim)."
+        )
+    if k_cache.shape != v_cache.shape:
+        raise ValueError(
+            f"k_cache shape {tuple(k_cache.shape)} != v_cache shape {tuple(v_cache.shape)}."
+        )
+    if k_cache.shape[1] != 1:
+        raise ValueError(
+            f"write_kv_unit requires page_size == 1, got {k_cache.shape[1]}."
+        )
+    if k_cache.dtype != v_cache.dtype:
+        raise ValueError(
+            f"k_cache dtype {k_cache.dtype} != v_cache dtype {v_cache.dtype}."
+        )
+    if not k_cache.is_contiguous() or not v_cache.is_contiguous():
+        raise ValueError("k_cache and v_cache must be contiguous.")
     if slot_indices.ndim != 1:
         raise ValueError(
             f"slot_indices must be 1-D, got shape {tuple(slot_indices.shape)}."
         )
-    if slot_indices.dtype != torch.int64:
-        slot_indices = slot_indices.to(torch.int64)
+    if slot_indices.device != k_cache.device or slot_indices.dtype != torch.int64:
+        slot_indices = slot_indices.to(device=k_cache.device, dtype=torch.int64)
     if not slot_indices.is_contiguous():
         slot_indices = slot_indices.contiguous()
     n = int(slot_indices.shape[0])
@@ -473,6 +519,7 @@ def write_kv_unit(
     )
     if status != 0:
         raise RuntimeError(f"iluvatar write_kv_unit failed with CUDA error {status}")
+    _notify_cache_write(k_cache, v_cache)
 
 
 def _write_kv_and_refresh_packed(
@@ -507,6 +554,7 @@ def _write_kv_and_refresh_packed(
         entry.tokens_k.data_ptr(),
         entry.tokens_v.data_ptr(),
         entry.slot_to_pos.data_ptr(),
+        entry.pos_next.data_ptr(),
         slots.data_ptr(),
         k_in.data_ptr(),
         v_in.data_ptr(),
@@ -524,6 +572,7 @@ def _write_kv_and_refresh_packed(
         raise RuntimeError(
             f"iluvatar write_kv_and_refresh_unit_pages failed with CUDA error {status}"
         )
+    entry.write_seq = _notify_cache_write(k_cache, v_cache)
 
 
 def _pack_unit_pages(
@@ -536,20 +585,24 @@ def _pack_unit_pages(
 ) -> _PackedPages | None:
     """Pack page-size-1 tokens into the 16-token pages ixinfer accepts.
 
-    The gather, zero padding, cumulative lengths, block table, and
-    ``slot_to_pos`` map all stay on device in one CUDA kernel launch.
+    Packed K/V use at most ``kv_indices.numel() + 16 * batch`` rows each.
+    The rectangular block table uses ``batch * ceil(max_seqlen_kv / 16)``
+    entries. The planner supplies total index capacity as the per-sequence
+    bound, so the table can grow quadratically with batch size.
     """
     from ._library import load as load_kernels
 
     batch = kv_indptr.numel() - 1
-    if batch == 0 or kv_indices.numel() == 0 or int(max_seqlen_kv) <= 0:
+    kv_indices_len = int(kv_indices.numel())
+    if batch == 0 or kv_indices_len == 0 or int(max_seqlen_kv) <= 0:
         return None
     device = k_cache.device
     num_slots = int(k_cache.shape[0])
     kv_heads, dim = int(k_cache.shape[2]), int(k_cache.shape[3])
     max_blocks = max(1, (int(max_seqlen_kv) + _PACK_PAGE - 1) // _PACK_PAGE)
     max_tokens = max_blocks * _PACK_PAGE
-    total_tokens = batch * max_tokens
+    cap_blocks = max(1, min(batch * max_blocks, (kv_indices_len // _PACK_PAGE) + batch))
+    total_tokens = cap_blocks * _PACK_PAGE
     row_bytes = kv_heads * dim * int(k_cache.element_size())
 
     tokens_k = torch.empty(
@@ -559,8 +612,11 @@ def _pack_unit_pages(
         total_tokens, kv_heads, dim, dtype=v_cache.dtype, device=device
     )
     cu_k = torch.empty(batch + 1, dtype=torch.int32, device=device)
+    block_offsets = torch.empty(batch + 1, dtype=torch.int32, device=device)
     table = torch.empty((batch, max_blocks), dtype=torch.int32, device=device)
     slot_to_pos = torch.empty(num_slots, dtype=torch.int32, device=device)
+    pos_next = torch.empty(total_tokens, dtype=torch.int32, device=device)
+    slot_seen = torch.zeros(num_slots, dtype=torch.int32, device=device)
 
     status = load_kernels().phyai_iluvatar_pack_unit_pages(
         k_cache.data_ptr(),
@@ -571,12 +627,15 @@ def _pack_unit_pages(
         tokens_k.data_ptr(),
         tokens_v.data_ptr(),
         cu_k.data_ptr(),
+        block_offsets.data_ptr(),
         table.data_ptr(),
         slot_to_pos.data_ptr(),
+        pos_next.data_ptr(),
         batch,
         max_blocks,
         max_tokens,
-        int(kv_indices.numel()),
+        cap_blocks,
+        kv_indices_len,
         num_slots,
         row_bytes,
         torch.cuda.current_stream(device).cuda_stream,
@@ -586,11 +645,11 @@ def _pack_unit_pages(
 
     row = kv_heads * dim
     packed_k = tokens_k.as_strided(
-        (batch * max_blocks, kv_heads, _PACK_PAGE, dim),
+        (cap_blocks, kv_heads, _PACK_PAGE, dim),
         (_PACK_PAGE * row, dim, row, 1),
     )
     packed_v = tokens_v.as_strided(
-        (batch * max_blocks, kv_heads, _PACK_PAGE, dim),
+        (cap_blocks, kv_heads, _PACK_PAGE, dim),
         (_PACK_PAGE * row, dim, row, 1),
     )
     return _PackedPages(
@@ -607,7 +666,10 @@ def _pack_unit_pages(
         packed_v=packed_v,
         table=table,
         cu_k=cu_k,
+        block_offsets=block_offsets,
         slot_to_pos=slot_to_pos,
+        pos_next=pos_next,
+        slot_seen=slot_seen,
         max_k=int(max_seqlen_kv),
     )
 
@@ -637,6 +699,8 @@ def _refresh_packed(
         entry.tokens_k.data_ptr(),
         entry.tokens_v.data_ptr(),
         entry.slot_to_pos.data_ptr(),
+        entry.pos_next.data_ptr(),
+        entry.slot_seen.data_ptr(),
         slots.data_ptr(),
         int(slots.numel()),
         int(k_cache.shape[0]),
@@ -698,21 +762,31 @@ def _resolve_unit_pack(
     batch = kv_indptr.numel() - 1
     max_k = int(max_seqlen_kv)
     has_new_kv = new_k is not None and new_v is not None and dirty_slots is not None
-    cur_write_seq = _cache_write_seq.get(k_ptr, 0)
+    cur_write_seq = _cache_write_stamp(k_cache, v_cache)
+    has_captured_writer = not capturing and (
+        k_cache.untyped_storage() in _captured_storages
+        or v_cache.untyped_storage() in _captured_storages
+    )
 
     if not capturing and pack_state is not None:
         pack_state.capture_entries.clear()
+        pack_state.last_capture_id = 0
         pack_state.last_capture_nodes = -1
 
     if pack_state is not None and pack_key is not None and dirty_slots is not None:
         if capturing:
-            graph_ptr, num_nodes = _capture_graph_info(k_cache.device)
+            graph_ptr, capture_id, num_nodes = _capture_graph_info(k_cache.device)
             if (
+                capture_id != 0
+                and pack_state.last_capture_id != 0
+                and capture_id != pack_state.last_capture_id
+            ) or (
                 num_nodes >= 0
                 and pack_state.last_capture_nodes >= 0
                 and num_nodes < pack_state.last_capture_nodes
             ):
                 pack_state.capture_entries.clear()
+                pack_state.last_capture_id = 0
                 pack_state.last_capture_nodes = -1
             entry = pack_state.capture_entries.get(pack_key)
             same_capture = (
@@ -720,6 +794,7 @@ def _resolve_unit_pack(
                 and graph_ptr != 0
                 and num_nodes >= 0
                 and entry.graph_ptr == graph_ptr
+                and (capture_id == 0 or entry.capture_id == capture_id)
                 and entry.capture_nodes >= 0
                 and num_nodes >= entry.capture_nodes
             )
@@ -739,14 +814,17 @@ def _resolve_unit_pack(
                     _write_kv_and_refresh_packed(
                         entry, k_cache, v_cache, dirty_slots, new_k, new_v
                     )
-                    entry.write_seq = _bump_cache_write_seq(k_ptr)
                 else:
                     _refresh_packed(entry, k_cache, v_cache, dirty_slots)
-                _, nodes_after = _capture_graph_info(k_cache.device)
+                _, cid_after, nodes_after = _capture_graph_info(k_cache.device)
+                entry.capture_id = cid_after
                 entry.capture_nodes = nodes_after
+                pack_state.last_capture_id = cid_after
                 pack_state.last_capture_nodes = nodes_after
                 pack_state.refreshes += 1
                 return entry
+        elif has_captured_writer:
+            pack_state.entries.pop(pack_key, None)
         else:
             entry = pack_state.entries.get(pack_key)
             if _entry_matches(
@@ -765,7 +843,6 @@ def _resolve_unit_pack(
                     _write_kv_and_refresh_packed(
                         entry, k_cache, v_cache, dirty_slots, new_k, new_v
                     )
-                    entry.write_seq = _bump_cache_write_seq(k_ptr)
                 else:
                     _refresh_packed(entry, k_cache, v_cache, dirty_slots)
                 pack_state.refreshes += 1
@@ -773,7 +850,7 @@ def _resolve_unit_pack(
 
     if has_new_kv:
         write_kv_unit(k_cache, v_cache, dirty_slots, new_k, new_v)
-        cur_write_seq = _bump_cache_write_seq(k_ptr)
+        cur_write_seq = _cache_write_stamp(k_cache, v_cache)
 
     packed = _pack_unit_pages(
         k_cache, v_cache, kv_indptr, kv_indices, kv_last_page_lens, max_k
@@ -784,12 +861,16 @@ def _resolve_unit_pack(
         packed.generation = pack_state.generation
         packed.write_seq = cur_write_seq
         if capturing:
-            graph_ptr, nodes_after = _capture_graph_info(k_cache.device)
+            graph_ptr, cid_after, nodes_after = _capture_graph_info(k_cache.device)
             if graph_ptr != 0 and nodes_after >= 0:
                 packed.graph_ptr = graph_ptr
+                packed.capture_id = cid_after
                 packed.capture_nodes = nodes_after
+                pack_state.last_capture_id = cid_after
                 pack_state.last_capture_nodes = nodes_after
                 pack_state.capture_entries[pack_key] = packed
+        elif has_captured_writer:
+            pack_state.entries.pop(pack_key, None)
         else:
             pack_state.entries[pack_key] = packed
         pack_state.full_packs += 1
@@ -838,12 +919,22 @@ def batch_prefill_paged(
         raise ValueError(f"ixinfer FMHA supports fp16 and bf16, got {q.dtype}")
     if k_cache.dtype != q.dtype or v_cache.dtype != q.dtype:
         raise ValueError("k_cache and v_cache must match q's dtype")
+    if k_cache.shape != v_cache.shape:
+        raise ValueError(
+            f"k_cache shape {tuple(k_cache.shape)} != v_cache shape {tuple(v_cache.shape)}."
+        )
     if q.shape[-1] % 2 or k_cache.shape[-1] % 2:
         raise ValueError("ixinfer FMHA requires an even head dim")
     if k_cache.shape[-1] != q.shape[-1]:
         raise ValueError("k_cache head dim must match q")
 
     page_size = int(k_cache.shape[1])
+    if (new_k is not None or new_v is not None) and (
+        new_k is None or new_v is None or dirty_slots is None or page_size != 1
+    ):
+        raise ValueError(
+            "Deferred writes require new_k, new_v, dirty_slots and page_size == 1"
+        )
     cu_q = _as_int32(cu_seqlens_q)
     indptr = _as_int32(kv_indptr)
     indices = _as_int32(kv_indices)
@@ -872,6 +963,13 @@ def batch_prefill_paged(
             packed.max_k,
         )
     elif page_size in _NATIVE_PAGES:
+        if (
+            q.shape[0] == 0
+            or int(max_seqlen_q) == 0
+            or int(max_seqlen_kv) == 0
+            or indices.numel() == 0
+        ):
+            return torch.zeros_like(q)
         # (pages, page, heads, dim) -> (pages, heads, page, dim).
         k = k_cache.permute(0, 2, 1, 3)
         v = v_cache.permute(0, 2, 1, 3)

@@ -33,6 +33,7 @@ class IluvatarPagedPlan(PagedAttnPlanHandle):
     paged_kv_indices: torch.Tensor
     paged_kv_last_page_len: torch.Tensor
     batch: int
+    captured_batch: int
 
 
 class IluvatarPagedBackend(PagedAttentionBackend):
@@ -56,8 +57,6 @@ class IluvatarPagedBackend(PagedAttentionBackend):
         from phyai_kernel.iluvatar.attention import PagePackState, batch_prefill_paged
 
         self._prefill = batch_prefill_paged
-        # Page-size-1 packs are reused across calls that only rewrite a
-        # subset of slots. Metadata updates and the expert loop drop it.
         self._pack_state = PagePackState()
         self._cu_q_buf: torch.Tensor | None = None
         self._kv_indptr_buf: torch.Tensor | None = None
@@ -65,11 +64,6 @@ class IluvatarPagedBackend(PagedAttentionBackend):
         self._last_page_len_buf: torch.Tensor | None = None
         self._max_seqlen_q = 0
         self._max_seqlen_kv = 0
-
-    def reset_pack_cache(self) -> None:
-        """Drop packed pages whose unwritten slots are about to change."""
-
-        self._pack_state.invalidate()
 
     def supports_capture(self) -> bool:
         # Page-size-1 packs and intra-capture refreshes run as native CUDA
@@ -103,20 +97,16 @@ class IluvatarPagedBackend(PagedAttentionBackend):
                     f"kv_indices={max_paged_kv_indices})."
                 )
             return
+        cu_q = torch.zeros(max_batch_size + 1, dtype=torch.int32, device=device)
+        kv_indptr = torch.zeros_like(cu_q)
+        kv_indices = torch.zeros(max_paged_kv_indices, dtype=torch.int32, device=device)
+        last_page_len = torch.zeros(max_batch_size, dtype=torch.int32, device=device)
         self._max_seqlen_q = int(max_num_tokens)
         self._max_seqlen_kv = int(max_paged_kv_indices)
-        self._cu_q_buf = torch.zeros(
-            max_batch_size + 1, dtype=torch.int32, device=device
-        )
-        self._kv_indptr_buf = torch.zeros(
-            max_batch_size + 1, dtype=torch.int32, device=device
-        )
-        self._kv_indices_buf = torch.zeros(
-            max_paged_kv_indices, dtype=torch.int32, device=device
-        )
-        self._last_page_len_buf = torch.zeros(
-            max_batch_size, dtype=torch.int32, device=device
-        )
+        self._kv_indptr_buf = kv_indptr
+        self._kv_indices_buf = kv_indices
+        self._last_page_len_buf = last_page_len
+        self._cu_q_buf = cu_q
 
     def _copy_into_static_buffers(self, meta: PagedAttnMetadata) -> int:
         if (
@@ -177,6 +167,7 @@ class IluvatarPagedBackend(PagedAttentionBackend):
             paged_kv_indices=self._kv_indices_buf,
             paged_kv_last_page_len=self._last_page_len_buf,
             batch=batch,
+            captured_batch=batch,
         )
 
     def replay_metadata(
@@ -188,7 +179,7 @@ class IluvatarPagedBackend(PagedAttentionBackend):
         if replay_meta.cu_seqlens_q is None:
             raise ValueError("iluvatar paged replay requires cu_seqlens_q")
         batch = replay_meta.cu_seqlens_q.numel() - 1
-        capacity = plan.cu_seqlens_q.numel() - 1
+        capacity = plan.captured_batch
         if batch > capacity:
             raise ValueError(
                 f"iluvatar paged replay batch {batch} exceeds the captured "
@@ -215,32 +206,20 @@ class IluvatarPagedBackend(PagedAttentionBackend):
             )
         k_cache, v_cache = ctx.kv_pool.kv_buffer(layer.layer_id)
         batch = plan.batch
-        if (
+        # Eager callers can rewrite the prefix without changing the plan.
+        # Only reuse packs within a capture: every replay starts with a full pack.
+        pack_state = (
+            self._pack_state if torch.cuda.is_current_stream_capturing() else None
+        )
+        deferred_write = (
             k_cache.shape[1] == 1
             and k_cache.is_contiguous()
             and v_cache.is_contiguous()
             and k.dtype == k_cache.dtype
             and v.dtype == v_cache.dtype
-        ):
-            return self._prefill(
-                q,
-                k_cache,
-                v_cache,
-                plan.cu_seqlens_q[: batch + 1],
-                plan.paged_kv_indptr[: batch + 1],
-                plan.paged_kv_indices,
-                plan.paged_kv_last_page_len[:batch],
-                self._max_seqlen_q,
-                self._max_seqlen_kv,
-                softmax_scale=layer.scale,
-                causal=layer.causal,
-                pack_state=self._pack_state,
-                pack_key=layer.layer_id,
-                dirty_slots=ctx.write_indices,
-                new_k=k,
-                new_v=v,
-            )
-        ctx.kv_pool.write_kv(layer.layer_id, ctx.write_indices, k, v)
+        )
+        if not deferred_write:
+            ctx.kv_pool.write_kv(layer.layer_id, ctx.write_indices, k, v)
         return self._prefill(
             q,
             k_cache,
@@ -253,9 +232,11 @@ class IluvatarPagedBackend(PagedAttentionBackend):
             self._max_seqlen_kv,
             softmax_scale=layer.scale,
             causal=layer.causal,
-            pack_state=self._pack_state,
+            pack_state=pack_state,
             pack_key=layer.layer_id,
             dirty_slots=ctx.write_indices,
+            new_k=k if deferred_write else None,
+            new_v=v if deferred_write else None,
         )
 
 

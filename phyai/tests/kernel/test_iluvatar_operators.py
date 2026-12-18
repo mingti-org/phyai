@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import os
+from pathlib import Path
 
 import pytest
 import torch
@@ -101,12 +103,12 @@ def test_iluvatar_norm_selection(monkeypatch: pytest.MonkeyPatch, dt: str) -> No
     assert (
         selector.explain(
             KernelQuery.build(
-                "adarmsnorm_gated_residual",
-                dtype={"input": dt, "branch": dt, "gate": dt, "modulation": dt},
+                "adarmsnorm",
+                dtype={"input": dt, "modulation": dt},
                 shape={"tokens": 50, "hidden": 1024, "cond_dim": 1024},
             )
         ).selected
-        == "iluvatar.adarmsnorm_gated_residual"
+        == "iluvatar.adarmsnorm"
     )
 
 
@@ -520,118 +522,169 @@ def test_iluvatar_strided_rope_and_cuda_graph(
     ((torch.float16, 2e-3), (torch.bfloat16, 2e-2), (torch.float32, 5e-5)),
 )
 @pytest.mark.parametrize("hidden", (64, 96, 1024, 4096))
-def test_iluvatar_adarmsnorm_gated_residual_and_cuda_graph(
+def test_iluvatar_adarmsnorm_and_cuda_graph(
     dtype: torch.dtype, tol: float, hidden: int
 ) -> None:
     from phyai.layers.layer_norm import AdaRMSNorm
-    from phyai_kernel.iluvatar import norm
 
-    torch.manual_seed(31)
-    eps = 1e-6
-
-    # Case A: PI0.5-style (rows=50, D) with broadcast (1, D) gate and (1, 3D) modulation.
-    rows = 50
-    residual = torch.randn(rows, hidden, device="cuda", dtype=dtype)
-    branch = torch.randn_like(residual)
-    gate_in = torch.randn(1, hidden, device="cuda", dtype=dtype)
-    mod = torch.randn(1, 3 * hidden, device="cuda", dtype=dtype)
-
-    ref_h = torch.addcmul(residual, branch, gate_in)
-    ref_y, ref_g = norm.adarmsnorm(ref_h, mod, eps)
-    act_y, act_h, act_g = norm.adarmsnorm_gated_residual(
-        residual, branch, gate_in, mod, eps
+    layer = AdaRMSNorm(
+        hidden_size=hidden, cond_dim=128, eps=1e-6, dtype=dtype, device="cuda"
     )
-    torch.testing.assert_close(act_h, ref_h, rtol=tol, atol=tol)
-    torch.testing.assert_close(act_y, ref_y, rtol=tol, atol=tol)
-    torch.testing.assert_close(act_g, ref_g, rtol=0, atol=0)
-
-    # Case B: 3-D (B, S, D) with (B, 1, D) gate and (B, cond_dim) cond through AdaRMSNorm layer.
-    if hidden == 1024:
-        layer = AdaRMSNorm(
-            hidden_size=hidden, cond_dim=128, eps=eps, dtype=dtype, device="cuda"
-        )
-        layer.dense.weight.data.normal_(0.0, 0.02)
-        layer.dense.bias.data.normal_(0.0, 0.02)
-        r3 = torch.randn(2, 16, hidden, device="cuda", dtype=dtype)
-        b3 = torch.randn_like(r3)
-        g3 = torch.randn(2, 1, hidden, device="cuda", dtype=dtype)
-        cond = torch.randn(2, 128, device="cuda", dtype=dtype)
-
-        ref_h3 = torch.addcmul(r3, b3, g3)
-        ref_y3, ref_g3 = layer(ref_h3, cond)
-        act_y3, act_h3, act_g3 = layer.forward_gated_residual(r3, b3, g3, cond)
-        torch.testing.assert_close(act_h3, ref_h3, rtol=tol, atol=tol)
-        torch.testing.assert_close(act_y3, ref_y3, rtol=tol, atol=tol)
-        torch.testing.assert_close(act_g3, ref_g3, rtol=0, atol=0)
-
-        # Verify backend="torch" selects reference path and matches numerically.
-        ref_layer = AdaRMSNorm(
-            hidden_size=hidden,
-            cond_dim=128,
-            eps=eps,
-            backend="torch",
-            dtype=dtype,
-            device="cuda",
-        )
-        ref_layer.dense.weight.data.copy_(layer.dense.weight.data)
-        ref_layer.dense.bias.data.copy_(layer.dense.bias.data)
-        ty3, th3, tg3 = ref_layer.forward_gated_residual(r3, b3, g3, cond)
-        torch.testing.assert_close(act_h3, th3, rtol=tol, atol=tol)
-        torch.testing.assert_close(act_y3, ty3, rtol=tol, atol=tol)
-        torch.testing.assert_close(act_g3, tg3, rtol=0, atol=0)
-
-        # CUDA Graph capture + replay.
-        if dtype == torch.bfloat16:
-            gr = residual.clone()
-            gb = branch.clone()
-            gg = gate_in.clone()
-            gm = mod.clone()
-            layer.forward_gated_residual(gr, gb, gg, modulation=gm)
-            graph = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(graph):
-                gy, gh, gng = layer.forward_gated_residual(gr, gb, gg, modulation=gm)
-            nr = torch.randn_like(residual)
-            nb = torch.randn_like(branch)
-            ng = torch.randn_like(gate_in)
-            nm = torch.randn_like(mod)
-            gr.copy_(nr)
-            gb.copy_(nb)
-            gg.copy_(ng)
-            gm.copy_(nm)
-            graph.replay()
-            ey, eh, eng = layer.forward_gated_residual(nr, nb, ng, modulation=nm)
-            torch.testing.assert_close(gy, ey, rtol=0, atol=0)
-            torch.testing.assert_close(gh, eh, rtol=0, atol=0)
-            torch.testing.assert_close(gng, eng, rtol=0, atol=0)
+    x = torch.randn(50, hidden, device="cuda", dtype=dtype)
+    mod = torch.randn(1, 3 * hidden, device="cuda", dtype=dtype)
+    layer(x, modulation=mod)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        captured = layer(x, modulation=mod)
+    x.normal_()
+    mod.normal_()
+    graph.replay()
+    y, gate = layer(x, modulation=mod)
+    torch.testing.assert_close(captured, (y, gate), rtol=0, atol=0)
+    scale, shift, expected_gate = mod.float().chunk(3, dim=-1)
+    normed = torch.nn.functional.rms_norm(x.float(), (hidden,), eps=1e-6)
+    expected = (normed * (1 + scale) + shift).to(dtype)
+    torch.testing.assert_close(y, expected, rtol=tol, atol=tol)
+    torch.testing.assert_close(gate, expected_gate.to(dtype), rtol=0, atol=0)
 
 
 @requires_iluvatar
-def test_iluvatar_adarmsnorm_rejects_non_prefix_broadcast() -> None:
+def test_iluvatar_adarmsnorm_broadcast_and_mixed_dtype() -> None:
     from phyai_kernel.iluvatar import norm
 
     hidden = 64
     r = torch.randn(2, 4, hidden, device="cuda", dtype=torch.bfloat16)
-    b = torch.randn_like(r)
-    good_gate = torch.randn(2, 1, hidden, device="cuda", dtype=torch.bfloat16)
-    bad_gate = torch.randn(1, 4, hidden, device="cuda", dtype=torch.bfloat16)
-    good_mod = torch.randn(2, 1, 3 * hidden, device="cuda", dtype=torch.bfloat16)
-    bad_mod = torch.randn(1, 4, 3 * hidden, device="cuda", dtype=torch.bfloat16)
+    non_prefix_mod = torch.randn(1, 4, 3 * hidden, device="cuda", dtype=torch.bfloat16)
 
-    with pytest.raises(ValueError, match="contiguous prefix"):
-        norm.adarmsnorm(r, bad_mod)
-    with pytest.raises(ValueError, match="contiguous prefix"):
-        norm.adarmsnorm_gated_residual(r, b, bad_gate, good_mod)
-    with pytest.raises(ValueError, match="contiguous prefix"):
-        norm.adarmsnorm_gated_residual(r, b, good_gate, bad_mod)
+    # Non-prefix PyTorch broadcasts fall back to exact FP32 math instead of failing.
+    y, g = norm.adarmsnorm(r, non_prefix_mod, eps=1e-6)
+    ref_s, ref_sh, ref_g = non_prefix_mod.chunk(3, dim=-1)
+    r_f = r.float()
+    ref_norm = r_f * torch.rsqrt(r_f.square().mean(dim=-1, keepdim=True) + 1e-6)
+    ref_y = (ref_norm * (1.0 + ref_s.float()) + ref_sh.float()).to(r.dtype)
+    torch.testing.assert_close(y, ref_y, rtol=1e-2, atol=1e-2)
+    torch.testing.assert_close(g, ref_g, rtol=0, atol=0)
 
+    # Genuinely unbroadcastable shapes still raise ValueError.
     r_div = torch.randn(2, 6, hidden, device="cuda", dtype=torch.bfloat16)
     bad_div_mod = torch.randn(4, 1, 3 * hidden, device="cuda", dtype=torch.bfloat16)
     with pytest.raises(ValueError, match="cannot broadcast"):
         norm.adarmsnorm(r_div, bad_div_mod)
 
+    # Mixed FP16 input + FP32 weight/modulation must match FP32 affine references
+    # (narrowing FP32 gamma=100000 to FP16 overflows to inf and produces 0*inf=NaN;
+    # narrowing scale=-1+1e-5 to FP16 rounds to -1 and zeroes the output).
+    x_fp16 = torch.randn(4, hidden, device="cuda", dtype=torch.float16)
+    x_fp16[:, 0] = 0.0
+    large_w = torch.ones((hidden,), device="cuda", dtype=torch.float32)
+    large_w[0] = 100000.0
+    out_rms = norm.rmsnorm(x_fp16, large_w, 1e-6)
+    x_f32 = x_fp16.float()
+    ref_rms = (
+        x_f32 * torch.rsqrt(x_f32.square().mean(dim=-1, keepdim=True) + 1e-6) * large_w
+    ).to(torch.float16)
+    assert torch.isfinite(out_rms).all()
+    assert (out_rms[:, 0] == 0).all()
+    torch.testing.assert_close(out_rms, ref_rms, rtol=1e-2, atol=1e-2)
+
+    big_mod = torch.zeros(4, 3 * hidden, device="cuda", dtype=torch.float32)
+    big_mod[:, :hidden] = -1.0 + 1e-5
+    x_ada = torch.full((4, hidden), 10.0, device="cuda", dtype=torch.float16)
+    out_ada, _ = norm.adarmsnorm(x_ada, big_mod, 1e-6)
+    x_ada_f = x_ada.float()
+    n_ada = x_ada_f * torch.rsqrt(x_ada_f.square().mean(dim=-1, keepdim=True) + 1e-6)
+    ref_ada = (n_ada * (1.0 + big_mod[:, :hidden])).to(torch.float16)
+    assert torch.isfinite(out_ada).all()
+    assert (out_ada != 0).all()
+    torch.testing.assert_close(out_ada, ref_ada, rtol=1e-2, atol=1e-4)
+
+    # Extra leading singleton dims must produce identical shapes in native and Torch paths.
+    x_3d = torch.randn(2, 4, hidden, device="cuda", dtype=torch.float16)
+    mod_4d_f16 = torch.randn(1, 2, 1, 3 * hidden, device="cuda", dtype=torch.float16)
+    mod_4d_f32 = mod_4d_f16.float()
+    y_nat, g_nat = norm.adarmsnorm(x_3d, mod_4d_f16, 1e-6)
+    y_mix, g_mix = norm.adarmsnorm(x_3d, mod_4d_f32, 1e-6)
+    assert y_nat.shape == (2, 4, hidden) and y_mix.shape == (2, 4, hidden)
+    assert g_nat.shape == (1, 2, 1, hidden) and g_mix.shape == (1, 2, 1, hidden)
+    torch.testing.assert_close(y_mix, y_nat, rtol=1e-2, atol=1e-2)
+
 
 @requires_iluvatar
-def test_iluvatar_gemm_clear_kpad_cache() -> None:
+def test_iluvatar_native_launch_uses_tensor_device():
+    from phyai_kernel.iluvatar import activation, norm
+
+    if torch.cuda.device_count() < 2 or probe_device("cuda:1").vendor != "iluvatar":
+        pytest.skip("requires a second Iluvatar device")
+    with torch.cuda.device(1), torch.cuda.stream(torch.cuda.Stream(device=1)):
+        x = torch.randn(16, 128, device="cuda:1", dtype=torch.bfloat16)
+        weight = x.new_ones(128)
+        cases = (
+            (activation.silu_and_mul, (x,)),
+            (activation.t5_gelu, (x,)),
+            (activation.t5_gelu, (x[:, ::2],)),
+            (norm.rmsnorm, (x, weight, 1e-6)),
+            (norm.layernorm, (x, weight)),
+            (norm.adarmsnorm, (x, x.new_zeros(1, 384))),
+        )
+        for fn, args in cases:
+            expected = fn(*args)
+            with torch.cuda.device(0):
+                actual = fn(*args)
+                assert torch.cuda.current_device() == 0
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+@requires_iluvatar
+def test_iluvatar_empty_adarmsnorm_validates_broadcast():
+    from phyai_kernel.iluvatar import norm
+
+    x = torch.empty(2, 0, 64, device="cuda", dtype=torch.float16)
+    bad_mod = x.new_empty(3, 1, 192)
+    good_mod = x.new_empty(2, 0, 192)
+    assert norm.adarmsnorm(x, good_mod)[1].shape == x.shape
+    with pytest.raises(ValueError, match="modulation leading shape"):
+        norm.adarmsnorm(x, bad_mod)
+
+
+@requires_iluvatar
+def test_iluvatar_norm_zero_width_and_alias_and_multiwarp_layernorm() -> None:
+    from phyai_kernel.iluvatar import activation, norm
+
+    # Zero hidden width (2, 0) must not fail on .view(-1, 0).
+    z0 = torch.empty(2, 0, device="cuda", dtype=torch.bfloat16)
+    w0 = torch.empty(0, device="cuda", dtype=torch.bfloat16)
+    m0 = torch.empty(2, 0, device="cuda", dtype=torch.bfloat16)
+    assert activation.silu_and_mul(z0).shape == (2, 0)
+    assert norm.rmsnorm(z0, w0, 1e-6).shape == (2, 0)
+    assert norm.layernorm(z0, w0, w0, 1e-5).shape == (2, 0)
+    assert norm.rmsnorm_silu_mul(z0, z0, w0, 1e-6).shape == (2, 0)
+    ay, ag = norm.adarmsnorm(z0, m0, 1e-6)
+    assert ay.shape == (2, 0) and ag.shape == (2, 0)
+
+    # fused_add_rmsnorm(x, x, w) aliasing must leave residual == 2*x, not normed.
+    x = torch.randn(8, 128, device="cuda", dtype=torch.bfloat16)
+    expected_res = (x.float() + x.float()).to(x.dtype)
+    w = torch.randn(128, device="cuda", dtype=torch.bfloat16)
+    normed, res_out = norm.fused_add_rmsnorm(x, x, w, 1e-6)
+    torch.testing.assert_close(res_out, expected_res, rtol=1e-2, atol=1e-2)
+    expected_norm = norm.rmsnorm(expected_res, w, 1e-6)
+    torch.testing.assert_close(normed, expected_norm, rtol=1e-2, atol=1e-2)
+
+    # Multi-warp LayerNorm stress test (regression for block_sum shared-mem barrier).
+    for cols in (1024, 2048, 3072, 4096):
+        lx = torch.randn(64, cols, device="cuda", dtype=torch.bfloat16)
+        lw = torch.randn(cols, device="cuda", dtype=torch.bfloat16)
+        lb = torch.randn(cols, device="cuda", dtype=torch.bfloat16)
+        ref = torch.nn.functional.layer_norm(
+            lx.float(), (cols,), lw.float(), lb.float(), 1e-5
+        ).to(torch.bfloat16)
+        for _ in range(5):
+            got = norm.layernorm(lx, lw, lb, 1e-5)
+            torch.testing.assert_close(got, ref, rtol=2e-2, atol=2e-2)
+
+
+@requires_iluvatar
+def test_iluvatar_gemm_clear_kpad_cache_and_hot_refresh() -> None:
     from phyai_kernel.iluvatar.gemm import _KPAD_CACHE, clear_kpad_cache, linear_kpad32
 
     layer = torch.nn.Linear(272, 128, bias=True, device="cuda", dtype=torch.bfloat16)
@@ -642,11 +695,400 @@ def test_iluvatar_gemm_clear_kpad_cache() -> None:
     assert layer in _KPAD_CACHE
     torch.testing.assert_close(out1, expected, rtol=1e-2, atol=1e-2)
 
+    # Simulate WeightLoadSession param.data.copy_ (does NOT bump weight._version)
+    # followed by layer.refresh_gemm_weights(layer) as invoked by post_load().
+    old_pad_ptr = _KPAD_CACHE[layer][5].data_ptr()
+    new_weight = torch.randn_like(layer.weight)
+    layer.weight.data.copy_(new_weight)
+    layer.refresh_gemm_weights(layer)
+    assert _KPAD_CACHE[layer][5].data_ptr() == old_pad_ptr
+    out_refreshed = linear_kpad32(layer, x, layer.bias)
+    expected_new = torch.nn.functional.linear(x, new_weight, layer.bias)
+    torch.testing.assert_close(out_refreshed, expected_new, rtol=1e-2, atol=1e-2)
+
     clear_kpad_cache()
     assert layer not in _KPAD_CACHE
     out2 = linear_kpad32(layer, x, layer.bias)
     assert layer in _KPAD_CACHE
-    torch.testing.assert_close(out2, expected, rtol=1e-2, atol=1e-2)
+    torch.testing.assert_close(out2, expected_new, rtol=1e-2, atol=1e-2)
+
+
+@requires_iluvatar
+def test_iluvatar_gdn_edge_cases() -> None:
+    from phyai_kernel.iluvatar.gdn import (
+        chunk_gated_delta_rule,
+        fused_recurrent_gated_delta_rule,
+    )
+
+    device = torch.device("cuda")
+    B, T, H, HV, K, V = 2, 1, 2, 4, 64, 64
+    q = torch.randn(B, T, H, K, device=device, dtype=torch.bfloat16)
+    k = torch.randn(B, T, H, K, device=device, dtype=torch.bfloat16)
+    v = torch.randn(B, T, HV, V, device=device, dtype=torch.bfloat16)
+    a = torch.randn(B, T, HV, device=device, dtype=torch.bfloat16)
+    b = torch.randn(B, T, HV, device=device, dtype=torch.bfloat16)
+    a_log = torch.randn(HV, device=device, dtype=torch.float32)
+    dt_bias = torch.randn(HV, device=device, dtype=torch.bfloat16)
+
+    # 1. Contiguous fp32 output buffer with bf16 QKV must not corrupt dtype.
+    out_fp32 = torch.empty(B, T, HV, V, device=device, dtype=torch.float32)
+    out_ref, _ = fused_recurrent_gated_delta_rule(q, k, v, a, b, a_log, dt_bias)
+    out_got, _ = fused_recurrent_gated_delta_rule(
+        q, k, v, a, b, a_log, dt_bias, output=out_fp32
+    )
+    assert out_got is out_fp32 and out_got.dtype == torch.float32
+    torch.testing.assert_close(out_got, out_ref.float(), rtol=1e-2, atol=1e-2)
+
+    # 2. Aliased pool with swapped state_indices / output_state_indices ([0,1] -> [1,0]).
+    pool_base = torch.randn(3, HV, V, K, device=device, dtype=torch.float32)
+    in_idx = torch.tensor([0, 1], device=device, dtype=torch.int32)
+    out_idx = torch.tensor([1, 0], device=device, dtype=torch.int32)
+    ref_pool = pool_base.clone()
+    ref_out, _ = fused_recurrent_gated_delta_rule(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        initial_state=pool_base.clone(),
+        output_state=ref_pool,
+        state_indices=in_idx,
+        output_state_indices=out_idx,
+    )
+    aliased_pool = pool_base.clone()
+    got_out, _ = fused_recurrent_gated_delta_rule(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        initial_state=aliased_pool,
+        output_state=aliased_pool,
+        state_indices=in_idx,
+        output_state_indices=out_idx,
+    )
+    torch.testing.assert_close(got_out, ref_out, rtol=1e-3, atol=1e-3)
+    torch.testing.assert_close(aliased_pool, ref_pool, rtol=1e-3, atol=1e-3)
+
+    # 3. in_slot >= 0 with out_slot == -1 computes output and skips state writeback.
+    skip_pool = pool_base.clone()
+    skip_out_idx = torch.tensor([0, -1], device=device, dtype=torch.int32)
+    skip_out, _ = fused_recurrent_gated_delta_rule(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        initial_state=pool_base.clone(),
+        output_state=skip_pool,
+        state_indices=in_idx,
+        output_state_indices=skip_out_idx,
+    )
+    torch.testing.assert_close(skip_out[1], ref_out[1], rtol=1e-3, atol=1e-3)
+    torch.testing.assert_close(skip_pool[1], pool_base[1], rtol=0, atol=0)
+
+    # 4. Zero-length T=0 recurrent call copies initial_state into output_state.
+    q0 = torch.empty(B, 0, H, K, device=device, dtype=torch.bfloat16)
+    k0 = torch.empty(B, 0, H, K, device=device, dtype=torch.bfloat16)
+    v0 = torch.empty(B, 0, HV, V, device=device, dtype=torch.bfloat16)
+    a0 = torch.empty(B, 0, HV, device=device, dtype=torch.bfloat16)
+    b0 = torch.empty(B, 0, HV, device=device, dtype=torch.bfloat16)
+    st_in = torch.randn(B, HV, V, K, device=device, dtype=torch.float32)
+    st_out = torch.zeros_like(st_in)
+    o0, _ = fused_recurrent_gated_delta_rule(
+        q0, k0, v0, a0, b0, a_log, dt_bias, initial_state=st_in, output_state=st_out
+    )
+    assert o0.shape == (B, 0, HV, V)
+    torch.testing.assert_close(st_out, st_in, rtol=0, atol=0)
+
+    # 5. Small V <= 16 chunked prefill + non-contiguous output_state matches contiguous state.
+    q_s = torch.randn(1, 64, 2, 32, device=device, dtype=torch.bfloat16)
+    k_s = torch.randn(1, 64, 2, 32, device=device, dtype=torch.bfloat16)
+    v_s = torch.randn(1, 64, 4, 16, device=device, dtype=torch.bfloat16)
+    a_s = torch.randn(1, 64, 4, device=device, dtype=torch.bfloat16)
+    b_s = torch.randn(1, 64, 4, device=device, dtype=torch.bfloat16)
+    st_t = torch.full(
+        (1, 4, 32, 16), float("nan"), device=device, dtype=torch.float32
+    ).transpose(-1, -2)
+    st_ref = torch.empty(1, 4, 16, 32, device=device, dtype=torch.float32)
+    out_s, _ = chunk_gated_delta_rule(
+        q_s, k_s, v_s, a_s, b_s, a_log, dt_bias, output_state=st_t
+    )
+    out_ref, _ = chunk_gated_delta_rule(
+        q_s, k_s, v_s, a_s, b_s, a_log, dt_bias, output_state=st_ref
+    )
+    assert out_s.shape == (1, 64, 4, 16)
+    torch.testing.assert_close(out_s, out_ref, rtol=1e-2, atol=1e-2)
+    torch.testing.assert_close(st_t, st_ref, rtol=1e-2, atol=1e-2)
+
+    # 5b. Aliased initial_state is output_state matches separate buffers even on autotune.
+    st_init = torch.randn(1, 4, 16, 32, device=device, dtype=torch.float32)
+    st_alias = st_init.clone()
+    st_sep = torch.empty_like(st_init)
+    out_alias, _ = chunk_gated_delta_rule(
+        q_s,
+        k_s,
+        v_s,
+        a_s,
+        b_s,
+        a_log,
+        dt_bias,
+        initial_state=st_alias,
+        output_state=st_alias,
+    )
+    out_sep, _ = chunk_gated_delta_rule(
+        q_s,
+        k_s,
+        v_s,
+        a_s,
+        b_s,
+        a_log,
+        dt_bias,
+        initial_state=st_init,
+        output_state=st_sep,
+    )
+    torch.testing.assert_close(out_alias, out_sep, rtol=1e-2, atol=1e-2)
+    torch.testing.assert_close(st_alias, st_sep, rtol=1e-2, atol=1e-2)
+
+    # 6. head_k_dim > 256 raises ValueError cleanly.
+    q_big = torch.randn(1, 4, 1, 320, device=device, dtype=torch.bfloat16)
+    k_big = torch.randn(1, 4, 1, 320, device=device, dtype=torch.bfloat16)
+    v_big = torch.randn(1, 4, 1, 64, device=device, dtype=torch.bfloat16)
+    a_big = torch.randn(1, 4, 1, device=device, dtype=torch.bfloat16)
+    b_big = torch.randn(1, 4, 1, device=device, dtype=torch.bfloat16)
+    with pytest.raises(ValueError, match="head_k_dim <= 256"):
+        chunk_gated_delta_rule(
+            q_big, k_big, v_big, a_big, b_big, a_log[:1], dt_bias[:1]
+        )
+
+
+@requires_iluvatar
+def test_iluvatar_rope_oob_positions_safe() -> None:
+    from phyai_kernel.iluvatar.rope import rope_cached
+
+    device = torch.device("cuda")
+    cache = torch.randn(16, 64, device=device, dtype=torch.float32)
+    q = torch.randn(5, 128, device=device, dtype=torch.bfloat16)
+    k = torch.randn(5, 128, device=device, dtype=torch.bfloat16)
+    # Include valid negative index (-1 -> 15), valid index (5), OOB (999),
+    # int32-wrapping int64 (2**32 -> must NOT wrap to 0), and negative OOB (-999).
+    positions = torch.tensor(
+        [-1, 5, 999, 1 << 32, -999], device=device, dtype=torch.int64
+    )
+    q_out, k_out = rope_cached(positions, q, k, cache, head_dim=64, interleave=False)
+    torch.cuda.synchronize()
+    # Token 0 (-1) matches row 15; token 1 (5) matches single-token row 5.
+    q0, k0 = rope_cached(
+        torch.tensor([15], device=device, dtype=torch.int64),
+        q[0:1],
+        k[0:1],
+        cache,
+        head_dim=64,
+        interleave=False,
+    )
+    q1, k1 = rope_cached(
+        positions[1:2], q[1:2], k[1:2], cache, head_dim=64, interleave=False
+    )
+    torch.testing.assert_close(q_out[0:1], q0, rtol=0, atol=0)
+    torch.testing.assert_close(k_out[0:1], k0, rtol=0, atol=0)
+    torch.testing.assert_close(q_out[1:2], q1, rtol=0, atol=0)
+    torch.testing.assert_close(k_out[1:2], k1, rtol=0, atol=0)
+    # Genuinely OOB rows (2, 3, 4) deterministically pass input through unrotated.
+    for row in (2, 3, 4):
+        torch.testing.assert_close(q_out[row], q[row], rtol=0, atol=0)
+        torch.testing.assert_close(k_out[row], k[row], rtol=0, atol=0)
+
+    # Disjoint strided view for t5_gelu is accepted; overlapping view is rejected.
+    from phyai_kernel.iluvatar.activation import t5_gelu
+
+    buf = torch.randn(16, device=device, dtype=torch.float16)
+    src_strided = buf.as_strided((2,), (4,), storage_offset=0)  # elements {0, 4}
+    dst_disjoint = buf.as_strided((2,), (1,), storage_offset=1)  # elements {1, 2}
+    res = t5_gelu(src_strided, out=dst_disjoint)
+    assert res.data_ptr() == dst_disjoint.data_ptr()
+    dst_overlap = buf.as_strided((2,), (1,), storage_offset=3)  # elements {3, 4}
+    with pytest.raises(RuntimeError, match="overlap"):
+        t5_gelu(src_strided, out=dst_overlap)
+
+
+def test_iluvatar_mixed_dtype_norms_and_gdn_catalog_predicates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selector = _selector_with_all_libs(monkeypatch)
+    # Mixed BF16 input + FP32 weight must not pick iluvatar native rmsnorm / silu_mul.
+    assert (
+        selector.explain(
+            KernelQuery.build(
+                "rmsnorm",
+                dtype={"input": "bf16", "weight": "fp32"},
+                shape={"tokens": 32, "hidden": 2048},
+                attrs={"variant": "standard"},
+            )
+        ).selected
+        != "iluvatar.rmsnorm"
+    )
+    # Mixed BF16 input + FP32 modulation stays on iluvatar.adarmsnorm (which
+    # preserves FP32 modulation and handles non-prefix broadcasts) rather than
+    # falling through to Triton.
+    assert (
+        selector.explain(
+            KernelQuery.build(
+                "adarmsnorm",
+                dtype={"input": "bf16", "modulation": "fp32"},
+                shape={"tokens": 32, "hidden": 1024, "cond_dim": 1024},
+            )
+        ).selected
+        == "iluvatar.adarmsnorm"
+    )
+    assert (
+        selector.explain(
+            KernelQuery.build(
+                "rmsnorm_silu_mul",
+                dtype={"input": "bf16", "weight": "fp32"},
+                shape={"tokens": 32, "hidden": 128},
+            )
+        ).selected
+        != "iluvatar.rmsnorm_silu_mul"
+    )
+    # GDN catalog rejects head_dim > 256 and fp64 gate dtypes.
+    assert (
+        selector.explain(
+            KernelQuery.build(
+                "attention_gdn",
+                dtype={
+                    "input": "bf16",
+                    "key": "bf16",
+                    "value": "bf16",
+                    "a": "bf16",
+                    "b": "bf16",
+                    "a_log": "fp32",
+                    "dt_bias": "bf16",
+                },
+                shape={"head_dim": 320, "tokens": 16},
+                attrs={"layout": "padded"},
+            )
+        ).selected
+        is None
+    )
+    assert (
+        selector.explain(
+            KernelQuery.build(
+                "attention_gdn",
+                dtype={
+                    "input": "bf16",
+                    "key": "bf16",
+                    "value": "bf16",
+                    "a": "fp64",
+                    "b": "bf16",
+                    "a_log": "fp32",
+                    "dt_bias": "bf16",
+                },
+                shape={"head_dim": 128, "tokens": 16},
+                attrs={"layout": "padded"},
+            )
+        ).selected
+        is None
+    )
+
+
+def test_iluvatar_jit_cache_dir_handles_readonly_primary_and_symlink_tmp(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    import stat
+
+    from phyai_kernel.iluvatar import _library
+
+    # Reset fallback cache between sub-checks.
+    monkeypatch.setattr(_library, "_fallback_cache_dir", None)
+    monkeypatch.setattr(_library, "_private_cache", None)
+    xdg_dir = tmp_path / "ro_xdg"
+    xdg_dir.mkdir(mode=0o700)
+    os.chmod(xdg_dir, 0o700)
+    primary = xdg_dir / "phyai" / "iluvatar"
+    primary.parent.mkdir(mode=0o700)
+    os.chmod(primary.parent, 0o700)
+    primary.mkdir(mode=0o700)
+    os.chmod(primary, 0o700)
+    prebuilt = primary / "_iluvatar_fake.so"
+    prebuilt.write_bytes(b"fake")
+    os.chmod(prebuilt, 0o755)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg_dir))
+
+    # Pre-existing binary in a trusted read-only primary cache is discoverable.
+    monkeypatch.setattr(_library, "_is_writable_dir", lambda p: p != primary)
+    assert _library.find_cached_binary("_iluvatar_fake.so") == prebuilt
+
+    # World-writable primary cache or binary is rejected as untrusted.
+    os.chmod(primary, 0o777)
+    assert _library.find_cached_binary("_iluvatar_fake.so") is None
+    os.chmod(primary, 0o700)
+    os.chmod(prebuilt, 0o777)
+    assert _library.find_cached_binary("_iluvatar_fake.so") is None
+    os.chmod(prebuilt, 0o755)
+
+    # When /tmp/phyai-iluvatar-{uid} is a symlink, jit_cache_dir falls back to a
+    # private 0700 mkdtemp directory instead of trusting the symlink.
+    fake_tmp = tmp_path / "tmp"
+    fake_tmp.mkdir()
+    decoy_target = tmp_path / "decoy"
+    decoy_target.mkdir()
+    symlink_path = fake_tmp / f"phyai-iluvatar-{os.getuid()}"
+    symlink_path.symlink_to(decoy_target)
+    monkeypatch.setattr(_library.tempfile, "gettempdir", lambda: str(fake_tmp))
+
+    chosen = _library.jit_cache_dir()
+    assert chosen != primary
+    assert chosen != symlink_path
+    assert chosen.parent == fake_tmp
+    assert not chosen.is_symlink()
+    mode = stat.S_IMODE(os.lstat(chosen).st_mode)
+    assert (mode & 0o077) == 0
+    assert _library.jit_cache_dir() == chosen
+    assert Path(_library._private_cache.name) == chosen
+    _library._private_cache.cleanup()
+    assert not chosen.exists()
+
+
+@requires_iluvatar
+def test_iluvatar_parallel_lm_head_kpad_post_load_refresh(fake_mesh) -> None:
+    from phyai.layers.vocab_embedding import ParallelLMHead
+    from phyai_kernel.iluvatar import gemm
+
+    fake_mesh()
+    gemm.clear_kpad_cache()
+    lm_head = ParallelLMHead(
+        embedding_dim=272,
+        num_embeddings=64,
+        params_dtype=torch.bfloat16,
+        device="cuda",
+    )
+    with torch.no_grad():
+        lm_head.weight.data.normal_()
+    x = torch.randn(4, 272, device="cuda", dtype=torch.bfloat16)
+    y1 = lm_head(x)
+    torch.testing.assert_close(
+        y1, torch.nn.functional.linear(x, lm_head.weight), rtol=2e-2, atol=2e-2
+    )
+    cached_ptr = gemm._KPAD_CACHE[lm_head][5].data_ptr()
+    assert callable(getattr(lm_head, "post_load", None))
+
+    # Simulate WeightLoadSession updating param.data + calling post_load().
+    new_w = torch.randn_like(lm_head.weight)
+    lm_head.weight.data.copy_(new_w)
+    lm_head.post_load()
+    assert gemm._KPAD_CACHE[lm_head][5].data_ptr() == cached_ptr
+    y2 = lm_head(x)
+    torch.testing.assert_close(
+        y2, torch.nn.functional.linear(x, new_w), rtol=2e-2, atol=2e-2
+    )
+    gemm.clear_kpad_cache()
 
 
 @requires_iluvatar
@@ -688,3 +1130,273 @@ def test_iluvatar_moe_validation_and_zero_topk() -> None:
             fc1,
             torch.randn(2, 64, 32, device="cuda", dtype=torch.bfloat16),
         )
+
+
+def test_iluvatar_availability_checks_vendor_before_dlopen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+
+    from phyai_kernel.iluvatar import availability
+
+    def _forbid_cdll(*_args, **_kwargs):
+        raise AssertionError("libcuinfer.so must not be opened on non-Iluvatar hosts")
+
+    monkeypatch.setattr(ctypes, "CDLL", _forbid_cdll)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    assert availability.available() is False
+
+
+@requires_iluvatar
+def test_iluvatar_gemm_kpad_inplace_on_version_change_and_inference_mode() -> None:
+    from phyai_kernel.iluvatar import gemm
+
+    gemm.clear_kpad_cache()
+    layer = torch.nn.Linear(272, 64, bias=False, device="cuda", dtype=torch.bfloat16)
+    x = torch.randn(4, 272, device="cuda", dtype=torch.bfloat16)
+
+    # First call under torch.inference_mode() must allocate a normal mutable
+    # padded buffer so later no_grad refreshes never fail on inference tensors.
+    with torch.inference_mode():
+        y1 = gemm.linear_kpad32(layer, x)
+    torch.testing.assert_close(
+        y1, torch.nn.functional.linear(x, layer.weight), rtol=2e-2, atol=2e-2
+    )
+    cached_ptr = gemm._KPAD_CACHE[layer][5].data_ptr()
+
+    # In-place weight mutation without explicit refresh_kpad_weights must reuse
+    # the same padded buffer address on the next eager call.
+    new_w1 = torch.randn_like(layer.weight)
+    with torch.no_grad():
+        layer.weight.copy_(new_w1)
+    y2 = gemm.linear_kpad32(layer, x)
+    assert gemm._KPAD_CACHE[layer][5].data_ptr() == cached_ptr
+    torch.testing.assert_close(
+        y2, torch.nn.functional.linear(x, new_w1), rtol=2e-2, atol=2e-2
+    )
+
+    # Explicit refresh_kpad_weights under no_grad must also mutate in place.
+    new_w2 = torch.randn_like(layer.weight)
+    with torch.no_grad():
+        layer.weight.copy_(new_w2)
+        gemm.refresh_kpad_weights(layer)
+    assert gemm._KPAD_CACHE[layer][5].data_ptr() == cached_ptr
+    y3 = gemm.linear_kpad32(layer, x)
+    torch.testing.assert_close(
+        y3, torch.nn.functional.linear(x, new_w2), rtol=2e-2, atol=2e-2
+    )
+    gemm.clear_kpad_cache()
+
+
+@requires_iluvatar
+def test_iluvatar_gdn_state_dtype_gate_alignment_and_overlap() -> None:
+    from phyai_kernel.iluvatar.gdn import (
+        chunk_gated_delta_rule,
+        fused_recurrent_gated_delta_rule,
+    )
+
+    device = torch.device("cuda")
+    B, T, H, HV, K, V = 2, 4, 2, 2, 128, 64
+    q = torch.randn(B, T, H, K, device=device, dtype=torch.bfloat16)
+    k = torch.randn(B, T, H, K, device=device, dtype=torch.bfloat16)
+    v = torch.randn(B, T, HV, V, device=device, dtype=torch.bfloat16)
+    a = torch.randn(B, T, HV, device=device, dtype=torch.bfloat16)
+    b = torch.randn(B, T, HV, device=device, dtype=torch.float32)
+    a_log = torch.zeros(HV, device=device, dtype=torch.float32)
+    dt_bias = torch.zeros(HV, device=device, dtype=torch.float32)
+
+    # 1. Both entry points must reject non-FP32 initial_state / output_state.
+    bf16_state = torch.zeros(B, HV, V, K, device=device, dtype=torch.bfloat16)
+    for fn in (fused_recurrent_gated_delta_rule, chunk_gated_delta_rule):
+        with pytest.raises(ValueError, match="initial_state must be float32"):
+            fn(q, k, v, a, b, a_log, dt_bias, initial_state=bf16_state)
+        with pytest.raises(ValueError, match="output_state must be float32"):
+            fn(q, k, v, a, b, a_log, dt_bias, output_state=bf16_state)
+
+    # 2. Mixed a (BF16) and b (FP32) must not round b down to BF16 in recurrent.
+    q_f32 = torch.randn(1, 33, H, K, device=device, dtype=torch.float32)
+    k_f32 = torch.randn(1, 33, H, K, device=device, dtype=torch.float32)
+    v_f32 = torch.randn(1, 33, HV, V, device=device, dtype=torch.float32)
+    a_bf16 = torch.zeros(1, 33, HV, device=device, dtype=torch.bfloat16)
+    b_f32 = torch.full((1, 33, HV), 1.00390625, device=device, dtype=torch.float32)
+    out_short, _ = chunk_gated_delta_rule(
+        q_f32[:, :4],
+        k_f32[:, :4],
+        v_f32[:, :4],
+        a_bf16[:, :4],
+        b_f32[:, :4],
+        a_log,
+        dt_bias,
+    )
+    out_long, _ = chunk_gated_delta_rule(
+        q_f32, k_f32, v_f32, a_bf16, b_f32, a_log, dt_bias
+    )
+    torch.testing.assert_close(out_short[:, 0], out_long[:, 0], atol=1e-4, rtol=1e-4)
+
+    # 3. Misaligned K=128 BF16 view (odd element offset -> 2B aligned, not 4B).
+    q_pad = torch.randn(q.numel() + 1, device=device, dtype=torch.bfloat16)
+    k_pad = torch.randn(k.numel() + 1, device=device, dtype=torch.bfloat16)
+    q_mis = q_pad[1:].view(q.shape)
+    k_mis = k_pad[1:].view(k.shape)
+    assert q_mis.data_ptr() % 4 == 2
+    out_mis, _ = fused_recurrent_gated_delta_rule(q_mis, k_mis, v, a, b, a_log, dt_bias)
+    out_aligned, _ = fused_recurrent_gated_delta_rule(
+        q_mis.clone(), k_mis.clone(), v, a, b, a_log, dt_bias
+    )
+    torch.testing.assert_close(out_mis, out_aligned, atol=0, rtol=0)
+
+    # 4. Overlapping state views without state_indices: pool[:2] -> pool[1:3].
+    pool = torch.randn(3, HV, V, K, device=device, dtype=torch.float32)
+    ref_in = pool[:2].clone()
+    ref_out_state = torch.empty_like(ref_in)
+    ref_y, _ = fused_recurrent_gated_delta_rule(
+        q, k, v, a, b, a_log, dt_bias, initial_state=ref_in, output_state=ref_out_state
+    )
+    ov_y, _ = fused_recurrent_gated_delta_rule(
+        q, k, v, a, b, a_log, dt_bias, initial_state=pool[:2], output_state=pool[1:3]
+    )
+    torch.testing.assert_close(ov_y, ref_y, atol=0, rtol=0)
+    torch.testing.assert_close(pool[1:3], ref_out_state, atol=0, rtol=0)
+
+    # 5. Triton chunked prefill output precision must be independent of output strides.
+    T_long = 40
+    ql = torch.randn(1, T_long, H, K, device=device, dtype=torch.bfloat16)
+    kl = torch.randn(1, T_long, H, K, device=device, dtype=torch.bfloat16)
+    vl = torch.randn(1, T_long, HV, V, device=device, dtype=torch.bfloat16)
+    al = torch.randn(1, T_long, HV, device=device, dtype=torch.bfloat16)
+    bl = torch.randn(1, T_long, HV, device=device, dtype=torch.bfloat16)
+    out_contig = torch.empty(1, T_long, HV, V, device=device, dtype=torch.float32)
+    out_strided = torch.empty(
+        1, HV, T_long, V, device=device, dtype=torch.float32
+    ).transpose(1, 2)
+    chunk_gated_delta_rule(ql, kl, vl, al, bl, a_log, dt_bias, output=out_contig)
+    chunk_gated_delta_rule(ql, kl, vl, al, bl, a_log, dt_bias, output=out_strided)
+    torch.testing.assert_close(out_contig, out_strided, atol=0, rtol=0)
+
+
+@requires_iluvatar
+def test_iluvatar_norm_expanded_x() -> None:
+    from phyai_kernel.iluvatar.norm import fused_add_rmsnorm
+
+    device = torch.device("cuda")
+    # Expanded (internally overlapping) x must not raise on copy_.
+    for w_dtype in (torch.bfloat16, torch.float32):
+        x_base = torch.randn(1, 64, device=device, dtype=torch.bfloat16)
+        x_exp = x_base.expand(2, 64)
+        res = torch.randn(2, 64, device=device, dtype=torch.bfloat16)
+        w = torch.randn(64, device=device, dtype=w_dtype)
+        ref_x, ref_r = fused_add_rmsnorm(x_exp.clone(), res.clone(), w, 1e-6)
+        got_x, got_r = fused_add_rmsnorm(x_exp, res, w, 1e-6)
+        torch.testing.assert_close(got_x, ref_x, atol=0, rtol=0)
+        torch.testing.assert_close(got_r, ref_r, atol=0, rtol=0)
+
+
+@requires_iluvatar
+@pytest.mark.parametrize("weight_dtype", (torch.bfloat16, torch.float32))
+def test_iluvatar_fused_norm_residual_storage(
+    weight_dtype: torch.dtype, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phyai_kernel.iluvatar import norm
+
+    x = torch.randn(2, 64, device="cuda", dtype=torch.bfloat16)
+    weight = torch.randn(64, device="cuda", dtype=weight_dtype)
+    storage = torch.randn(131, device="cuda", dtype=x.dtype)
+    # Even and odd element positions interleave, but each is written only once.
+    residual = storage.as_strided(x.shape, (3, 2))
+    expected_x, expected_r = norm.fused_add_rmsnorm(x.clone(), residual.clone(), weight)
+    got_x, got_r = norm.fused_add_rmsnorm(x, residual, weight)
+    assert got_r is residual
+    torch.testing.assert_close(got_x, expected_x, rtol=0, atol=0)
+    torch.testing.assert_close(residual, expected_r, rtol=0, atol=0)
+
+    monkeypatch.setattr(norm, "_load", lambda: pytest.fail("unexpected native launch"))
+    before_x, before_storage = x.clone(), storage.clone()
+    for strides in ((0, 1), (4, 2)):
+        overlapping = storage.as_strided(x.shape, strides)
+        with pytest.raises(ValueError, match="residual.*overlap"):
+            norm.fused_add_rmsnorm(x, overlapping, weight)
+        torch.testing.assert_close(x, before_x, rtol=0, atol=0)
+        torch.testing.assert_close(storage, before_storage, rtol=0, atol=0)
+
+
+@requires_iluvatar
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32])
+def test_iluvatar_layernorm_requires_vector_affine(dtype):
+    from phyai_kernel.iluvatar.norm import layernorm
+
+    x = torch.randn(2, 64, device="cuda", dtype=torch.bfloat16)
+    affine = x.to(dtype)
+    with pytest.raises(ValueError, match="weight must have shape"):
+        layernorm(x, affine)
+    with pytest.raises(ValueError, match="bias must have shape"):
+        layernorm(x, affine[0], affine)
+    assert layernorm(x, affine[0], None).shape == x.shape
+
+
+@requires_iluvatar
+def test_iluvatar_t5_gelu_high_rank_equal_stride_disjoint_view() -> None:
+    from phyai_kernel.iluvatar.activation import t5_gelu
+
+    device = torch.device("cuda")
+    buf = torch.randn(120_000, device=device, dtype=torch.bfloat16)
+    # (2,)*12 with every stride == 8192 reads only multiples of 8192 (0..98304).
+    # A contiguous 4096-element output starting at 49153 touches [49153, 53249),
+    # which contains no multiple of 8192.
+    x = buf.as_strided((2,) * 12, (8192,) * 12)
+    out = buf[49153 : 49153 + 4096].view((2,) * 12)
+    got = t5_gelu(x, out=out)
+    assert got.data_ptr() == out.data_ptr()
+    ref = t5_gelu(x.contiguous())
+    torch.testing.assert_close(got, ref, atol=0, rtol=0)
+
+
+@requires_iluvatar
+def test_iluvatar_t5_gelu_exact_overlap_cuda_graph() -> None:
+    from phyai_kernel.iluvatar.activation import t5_gelu
+
+    # Distinct subset sums exhaust the symbolic budget. Seven strides reach
+    # at most 732512; eight reach at least 800255, leaving room for the output.
+    strides = tuple(100_000 + (1 << i) for i in range(15))
+    storage = torch.randn(sum(strides) + 1, device="cuda", dtype=torch.bfloat16)
+    x = storage.as_strided((2,) * len(strides), strides)
+    out = storage[732_513 : 732_513 + x.numel()].view_as(x)
+    with pytest.raises(RuntimeError, match="overlap"):
+        t5_gelu(x, out=storage[732_512 : 732_512 + x.numel()].view_as(x))
+    t5_gelu(x, out=out)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        t5_gelu(x, out=out)
+    storage.normal_()
+    graph.replay()
+    _assert_bit_exact(out.flatten(), _t5_gelu_ref(x.flatten()))
+
+
+def test_iluvatar_jit_cache_rejects_untrusted_symlink_and_tmpdir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phyai_kernel.iluvatar import _library
+
+    # Symlink inside a world-writable parent must not be accepted.
+    bad_parent = tmp_path / "world_writable"
+    bad_parent.mkdir(mode=0o777)
+    os.chmod(bad_parent, 0o777)
+    real_base = tmp_path / "real_base"
+    real_cache = real_base / "phyai" / "iluvatar"
+    real_cache.mkdir(parents=True)
+    os.chmod(real_base, 0o700)
+    os.chmod(real_base / "phyai", 0o700)
+    os.chmod(real_cache, 0o700)
+    fake_so = real_cache / "_iluvatar_test.so"
+    fake_so.write_bytes(b"elf")
+    os.chmod(fake_so, 0o755)
+    link = bad_parent / "xdg_link"
+    link.symlink_to(real_base)
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(link))
+    assert _library.find_cached_binary("_iluvatar_test.so") is None
+
+    # Untrusted non-sticky world-writable TMPDIR must be skipped in jit_cache_dir.
+    monkeypatch.setattr(_library, "_fallback_cache_dir", None)
+    monkeypatch.setattr(_library.tempfile, "gettempdir", lambda: str(bad_parent))
+    cache_dir = _library.jit_cache_dir()
+    assert not str(cache_dir).startswith(str(bad_parent.resolve()))

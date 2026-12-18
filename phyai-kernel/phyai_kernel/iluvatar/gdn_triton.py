@@ -1,11 +1,33 @@
 """Self-contained Triton chunked Gated DeltaNet (GDN) prefill for Iluvatar GPU.
 
-Adapted from Flash Linear Attention (FLA, MIT License, Copyright 2023-2026
-Songlin Yang, Yu Zhang, Zhiyuan Li) with all NVIDIA PTX inline assembly
-(``softplus_nv``, Blackwell workarounds) replaced by portable Triton math and
-with inference-only simplifications (no backward tensors ``A`` / ``rstd``,
-fused gate-cumsum + beta-sigmoid, direct writes to caller output/state buffers,
-and always-on device-side static chunk indices for CUDA Graph compatibility).
+Adapted from Flash Linear Attention (FLA, MIT License) with all NVIDIA PTX
+inline assembly (``softplus_nv``, Blackwell workarounds) replaced by portable
+Triton math and with inference-only simplifications (no backward tensors ``A`` /
+``rstd``, fused gate-cumsum + beta-sigmoid, direct writes to caller
+output/state buffers, and always-on device-side static chunk indices for CUDA
+Graph compatibility).
+
+MIT License
+
+Copyright (c) 2023-2026 Songlin Yang, Yu Zhang, Zhiyuan Li
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """
 
 import math
@@ -15,6 +37,9 @@ import torch
 import torch.nn.functional as F
 import triton
 import triton.language as tl
+
+from phyai_kernel.iluvatar._gdn import checked_offsets, prepare_buffers
+from phyai_kernel.iluvatar.norm import _tensors_overlap
 
 _RCP_LN2 = tl.constexpr(1.4426950408889634)
 _CHUNK_SIZE: int = 64
@@ -31,14 +56,28 @@ def _unflatten_pid(X, Y=None):
 
 @triton.jit
 def _softplus(x):
-    # Portable Triton softplus (replaces FLA's NVIDIA PTX softplus_nv).
     x_f32 = x.to(tl.float32)
-    return tl.where(x_f32 < 20.0, tl.log(1.0 + tl.exp(x_f32)), x_f32)
+    # Correct for rounding in 1 + exp(x), which can otherwise erase the
+    # entire negative tail before multiplication by exp(A_log).
+    e = tl.exp(tl.minimum(x_f32, 20.0))
+    u = 1.0 + e
+    log1p = tl.where(u == 1.0, e, tl.log(u) * (e / (u - 1.0)))
+    return tl.where(x_f32 > 20.0, x_f32, log1p)
 
 
 @triton.jit
 def _exp2(x):
     return tl.math.exp2(x.to(tl.float32))
+
+
+@triton.jit
+def _apply_decay(value, exponent):
+    # A prefix factor can underflow before a large state is scaled. Keep
+    # each factor normal while the product can still affect FP32 output.
+    first = tl.maximum(exponent, -120.0)
+    rest = exponent - first
+    second = tl.maximum(rest, -120.0)
+    return ((value * _exp2(first)) * _exp2(second)) * _exp2(rest - second)
 
 
 # ---------------------------------------------------------------------------
@@ -73,7 +112,14 @@ def _l2norm_fwd_kernel(
     p_y = y + o_t[:, None] * D + o_d[None, :]
 
     b_x = tl.load(p_x, mask=m_x, other=0.0).to(tl.float32)
-    b_rstd = 1.0 / tl.sqrt(tl.sum(b_x * b_x, axis=1) + eps)
+    if x.dtype.element_ty != tl.float16:
+        # Scale only rows at risk of overflowing the FP32 sum of squares.
+        scale = tl.where(tl.max(tl.abs(b_x), axis=1) > 2.0**59, 2.0**-72, 1.0)
+        b_x = b_x * scale[:, None]
+        row_eps = eps * scale * scale
+    else:
+        row_eps = eps
+    b_rstd = 1.0 / tl.sqrt(tl.sum(b_x * b_x, axis=1) + row_eps)
     b_y = b_x * b_rstd[:, None]
     tl.store(p_y, b_y.to(p_y.dtype.element_ty), mask=m_x)
 
@@ -142,7 +188,10 @@ def _chunk_gate_cumsum_beta_kernel(
     b_bias = tl.load(dt_bias + i_h).to(tl.float32)
     b_A = tl.exp(tl.load(A_log + i_h).to(tl.float32))
     b_gate = -b_A * _softplus(b_a + b_bias)
-    b_g = tl.cumsum(b_gate, axis=0) * _RCP_LN2
+    # exp2(-150) already rounds to zero in FP32. Bound each increment,
+    # not the prefix: a reset must not erase subsequent interval decays.
+    log2_decay = tl.maximum(b_gate * _RCP_LN2, -150.0)
+    b_g = tl.cumsum(log2_decay, axis=0)
     tl.store(g_out + offs, b_g, mask=m_t)
 
     b_b = tl.load(b + offs, mask=m_t, other=0.0).to(tl.float32)
@@ -381,8 +430,8 @@ def _chunk_gdn_fwd_inter_solve_kernel(
             p_k01 = k + o_c01[:, None] * (H * K) + o_k[None, :]
             p_w01 = w + o_c01[:, None] * (HV * K) + o_k[None, :]
             b_k01 = tl.load(p_k01, mask=m_ck01, other=0.0)
-            b_kb01 = (b_k01 * b_b01[:, None] * b_g01_exp[:, None]).to(b_k01.dtype)
-            b_w01 = tl.dot(b_A01, b_kb01, input_precision="ieee")
+            b_kb01 = b_k01.to(tl.float32) * b_b01[:, None] * b_g01_exp[:, None]
+            b_w01 = tl.dot(b_Ai01, b_kb01, input_precision="ieee")
             tl.store(p_w01, b_w01.to(p_w01.dtype.element_ty), mask=m_ck01)
         for i_v in range(tl.cdiv(V, BV)):
             o_v = i_v * BV + tl.arange(0, BV)
@@ -445,13 +494,13 @@ def _chunk_gdn_fwd_inter_solve_kernel(
     if K <= BK:
         p_w01 = w + o_c01[:, None] * (HV * K) + o_k[None, :]
         p_w23 = w + o_c23[:, None] * (HV * K) + o_k[None, :]
-        b_kb01 = (b_k01 * b_b01[:, None] * b_g01_exp[:, None]).to(b_k01.dtype)
-        b_kb23 = (b_k23 * b_b23[:, None] * b_g23_exp[:, None]).to(b_k23.dtype)
-        b_w01 = tl.dot(b_A01, b_kb01, input_precision="ieee")
+        b_kb01 = b_k01.to(tl.float32) * b_b01[:, None] * b_g01_exp[:, None]
+        b_kb23 = b_k23.to(tl.float32) * b_b23[:, None] * b_g23_exp[:, None]
+        b_w01 = tl.dot(b_Ai01, b_kb01, input_precision="ieee")
         b_w23 = tl.dot(
-            b_A23,
+            b_Ai23,
             b_kb23,
-            tl.dot(b_A20, b_kb01, input_precision="ieee"),
+            tl.dot(b_Ai20, b_kb01, input_precision="ieee"),
             input_precision="ieee",
         )
         tl.store(p_w01, b_w01.to(p_w01.dtype.element_ty), mask=m_ck01)
@@ -468,13 +517,13 @@ def _chunk_gdn_fwd_inter_solve_kernel(
             p_w23 = w + o_c23[:, None] * (HV * K) + o_k[None, :]
             b_k01 = tl.load(p_k01, mask=m_ck01, other=0.0)
             b_k23 = tl.load(p_k23, mask=m_ck23, other=0.0)
-            b_kb01 = (b_k01 * b_b01[:, None] * b_g01_exp[:, None]).to(b_k01.dtype)
-            b_kb23 = (b_k23 * b_b23[:, None] * b_g23_exp[:, None]).to(b_k23.dtype)
-            b_w01 = tl.dot(b_A01, b_kb01, input_precision="ieee")
+            b_kb01 = b_k01.to(tl.float32) * b_b01[:, None] * b_g01_exp[:, None]
+            b_kb23 = b_k23.to(tl.float32) * b_b23[:, None] * b_g23_exp[:, None]
+            b_w01 = tl.dot(b_Ai01, b_kb01, input_precision="ieee")
             b_w23 = tl.dot(
-                b_A23,
+                b_Ai23,
                 b_kb23,
-                tl.dot(b_A20, b_kb01, input_precision="ieee"),
+                tl.dot(b_Ai20, b_kb01, input_precision="ieee"),
                 input_precision="ieee",
             )
             tl.store(p_w01, b_w01.to(p_w01.dtype.element_ty), mask=m_ck01)
@@ -511,7 +560,8 @@ def _chunk_gdn_fwd_inter_solve_kernel(
 
 def _prune_fwd_h_configs(configs, nargs, **kwargs):
     args = {**(nargs or {}), **kwargs}
-    max_bv = max(16, triton.next_power_of_2(args["V"]))
+    min_bv = min(c.kwargs["BV"] for c in configs)
+    max_bv = max(min_bv, triton.next_power_of_2(args["V"]))
     return [c for c in configs if c.kwargs["BV"] <= max_bv]
 
 
@@ -562,6 +612,8 @@ def _chunk_gdn_fwd_h_kernel(
     i_n, i_h = i_nh // HV, i_nh % HV
     if IS_VARLEN:
         bos = tl.load(cu_seqlens + i_n).to(tl.int64)
+        if bos < 0:
+            return
         eos = tl.load(cu_seqlens + i_n + 1).to(tl.int64)
         T = eos - bos
         NT = tl.cdiv(T, BT)
@@ -681,29 +733,28 @@ def _chunk_gdn_fwd_h_kernel(
         last_idx = min((i_t + 1) * BT, T) - 1
         b_g_last = tl.load(g + last_idx.to(tl.int64) * HV).to(tl.float32)
         b_g = tl.load(g + o_t * HV, mask=m_t, other=0.0).to(tl.float32)
-        b_v = b_v * tl.where(m_t, _exp2(b_g_last - b_g), 0.0)[:, None]
-        b_g_last = _exp2(b_g_last)
-        b_v = b_v.to(k.dtype.element_ty)
+        b_v = _apply_decay(b_v, (b_g_last - b_g)[:, None])
+        b_v = b_v.to(h.dtype.element_ty)
 
         p_k = k + o_k1[:, None] + o_t[None, :] * (H * K)
         b_k = tl.load(p_k, mask=m_k1[:, None] & m_t[None, :], other=0.0)
-        b_h1 *= b_g_last
-        b_h1 = tl.dot(b_k, b_v, b_h1, input_precision="ieee")
+        b_h1 = _apply_decay(b_h1, b_g_last)
+        b_h1 = tl.dot(b_k.to(b_v.dtype), b_v, b_h1, input_precision="ieee")
         if K > 64:
             p_k = k + o_k2[:, None] + o_t[None, :] * (H * K)
             b_k = tl.load(p_k, mask=m_k2[:, None] & m_t[None, :], other=0.0)
-            b_h2 *= b_g_last
-            b_h2 = tl.dot(b_k, b_v, b_h2, input_precision="ieee")
+            b_h2 = _apply_decay(b_h2, b_g_last)
+            b_h2 = tl.dot(b_k.to(b_v.dtype), b_v, b_h2, input_precision="ieee")
         if K > 128:
             p_k = k + o_k3[:, None] + o_t[None, :] * (H * K)
             b_k = tl.load(p_k, mask=m_k3[:, None] & m_t[None, :], other=0.0)
-            b_h3 *= b_g_last
-            b_h3 = tl.dot(b_k, b_v, b_h3, input_precision="ieee")
+            b_h3 = _apply_decay(b_h3, b_g_last)
+            b_h3 = tl.dot(b_k.to(b_v.dtype), b_v, b_h3, input_precision="ieee")
         if K > 192:
             p_k = k + o_k4[:, None] + o_t[None, :] * (H * K)
             b_k = tl.load(p_k, mask=m_k4[:, None] & m_t[None, :], other=0.0)
-            b_h4 *= b_g_last
-            b_h4 = tl.dot(b_k, b_v, b_h4, input_precision="ieee")
+            b_h4 = _apply_decay(b_h4, b_g_last)
+            b_h4 = tl.dot(b_k.to(b_v.dtype), b_v, b_h4, input_precision="ieee")
 
     if STORE_FINAL_STATE:
         p_ht = ht + o_v[:, None] * K + o_k1[None, :]
@@ -810,12 +861,12 @@ def _chunk_gdn_fwd_o_kernel(
         b_q = tl.load(p_q, mask=m_t[:, None] & m_k[None, :], other=0.0)
         b_k = tl.load(p_k, mask=m_k[:, None] & m_t[None, :], other=0.0)
         b_h = tl.load(p_h, mask=m_v[:, None] & m_k[None, :], other=0.0)
-        b_o = tl.dot(b_q, tl.trans(b_h), b_o, input_precision="ieee")
+        b_o = tl.dot(b_q.to(b_h.dtype), tl.trans(b_h), b_o, input_precision="ieee")
         b_A = tl.dot(b_q, b_k, b_A, input_precision="ieee")
 
     g += bos * HV + i_h
     b_g = tl.load(g + o_t * HV, mask=m_t, other=0.0)
-    b_o = b_o * _exp2(b_g)[:, None]
+    b_o = _apply_decay(b_o, b_g[:, None])
     b_A = b_A * _exp2(b_g[:, None] - b_g[None, :])
     m_A = (o_t[:, None] >= o_t[None, :]) & (m_t[:, None] & m_t[None, :])
     b_A = tl.where(m_A, b_A, 0.0)
@@ -875,12 +926,26 @@ def chunk_gated_delta_rule_triton(
     l2norm_eps: float = 1e-6,
 ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
     """Run Triton chunked GDN prefill over padded 4D or ragged 3D inputs."""
+    N, out, out_buf = prepare_buffers(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        initial_state,
+        output_state,
+        output,
+        cu_seqlens,
+    )
     ragged = cu_seqlens is not None
+    cu_i64 = None
     if ragged:
         total_tokens, H, K = q.shape
         HV, V = v.shape[1], v.shape[2]
-        N = cu_seqlens.shape[0] - 1
-        out_shape = (total_tokens, HV, V)
+        cu_i64 = checked_offsets(cu_seqlens, total_tokens, q.device, torch.int64)
+        out_buf.zero_()
         q_in = q.contiguous().unsqueeze(0)
         k_in = k.contiguous().unsqueeze(0)
         v_in = v.contiguous().unsqueeze(0)
@@ -890,8 +955,6 @@ def chunk_gated_delta_rule_triton(
     else:
         B, T, H, K = q.shape
         HV, V = v.shape[2], v.shape[3]
-        N = B
-        out_shape = (B, T, HV, V)
         q_in = q.contiguous()
         k_in = k.contiguous()
         v_in = v.contiguous()
@@ -901,17 +964,21 @@ def chunk_gated_delta_rule_triton(
     if scale is None:
         scale = 1.0 / math.sqrt(K)
 
-    if output is not None:
-        out = output
-        out_buf = out if out.is_contiguous() else torch.empty_like(v_in)
-    else:
-        out = torch.empty(out_shape, device=q.device, dtype=q.dtype)
-        out_buf = out
     out_4d = out_buf.view(B, T, HV, V)
 
     if T == 0 or N == 0:
         if output_state is not None:
-            if initial_state is not None:
+            if ragged:
+                output_state.copy_(
+                    torch.where(
+                        cu_i64[0] == 0,
+                        initial_state if initial_state is not None else 0.0,
+                        output_state,
+                    )
+                )
+            elif initial_state is not None:
+                if _tensors_overlap(initial_state, output_state):
+                    initial_state = initial_state.clone()
                 output_state.copy_(initial_state)
             else:
                 output_state.zero_()
@@ -924,13 +991,11 @@ def chunk_gated_delta_rule_triton(
     BT = _CHUNK_SIZE
     BC = 16
     if ragged:
-        nt_max = triton.cdiv(T, BT) + max(N - 1, 0)
-        cu_i64 = cu_seqlens.to(device=q.device, dtype=torch.int64).contiguous()
+        nt_max = min(T, triton.cdiv(T, BT) + N - 1)
         chunk_indices, chunk_offsets = _prepare_chunk_indices_static(cu_i64, BT, nt_max)
         NT = nt_max
         use_graph = True
     else:
-        cu_i64 = None
         chunk_indices = None
         chunk_offsets = None
         NT = triton.cdiv(T, BT)
@@ -978,8 +1043,11 @@ def chunk_gated_delta_rule_triton(
         USE_GRAPH=use_graph,
     )
 
-    w = torch.empty((B, T, HV, K), device=q.device, dtype=k_in.dtype)
-    u = torch.empty_like(v_in)
+    # Preserve both FP16 range and small differences between FP32 state
+    # coefficients when W or the query is multiplied by the state.
+    state_dtype = torch.float32
+    w = torch.empty((B, T, HV, K), device=q.device, dtype=state_dtype)
+    u = torch.empty_like(v_in, dtype=state_dtype)
     _chunk_gdn_fwd_inter_solve_kernel[(B * HV * NT,)](
         k_in,
         v_in,
@@ -1001,14 +1069,18 @@ def chunk_gated_delta_rule_triton(
         USE_GRAPH=use_graph,
     )
 
-    h = torch.empty((B, NT, HV, V, K), device=q.device, dtype=k_in.dtype)
+    h = torch.empty((B, NT, HV, V, K), device=q.device, dtype=state_dtype)
     v_new = torch.empty_like(u)
     h0 = initial_state.contiguous() if initial_state is not None else None
-    ht_buf = (
-        output_state
-        if (output_state is not None and output_state.is_contiguous())
-        else (torch.empty_like(output_state) if output_state is not None else None)
-    )
+    ht_buf = output_state.contiguous() if output_state is not None else None
+    if (
+        h0 is not None
+        and ht_buf is not None
+        and h0.untyped_storage().data_ptr() == ht_buf.untyped_storage().data_ptr()
+    ):
+        # Protect aliased initial/output state from repeated writes during
+        # Triton autotuning benchmarks.
+        h0 = h0.clone()
 
     def grid_h(meta):
         return (triton.cdiv(V, meta["BV"]) * N * HV,)
@@ -1059,7 +1131,7 @@ def chunk_gated_delta_rule_triton(
     )
 
     if out_buf is not out:
-        out.copy_(out_buf.view(out_shape))
+        out.copy_(out_buf)
     return out, output_state
 
 

@@ -170,15 +170,6 @@ ADARMSNORM = OpSpec(
     doc="RMSNorm modulated by an external (scale, shift, gate) triple.",
 )
 
-ADARMSNORM_GATED_RESIDUAL = OpSpec(
-    name="adarmsnorm_gated_residual",
-    dims=("tokens", "hidden", "cond_dim"),
-    dtypes=("input", "branch", "gate", "modulation"),
-    attributes=(),
-    signature="(residual, branch, gate, modulation, eps) -> (Tensor, Tensor, Tensor)",
-    doc="Gated residual update (residual + branch * gate) fused with AdaRMSNorm.",
-)
-
 RMSNORM_SILU_MUL = OpSpec(
     name="rmsnorm_silu_mul",
     dims=("tokens", "hidden"),
@@ -308,12 +299,6 @@ def _iluvatar_adarmsnorm(facts, params):
     from phyai_kernel.iluvatar.norm import adarmsnorm
 
     return adarmsnorm
-
-
-def _iluvatar_adarmsnorm_gated_residual(facts, params):
-    from phyai_kernel.iluvatar.norm import adarmsnorm_gated_residual
-
-    return adarmsnorm_gated_residual
 
 
 def _iluvatar_rmsnorm_cast_affine(facts, params):
@@ -491,33 +476,6 @@ def _torch_adarmsnorm(facts, params):
     return adarmsnorm
 
 
-def _triton_adarmsnorm_gated_residual(facts, params):
-    import torch
-    from phyai_kernel import adarmsnorm
-
-    def adarmsnorm_gated_residual(residual, branch, gate, modulation, eps):
-        gate_b = gate.unsqueeze(1) if residual.dim() == 3 and gate.dim() == 2 else gate
-        updated = torch.addcmul(residual, branch, gate_b)
-        normed, next_gate = adarmsnorm(updated, modulation, eps)
-        return normed, updated, next_gate
-
-    return adarmsnorm_gated_residual
-
-
-def _torch_adarmsnorm_gated_residual(facts, params):
-    import torch
-
-    inner = _torch_adarmsnorm(facts, params)
-
-    def adarmsnorm_gated_residual(residual, branch, gate, modulation, eps):
-        gate_b = gate.unsqueeze(1) if residual.dim() == 3 and gate.dim() == 2 else gate
-        updated = torch.addcmul(residual, branch, gate_b)
-        normed, next_gate = inner(updated, modulation, eps)
-        return normed, updated, next_gate
-
-    return adarmsnorm_gated_residual
-
-
 def _triton_rmsnorm_silu_mul(facts, params):
     from phyai_kernel import rmsnorm_silu_mul
 
@@ -546,7 +504,6 @@ def register(catalog: Catalog) -> None:
         LAYERNORM_GATED_RESIDUAL,
         CHANNEL_L2_NORM,
         ADARMSNORM,
-        ADARMSNORM_GATED_RESIDUAL,
         RMSNORM_SILU_MUL,
     ):
         catalog.register_op(spec)
@@ -654,10 +611,11 @@ def register(catalog: Catalog) -> None:
                 when=all_of(
                     ILUVATAR,
                     dtype.input.in_(TRITON_FLOATS),
+                    dtype.weight == dtype.input,
                     RMSNORM_LAYOUT,
                 ),
                 prepare=_iluvatar_rmsnorm,
-                params={"weight": any_float()},
+                params={"weight": matches_activation()},
                 metadata={"package": "iluvatar"},
             ),
             Impl(
@@ -705,10 +663,11 @@ def register(catalog: Catalog) -> None:
                 when=all_of(
                     ILUVATAR,
                     dtype.input.in_(TRITON_FLOATS),
+                    dtype.weight == dtype.input,
                     dtype.residual == dtype.input,
                 ),
                 prepare=_iluvatar_rmsnorm_add,
-                params={"weight": any_float()},
+                params={"weight": matches_activation()},
                 metadata={"package": "iluvatar"},
             ),
             Impl(
@@ -733,9 +692,14 @@ def register(catalog: Catalog) -> None:
                 kernel_id="iluvatar.layernorm",
                 op="layernorm",
                 priority=Priority.OPTIMIZED + 2,
-                when=all_of(ILUVATAR, dtype.input.in_({"bf16", "fp16", "fp32"})),
+                when=all_of(
+                    ILUVATAR,
+                    dtype.input.in_({"bf16", "fp16", "fp32"}),
+                    dtype.weight == dtype.input,
+                    implies(attrs.bias, dtype.bias == dtype.input),
+                ),
                 prepare=_iluvatar_layernorm,
-                params={"weight": any_float(), "bias": any_float()},
+                params={"weight": matches_activation(), "bias": matches_activation()},
                 metadata={"package": "iluvatar"},
             ),
             Impl(
@@ -787,7 +751,11 @@ def register(catalog: Catalog) -> None:
                 kernel_id="iluvatar.adarmsnorm",
                 op="adarmsnorm",
                 priority=Priority.OPTIMIZED + 2,
-                when=all_of(ILUVATAR, dtype.input.in_({"bf16", "fp16", "fp32"})),
+                when=all_of(
+                    ILUVATAR,
+                    dtype.input.in_(TRITON_FLOATS),
+                    dtype.modulation.in_(TRITON_FLOATS),
+                ),
                 prepare=_iluvatar_adarmsnorm,
                 metadata={"package": "iluvatar"},
             ),
@@ -817,61 +785,16 @@ def register(catalog: Catalog) -> None:
                 when=dtype.input.is_set(),
                 prepare=_torch_adarmsnorm,
             ),
-            # AdaRMSNorm with fused gated residual.
-            Impl(
-                kernel_id="iluvatar.adarmsnorm_gated_residual",
-                op="adarmsnorm_gated_residual",
-                priority=Priority.OPTIMIZED + 2,
-                when=all_of(
-                    ILUVATAR,
-                    dtype.input.in_(TRITON_FLOATS),
-                    dtype.branch == dtype.input,
-                    dtype.gate == dtype.input,
-                    dtype.modulation.in_(TRITON_FLOATS),
-                ),
-                prepare=_iluvatar_adarmsnorm_gated_residual,
-                metadata={"package": "iluvatar"},
-            ),
-            Impl(
-                kernel_id="phyai_kernel.adarmsnorm_gated_residual",
-                op="adarmsnorm_gated_residual",
-                priority=Priority.OPTIMIZED,
-                when=all_of(
-                    dtype.branch == dtype.input,
-                    dtype.gate == dtype.input,
-                    any_of(
-                        TRITON_NORM,
-                        all_of(AMD_TRITON, dtype.input.in_(TRITON_FLOATS)),
-                        all_of(
-                            device.vendor == "metax",
-                            lib.has("phyai_kernel"),
-                            shape.hidden > 0,
-                            shape.hidden <= 8192,
-                            dtype.input.in_(TRITON_FLOATS),
-                            dtype.modulation.in_(TRITON_FLOATS),
-                        ),
-                    ),
-                ),
-                prepare=_triton_adarmsnorm_gated_residual,
-            ),
-            Impl(
-                kernel_id="torch.adarmsnorm_gated_residual",
-                op="adarmsnorm_gated_residual",
-                priority=Priority.REFERENCE,
-                reference=True,
-                when=all_of(
-                    dtype.input.is_set(),
-                    dtype.branch == dtype.input,
-                    dtype.gate == dtype.input,
-                ),
-                prepare=_torch_adarmsnorm_gated_residual,
-            ),
             # RMSNorm with SiLU gating.
             Impl(
                 kernel_id="iluvatar.rmsnorm_silu_mul",
                 op="rmsnorm_silu_mul",
                 priority=Priority.OPTIMIZED + 2,
-                when=all_of(ILUVATAR, dtype.input.in_(TRITON_FLOATS)),
+                when=all_of(
+                    ILUVATAR,
+                    dtype.input.in_(TRITON_FLOATS),
+                    dtype.weight == dtype.input,
+                ),
                 prepare=_iluvatar_rmsnorm_silu_mul,
                 metadata={"package": "iluvatar"},
             ),
@@ -896,7 +819,6 @@ def register(catalog: Catalog) -> None:
 
 __all__ = [
     "ADARMSNORM",
-    "ADARMSNORM_GATED_RESIDUAL",
     "LAYERNORM",
     "CHANNEL_L2_NORM",
     "RMSNORM",

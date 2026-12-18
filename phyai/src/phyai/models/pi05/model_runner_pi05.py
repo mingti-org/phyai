@@ -833,17 +833,6 @@ class PI05ExpertRunner(ModelRunner):
             action_chunk=self.critic_action_chunk,
         )
 
-    def _begin_attn_pack(self) -> None:
-        """Drop the packed prefix at the start of an expert loop.
-
-        The denoise steps rewrite only the suffix slots, so attention can
-        keep the packed prefix. The prefix itself is rewritten before every
-        loop and has to be packed again.
-        """
-        reset = getattr(self.attn_backend, "reset_pack_cache", None)
-        if reset is not None:
-            reset()
-
     def _fwd_loop(self, *, noise: torch.Tensor) -> torch.Tensor:
         """Run the full ``num_steps``-step Euler loop, returning final ``x_t``.
 
@@ -855,7 +844,6 @@ class PI05ExpertRunner(ModelRunner):
         eager between-step update, and the in-graph modulation projections.
         """
         assert self._time_emb_table is not None  # bound in setup()
-        self._begin_attn_pack()
         x_t = noise
         for step in range(self._num_steps):
             v_t, _ = self._one_step(x_t, step)
@@ -877,7 +865,6 @@ class PI05ExpertRunner(ModelRunner):
         The returned transition log probabilities are per denoise step and
         per action element; the caller owns any policy-specific reduction.
         """
-        self._begin_attn_pack()
         x_t = noise
         chains = [x_t]
         log_probs = []

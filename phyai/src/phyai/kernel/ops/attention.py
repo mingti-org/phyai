@@ -203,10 +203,13 @@ FLASH_QLA_GDN = all_of(
 ILUVATAR_GDN = all_of(
     device.vendor == "iluvatar",
     lib.has("phyai_kernel"),
+    shape.head_dim <= 256,
     dtype.input.in_({"bf16", "fp16", "fp32"}),
     dtype.key.in_({"bf16", "fp16", "fp32"}),
     dtype.value.in_({"bf16", "fp16", "fp32"}),
     same(dtype.input, dtype.key, dtype.value),
+    dtype.a.in_({"bf16", "fp16", "fp32"}),
+    dtype.b.in_({"bf16", "fp16", "fp32"}),
     dtype.a_log == "fp32",
     dtype.dt_bias.in_({"bf16", "fp16", "fp32"}),
 )
