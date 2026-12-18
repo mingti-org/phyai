@@ -18,7 +18,7 @@ _VENDOR_BY_TYPE = {
     "musa": "mthreads",
 }
 _TYPE_BY_VENDOR = {vendor: kind for kind, vendor in _VENDOR_BY_TYPE.items()}
-_TYPE_BY_VENDOR.update(nvidia="cuda", amd="cuda", metax="cuda")
+_TYPE_BY_VENDOR.update(nvidia="cuda", amd="cuda", iluvatar="cuda", metax="cuda")
 
 
 def profile_torch_device(profile: DeviceProfile) -> torch.device:
@@ -79,32 +79,46 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
     index: int | None = target.index
 
     if target.type == "cuda":
-        # PyTorch exposes ROCm devices through the CUDA device API.
-        if getattr(torch.version, "hip", None):
-            vendor = "amd"
-            try:
-                props = torch.cuda.get_device_properties(index)
-                arch = (
-                    str(getattr(props, "gcnArchName", "") or "")
-                    .lower()
-                    .split(":", 1)[0]
-                    or None
-                )
-            except (RuntimeError, AssertionError):
-                pass
-        else:
-            vendor = "nvidia"
-            try:
-                # mcPyTorch uses the CUDA API and reports CUDA-compatible SM
-                # numbers. The device name identifies the actual vendor.
-                name = torch.cuda.get_device_name(index).strip().lower()
-                if name.startswith(("metax", "mxc")):
-                    return DeviceProfile(vendor="metax", index=index)
-                major, minor = torch.cuda.get_device_capability(index)
-                arch = f"sm{major}{minor}"
-            except (RuntimeError, AssertionError):
-                pass
+        # ROCm, CoreX, and MetaX all use the CUDA device API. CoreX sets
+        # gcnArchName to "Iluvatar <product>" and a compute capability that
+        # is not an NVIDIA SM version, so the name decides the vendor.
+        vendor, arch = _classify_cuda_device(index)
     return DeviceProfile(vendor=vendor, arch=arch, index=index)
+
+
+def _classify_cuda_device(index: int | None) -> tuple[str, str | None]:
+    """Return the vendor and architecture of one ``cuda`` device."""
+
+    try:
+        props = torch.cuda.get_device_properties(index)
+    except (RuntimeError, AssertionError):
+        props = None
+    gcn_name = str(getattr(props, "gcnArchName", "") or "") if props is not None else ""
+    if gcn_name.startswith("Iluvatar"):
+        arch = gcn_name.strip().lower().replace(" ", "-") or None
+        return "iluvatar", arch
+
+    # PyTorch exposes ROCm devices through the CUDA device API.
+    if getattr(torch.version, "hip", None):
+        if props is None:
+            return "amd", None
+        arch = (
+            str(getattr(props, "gcnArchName", "") or "").lower().split(":", 1)[0]
+            or None
+        )
+        return "amd", arch
+
+    # mcPyTorch uses the CUDA API and reports CUDA-compatible SM numbers.
+    # The device name identifies the actual vendor.
+    name = str(getattr(props, "name", "") or "").strip().lower()
+    if name.startswith(("metax", "mxc")):
+        return "metax", None
+
+    try:
+        major, minor = torch.cuda.get_device_capability(index)
+    except (RuntimeError, AssertionError):
+        return "nvidia", None
+    return "nvidia", f"sm{major}{minor}"
 
 
 def probe_device(

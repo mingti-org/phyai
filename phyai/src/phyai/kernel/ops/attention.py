@@ -106,6 +106,30 @@ AITER_PAGED = all_of(
     dtype.input.in_(HALF_FLOATS),
 )
 
+# Iluvatar cacheless attention (ragged varlen and padded) via ixinfer FMHA.
+ILUVATAR_ATTENTION_HEAD_DIMS = frozenset(
+    {16, 32, 40, 48, 64, 72, 80, 96, 112, 128, 160, 192, 256}
+)
+ILUVATAR_ATTENTION = all_of(
+    device.vendor == "iluvatar",
+    lib.has("phyai_kernel"),
+    lib.has("iluvatar"),
+    shape.head_dim.in_(ILUVATAR_ATTENTION_HEAD_DIMS),
+    dtype.input.in_(HALF_FLOATS),
+    same(dtype.input, dtype.key, dtype.value),
+    attrs.has_attn_bias != True,
+    attrs.mask_kind != "segments",
+)
+
+# Iluvatar paged attention. The row stays on the iluvatar vendor.
+ILUVATAR_PAGED = all_of(
+    device.vendor == "iluvatar",
+    lib.has("phyai_kernel"),
+    lib.has("iluvatar"),
+    shape.head_dim.in_({64, 128, 256}),
+    dtype.input.in_(HALF_FLOATS),
+)
+
 # SDPA supports padded layouts.
 SDPA_ATTENTION = attrs.layout == "padded"
 HYGON_BW1000 = (device.vendor == "amd") & (device.arch == "gfx936")
@@ -173,6 +197,20 @@ FLASH_QLA_GDN = all_of(
     same(dtype.input, dtype.key, dtype.value),
 )
 
+# Iluvatar GDN uses self-contained Triton chunked WY prefill and native CUDA
+# recurrent decode/short-prefill kernels in phyai_kernel.iluvatar.gdn, with no
+# dependency on flash-linear-attention.
+ILUVATAR_GDN = all_of(
+    device.vendor == "iluvatar",
+    lib.has("phyai_kernel"),
+    dtype.input.in_({"bf16", "fp16", "fp32"}),
+    dtype.key.in_({"bf16", "fp16", "fp32"}),
+    dtype.value.in_({"bf16", "fp16", "fp32"}),
+    same(dtype.input, dtype.key, dtype.value),
+    dtype.a_log == "fp32",
+    dtype.dt_bias.in_({"bf16", "fp16", "fp32"}),
+)
+
 
 #: Backend classes constructed by the rows below, as (module, class) pairs.
 #: Imports happen inside ``prepare`` so building the catalog stays light.
@@ -192,6 +230,10 @@ ATTENTION_METAX_CLS = (
     "phyai.layers.attention.nocache.backends.metax",
     "MetaXAttentionBackend",
 )
+ATTENTION_ILUVATAR_CLS = (
+    "phyai.layers.attention.nocache.backends.iluvatar",
+    "IluvatarAttentionBackend",
+)
 ATTENTION_EAGER_CLS = (
     "phyai.layers.attention.nocache.backends.eager",
     "EagerAttentionBackend",
@@ -203,6 +245,10 @@ PAGED_FLASHINFER_CLS = (
 PAGED_AITER_CLS = (
     "phyai.layers.attention.paged.backends.aiter",
     "AiterPagedBackend",
+)
+PAGED_ILUVATAR_CLS = (
+    "phyai.layers.attention.paged.backends.iluvatar",
+    "IluvatarPagedBackend",
 )
 PAGED_SDPA_CLS = (
     "phyai.layers.attention.paged.backends.sdpa",
@@ -223,6 +269,10 @@ GDN_FLA_CLS = (
 GDN_FLASH_QLA_CLS = (
     "phyai.layers.attention.gdn.backends.flash_qla",
     "FlashQlaGatedDeltaNetBackend",
+)
+GDN_ILUVATAR_CLS = (
+    "phyai.layers.attention.gdn.backends.iluvatar",
+    "IluvatarGatedDeltaNetBackend",
 )
 
 #: Captured ragged wrappers use fixed indptr buffers.
@@ -406,6 +456,14 @@ def register(catalog: Catalog) -> None:
                 prepare=_backend_prepare(ATTENTION_METAX_CLS),
                 metadata={"package": "flash-attn"},
             ),
+            Impl(
+                kernel_id="iluvatar.attention",
+                op="attention",
+                priority=Priority.OPTIMIZED + 2,
+                when=ILUVATAR_ATTENTION,
+                prepare=_backend_prepare(ATTENTION_ILUVATAR_CLS),
+                metadata={"package": "iluvatar"},
+            ),
             # Paged-KV attention.
             Impl(
                 kernel_id="flashinfer.attention_paged",
@@ -461,6 +519,14 @@ def register(catalog: Catalog) -> None:
                 metadata={"package": "torch"},
             ),
             Impl(
+                kernel_id="iluvatar.attention_paged",
+                op="attention_paged",
+                priority=Priority.OPTIMIZED + 2,
+                when=ILUVATAR_PAGED,
+                prepare=_backend_prepare(PAGED_ILUVATAR_CLS),
+                metadata={"package": "iluvatar"},
+            ),
+            Impl(
                 kernel_id="sdpa.attention_paged",
                 op="attention_paged",
                 priority=Priority.REFERENCE,
@@ -493,6 +559,14 @@ def register(catalog: Catalog) -> None:
                 when=FLASHINFER_GDN,
                 prepare=_backend_prepare(GDN_FLASHINFER_CLS),
                 metadata={"package": "flashinfer"},
+            ),
+            Impl(
+                kernel_id="iluvatar.attention_gdn",
+                op="attention_gdn",
+                priority=Priority.OPTIMIZED + 2,
+                when=ILUVATAR_GDN,
+                prepare=_backend_prepare(GDN_ILUVATAR_CLS),
+                metadata={"package": "iluvatar"},
             ),
             Impl(
                 kernel_id="fla.attention_gdn",

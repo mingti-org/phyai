@@ -129,7 +129,8 @@
               "deployment/parallel-serving",
               "deployment/amd-rocm",
               "deployment/hygon-dcu",
-              "deployment/metax-maca"
+              "deployment/metax-maca",
+              "deployment/iluvatar"
             ]
           },
           {
@@ -263,7 +264,8 @@
                 "zh/deployment/parallel-serving",
                 "zh/deployment/amd-rocm",
                 "zh/deployment/hygon-dcu",
-                "zh/deployment/metax-maca"
+                "zh/deployment/metax-maca",
+                "zh/deployment/iluvatar"
             ]
           },
           {

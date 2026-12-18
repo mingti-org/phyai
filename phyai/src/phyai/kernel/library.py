@@ -35,7 +35,11 @@ _DISTRIBUTIONS = {
 
 #: Import name -> module whose ``available()`` probes it, for libraries that
 #: phyai reaches only through phyai_kernel and must not import itself.
-_DELEGATED_PROBES = {"aiter": "phyai_kernel.aiter.availability"}
+_DELEGATED_PROBES = {
+    "aiter": "phyai_kernel.aiter.availability",
+    # Iluvatar paged attention loads libcuinfer from the CoreX toolkit.
+    "iluvatar": "phyai_kernel.iluvatar.availability",
+}
 
 _probes: dict[str, bool] = {}
 

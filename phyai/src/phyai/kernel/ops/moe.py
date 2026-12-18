@@ -12,7 +12,7 @@ from __future__ import annotations
 from phyai.kernel.facts import lib, attrs, dtype, device
 from phyai.kernel.opspec import Impl, OpSpec, Priority
 from phyai.kernel.registry import Catalog
-from phyai.kernel.predicate import all_of
+from phyai.kernel.predicate import all_of, same
 
 MOE = OpSpec(
     name="moe",
@@ -42,6 +42,17 @@ FLASHINFER_CUTLASS_MOE = all_of(
     device.arch.in_(CUTLASS_MOE_ARCHES),
     dtype.input == "bf16",
     dtype.weight == "bf16",
+    attrs.activation == "swiglu",
+)
+
+# Iluvatar fused SwiGLU MoE via phyai_kernel.iluvatar.moe (ixmm group GEMM).
+ILUVATAR_IXMM_MOE = all_of(
+    lib.has("phyai_kernel"),
+    lib.has("ixmm"),
+    device.vendor == "iluvatar",
+    dtype.input.in_({"bf16", "fp16"}),
+    dtype.weight.in_({"bf16", "fp16"}),
+    same(dtype.input, dtype.weight),
     attrs.activation == "swiglu",
 )
 
@@ -81,6 +92,14 @@ def _flashinfer_cutlass_moe(facts, params):
     return fused_moe
 
 
+def _iluvatar_ixmm_moe(facts, params):
+    """Prepare the Iluvatar ixmm grouped-GEMM fused MoE callable."""
+
+    from phyai_kernel.iluvatar.moe import fused_moe
+
+    return fused_moe
+
+
 def register(catalog: Catalog) -> None:
     catalog.register_op(MOE)
     catalog.register(
@@ -98,6 +117,21 @@ def register(catalog: Catalog) -> None:
             },
         )
     )
+    catalog.register(
+        Impl(
+            kernel_id="iluvatar.moe.ixmm_fused_moe",
+            op="moe",
+            priority=Priority.OPTIMIZED + 2,
+            capture_safe=True,
+            when=ILUVATAR_IXMM_MOE,
+            prepare=_iluvatar_ixmm_moe,
+            metadata={
+                "package": "ixmm",
+                "backend": "ixmm",
+                "activation": "swiglu",
+            },
+        )
+    )
 
 
-__all__ = ["CUTLASS_MOE_ARCHES", "MOE", "register"]
+__all__ = ["CUTLASS_MOE_ARCHES", "ILUVATAR_IXMM_MOE", "MOE", "register"]

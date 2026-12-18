@@ -7,7 +7,7 @@ from functools import cache
 from phyai.kernel.facts import lib, attrs, dtype, model, quant, shape, device
 from phyai.kernel.opspec import Impl, OpSpec, Priority
 from phyai.kernel.registry import Catalog
-from phyai.kernel.predicate import all_of, any_of, implies
+from phyai.kernel.predicate import all_of, any_of, implies, none_of
 from phyai.kernel.sm110 import SM110_GEMM
 
 
@@ -120,6 +120,12 @@ def _metax_bf16(facts, params):
         return bf16_linear(x, layer.weight, bias)
 
     return gemm
+
+
+def _iluvatar_kpad(facts, params):
+    from phyai_kernel.iluvatar.gemm import linear_kpad32
+
+    return linear_kpad32
 
 
 def _torch_fp8_per_tensor(facts, params):
@@ -372,6 +378,26 @@ def register(catalog: Catalog) -> None:
             metadata={
                 "package": "phyai-kernel",
                 "note": "C550 short projections with mcPyTorch fallback",
+            },
+        ),
+        Impl(
+            kernel_id="iluvatar.gemm.kpad",
+            op="gemm",
+            priority=Priority.OPTIMIZED,
+            when=all_of(
+                device.vendor == "iluvatar",
+                lib.has("phyai_kernel"),
+                quant.format.in_({"bf16", "fp16"}),
+                quant.layout.is_none(),
+                dtype.input == dtype.weight,
+                dtype.output == dtype.input,
+                shape.K >= 256,
+                none_of(shape.K % 32 == 0),
+            ),
+            prepare=_iluvatar_kpad,
+            metadata={
+                "package": "phyai-kernel",
+                "note": "pad K to multiple of 32 for fast non-split-K ixblas TCU tiles",
             },
         ),
         # Torch.

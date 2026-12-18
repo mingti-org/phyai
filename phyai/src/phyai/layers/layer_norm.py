@@ -706,6 +706,12 @@ class AdaRMSNorm(nn.Module):
             prefer=self._prefer,
             dims={"hidden": hidden_size, "cond_dim": cond_dim},
         )
+        self._gated_residual_call = CallSite(
+            "adarmsnorm_gated_residual",
+            role=kernel_role,
+            prefer=backend_preference("adarmsnorm_gated_residual", backend),
+            dims={"hidden": hidden_size, "cond_dim": cond_dim},
+        )
         self.hidden_size = hidden_size
         self.cond_dim = cond_dim
         self.variance_epsilon = eps
@@ -805,6 +811,66 @@ class AdaRMSNorm(nn.Module):
             dims=token_shape(x),
         )
         return handle.execute(x, modulation, self.variance_epsilon)
+
+    def forward_gated_residual(
+        self,
+        residual: torch.Tensor,
+        branch: torch.Tensor,
+        gate: torch.Tensor,
+        cond: torch.Tensor | None = None,
+        *,
+        modulation: torch.Tensor | None = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Fused ``h = residual + branch * gate`` followed by AdaRMSNorm.
+
+        Returns ``(normed, updated_residual, next_gate)`` so consecutive
+        residual blocks can fuse the preceding ``torch.addcmul`` into this
+        norm without an extra memory round-trip.
+        """
+        if residual.shape[-1] != self.hidden_size or branch.shape != residual.shape:
+            raise ValueError(
+                f"AdaRMSNorm.forward_gated_residual: expected matching (..., {self.hidden_size}) "
+                f"residual and branch, got {tuple(residual.shape)} and {tuple(branch.shape)}."
+            )
+        if gate.shape[-1] != self.hidden_size:
+            raise ValueError(
+                f"AdaRMSNorm.forward_gated_residual: gate last dim {gate.shape[-1]} "
+                f"does not match hidden_size={self.hidden_size}."
+            )
+        if (cond is None) == (modulation is None):
+            raise ValueError(
+                "AdaRMSNorm.forward_gated_residual: provide exactly one of `cond` or `modulation`."
+            )
+
+        if modulation is None:
+            if cond.shape[-1] != self.cond_dim:
+                raise ValueError(
+                    f"AdaRMSNorm: cond last dim {cond.shape[-1]} does not match "
+                    f"cond_dim={self.cond_dim}."
+                )
+            modulation, _ = self.dense(cond)
+        else:
+            if modulation.shape[-1] != 3 * self.hidden_size:
+                raise ValueError(
+                    f"AdaRMSNorm: modulation last dim {modulation.shape[-1]} "
+                    f"does not match 3 * hidden_size={3 * self.hidden_size}."
+                )
+
+        if residual.dim() == 3 and modulation.dim() == 2:
+            modulation = modulation.unsqueeze(1)
+
+        handle = self._gated_residual_call.select(
+            device=residual.device,
+            dtype={
+                "input": residual.dtype,
+                "branch": branch.dtype,
+                "gate": gate.dtype,
+                "modulation": modulation.dtype,
+                "output": residual.dtype,
+            },
+            dims=token_shape(residual),
+        )
+        return handle.execute(residual, branch, gate, modulation, self.variance_epsilon)
 
     def extra_repr(self) -> str:
         return (

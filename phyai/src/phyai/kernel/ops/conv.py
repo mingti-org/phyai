@@ -20,7 +20,7 @@ FLOATS = frozenset({"bf16", "fp16", "fp32"})
 
 TRITON_CONV = all_of(
     lib.has("phyai_kernel"),
-    device.vendor == "nvidia",
+    device.vendor.in_({"nvidia", "iluvatar"}),
     dtype.input.in_(FLOATS),
     shape.kernel.between(1, 8),
 )

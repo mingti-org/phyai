@@ -192,6 +192,7 @@ def test_arch_at_least_on_a_profile(vendor, arch, bound, expected):
         ("nvidia:SM100", "sm100"),
         ("amd:gfx942", "gfx942"),
         ("ascend:ascend910b", "ascend910b"),
+        ("iluvatar:iluvatar-gpu", "iluvatar-gpu"),
     ],
 )
 def test_a_vendor_arch_string_is_accepted(text, arch):

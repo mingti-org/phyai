@@ -16,6 +16,8 @@ from phyai.layers.attention.gdn import (
     GatedDeltaNet,
     GatedDeltaNetCtx,
     GatedDeltaNetMetadata,
+    IluvatarGatedDeltaNetBackend,
+    IluvatarGatedDeltaNetPlan,
 )
 from phyai.layers.attention.gdn.backends import fla as fla_backend
 from phyai.layers.attention.gdn.backends import flashinfer as flashinfer_backend
@@ -45,7 +47,15 @@ def _can_run_flashinfer_gdn() -> bool:
     return int(torch.version.cuda.split(".")[0]) >= 13 and _has_blackwell_prefill
 
 
+def _is_iluvatar_cuda() -> bool:
+    from phyai.kernel.device import probe_device
+
+    return torch.cuda.is_available() and probe_device("cuda").vendor == "iluvatar"
+
+
 def _can_run_fla_gdn() -> bool:
+    if _is_iluvatar_cuda():
+        return False
     try:
         from fla.ops.gated_delta_rule import (  # noqa: F401
             chunk_gated_delta_rule,
@@ -108,6 +118,7 @@ def test_gdn_registry_and_repr():
         "fla",
         "flash_qla",
         "flashinfer",
+        "iluvatar",
     )
     assert layer.num_state_heads == 4
     # No backend named -> no preference; the catalog's priority order and the
@@ -329,6 +340,10 @@ def test_fla_ragged_prefill_threads_state_and_fused_gates(monkeypatch):
     torch.testing.assert_close(out, v + 1)
 
 
+@pytest.mark.skipif(
+    not _can_run_fla_gdn(),
+    reason="FLA GDN tests require CUDA + flash-linear-attention.",
+)
 def test_fla_padded_prefill_preserves_layout(monkeypatch):
     captured = {}
     monkeypatch.setattr(fla_backend, "_check_inputs", lambda *args: None)
@@ -910,3 +925,262 @@ def test_flash_qla_outranks_flashinfer_when_installed():
         attrs={"layout": "ragged"},
     )
     assert trace.selected == "flash_qla.attention_gdn"
+
+
+@pytest.mark.skipif(
+    not _is_iluvatar_cuda(),
+    reason="Iluvatar GDN tests require an Iluvatar CUDA device.",
+)
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32])
+@pytest.mark.parametrize("seq_len", [5, 64, 130])
+def test_iluvatar_gdn_padded_prefill_matches_recurrent_reference(dtype, seq_len):
+    torch.manual_seed(51)
+    batch_size, num_query_heads, num_value_heads, head_dim = 2, 2, 4, 64
+    q = torch.randn(
+        batch_size, seq_len, num_query_heads, head_dim, device="cuda", dtype=dtype
+    )
+    k = torch.randn_like(q)
+    v = torch.randn(
+        batch_size, seq_len, num_value_heads, head_dim, device="cuda", dtype=dtype
+    )
+    a = torch.randn(batch_size, seq_len, num_value_heads, device="cuda", dtype=dtype)
+    b = torch.randn_like(a)
+    a_log = torch.randn(num_value_heads, device="cuda", dtype=torch.float32) * 0.5
+    dt_bias = torch.randn(num_value_heads, device="cuda", dtype=dtype)
+    initial_state = (
+        torch.randn(
+            batch_size,
+            num_value_heads,
+            head_dim,
+            head_dim,
+            device="cuda",
+            dtype=torch.float32,
+        )
+        * 0.02
+    )
+    output_state = torch.empty_like(initial_state)
+
+    layer = GatedDeltaNet(
+        num_query_heads,
+        head_dim,
+        num_value_heads=num_value_heads,
+        backend="iluvatar",
+    )
+    cu_seqlens = torch.arange(
+        0, (batch_size + 1) * seq_len, seq_len, dtype=torch.int32, device="cuda"
+    )
+    backend = IluvatarGatedDeltaNetBackend()
+    ctx = GatedDeltaNetCtx(
+        backend=backend,
+        plan=IluvatarGatedDeltaNetPlan(),
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.PADDED_4D,
+        cu_seqlens=cu_seqlens,
+        state=initial_state,
+        output_state=output_state,
+    )
+
+    output = layer(q, k, v, a, b, a_log, dt_bias, ctx)
+    ref_output, ref_state = _gdn_reference(
+        q.reshape(-1, num_query_heads, head_dim),
+        k.reshape(-1, num_query_heads, head_dim),
+        v.reshape(-1, num_value_heads, head_dim),
+        a.reshape(-1, num_value_heads),
+        b.reshape(-1, num_value_heads),
+        a_log,
+        dt_bias,
+        cu_seqlens,
+        initial_state,
+        layer.scale,
+    )
+
+    atol = (
+        1e-3 if dtype == torch.float32 else (3e-2 if dtype == torch.float16 else 5e-2)
+    )
+    torch.testing.assert_close(
+        output.cpu().reshape_as(ref_output).float(), ref_output, atol=atol, rtol=2e-2
+    )
+    torch.testing.assert_close(output_state.cpu(), ref_state, atol=atol, rtol=2e-2)
+
+
+@pytest.mark.skipif(
+    not _is_iluvatar_cuda(),
+    reason="Iluvatar GDN tests require an Iluvatar CUDA device.",
+)
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+@pytest.mark.parametrize("lengths", [(3, 2), (70, 130)])
+def test_iluvatar_gdn_ragged_prefill_matches_recurrent_reference(dtype, lengths):
+    torch.manual_seed(53)
+    num_query_heads, num_value_heads, head_dim = 2, 4, 64
+    batch_size = len(lengths)
+    total_tokens = sum(lengths)
+    offsets = [0]
+    for length in lengths:
+        offsets.append(offsets[-1] + length)
+    cu_seqlens = torch.tensor(offsets, dtype=torch.int32, device="cuda")
+
+    q = torch.randn(total_tokens, num_query_heads, head_dim, device="cuda", dtype=dtype)
+    k = torch.randn_like(q)
+    v = torch.randn(total_tokens, num_value_heads, head_dim, device="cuda", dtype=dtype)
+    a = torch.randn(total_tokens, num_value_heads, device="cuda", dtype=dtype)
+    b = torch.randn_like(a)
+    a_log = torch.randn(num_value_heads, device="cuda", dtype=torch.float32) * 0.5
+    dt_bias = torch.randn(num_value_heads, device="cuda", dtype=torch.float32)
+    initial_state = (
+        torch.randn(
+            batch_size,
+            num_value_heads,
+            head_dim,
+            head_dim,
+            device="cuda",
+            dtype=torch.float32,
+        )
+        * 0.02
+    )
+    output_state = torch.empty_like(initial_state)
+
+    layer = GatedDeltaNet(
+        num_query_heads,
+        head_dim,
+        num_value_heads=num_value_heads,
+        backend="iluvatar",
+    )
+    backend = IluvatarGatedDeltaNetBackend()
+    ctx = GatedDeltaNetCtx(
+        backend=backend,
+        plan=IluvatarGatedDeltaNetPlan(),
+        mode=AttnMode.PREFILL,
+        layout=AttnLayout.RAGGED_3D,
+        cu_seqlens=cu_seqlens,
+        state=initial_state,
+        output_state=output_state,
+    )
+
+    output = layer(q, k, v, a, b, a_log, dt_bias, ctx)
+    ref_output, ref_state = _gdn_reference(
+        q,
+        k,
+        v,
+        a,
+        b,
+        a_log,
+        dt_bias,
+        cu_seqlens,
+        initial_state,
+        layer.scale,
+    )
+
+    atol = 3e-2 if dtype == torch.float16 else 5e-2
+    torch.testing.assert_close(output.cpu().float(), ref_output, atol=atol, rtol=2e-2)
+    torch.testing.assert_close(output_state.cpu(), ref_state, atol=atol, rtol=2e-2)
+
+
+@pytest.mark.skipif(
+    not _is_iluvatar_cuda(),
+    reason="Iluvatar GDN tests require an Iluvatar CUDA device.",
+)
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+def test_iluvatar_gdn_decode_with_state_pool_matches_reference(dtype):
+    torch.manual_seed(59)
+    batch_size, num_query_heads, num_value_heads, head_dim = 3, 2, 4, 128
+    q = torch.randn(
+        batch_size, 1, num_query_heads, head_dim, device="cuda", dtype=dtype
+    )
+    k = torch.randn_like(q)
+    v = torch.randn(
+        batch_size, 1, num_value_heads, head_dim, device="cuda", dtype=dtype
+    )
+    a = torch.randn(batch_size, 1, num_value_heads, device="cuda", dtype=dtype)
+    b = torch.randn_like(a)
+    a_log = torch.randn(num_value_heads, device="cuda", dtype=torch.float32) * 0.5
+    dt_bias = torch.randn(num_value_heads, device="cuda", dtype=dtype)
+    state_pool = (
+        torch.randn(
+            6,
+            num_value_heads,
+            head_dim,
+            head_dim,
+            device="cuda",
+            dtype=torch.float32,
+        )
+        * 0.02
+    )
+    initial_pool = state_pool.clone()
+    state_indices = torch.tensor([4, -1, 1], dtype=torch.int32, device="cuda")
+    output_state_indices = torch.tensor([2, -1, 1], dtype=torch.int32, device="cuda")
+
+    layer = GatedDeltaNet(
+        num_query_heads,
+        head_dim,
+        num_value_heads=num_value_heads,
+        backend="iluvatar",
+    )
+    backend = IluvatarGatedDeltaNetBackend()
+    ctx = GatedDeltaNetCtx(
+        backend=backend,
+        plan=IluvatarGatedDeltaNetPlan(),
+        mode=AttnMode.DECODE,
+        layout=AttnLayout.PADDED_4D,
+        state=state_pool,
+        state_indices=state_indices,
+        output_state_indices=output_state_indices,
+    )
+
+    output = layer(q, k, v, a, b, a_log, dt_bias, ctx)
+
+    assert torch.all(output[1] == 0)
+    atol = 3e-2 if dtype == torch.float16 else 5e-2
+    for batch_idx, (in_slot, out_slot) in ((0, (4, 2)), (2, (1, 1))):
+        ref_output, ref_state = _gdn_reference(
+            q[batch_idx],
+            k[batch_idx],
+            v[batch_idx],
+            a[batch_idx],
+            b[batch_idx],
+            a_log,
+            dt_bias,
+            torch.tensor([0, 1], dtype=torch.int32, device="cuda"),
+            initial_pool[in_slot : in_slot + 1],
+            layer.scale,
+        )
+        torch.testing.assert_close(
+            output[batch_idx].cpu().float(), ref_output, atol=atol, rtol=2e-2
+        )
+        torch.testing.assert_close(
+            state_pool[out_slot].cpu(), ref_state[0], atol=atol, rtol=2e-2
+        )
+    for untouched in (0, 3, 4, 5):
+        assert torch.equal(state_pool[untouched], initial_pool[untouched])
+
+
+@pytest.mark.skipif(
+    not _is_iluvatar_cuda(),
+    reason="Iluvatar GDN tests require an Iluvatar CUDA device.",
+)
+@pytest.mark.parametrize("seq_len", [16, 80])
+def test_iluvatar_gdn_prefill_replays_under_cuda_graph(seq_len):
+    layer = GatedDeltaNet(2, 64, num_value_heads=4)
+
+    def make_inputs(seed: int) -> dict[str, torch.Tensor]:
+        torch.manual_seed(seed)
+        q = torch.randn(1, seq_len, 2, 64, device="cuda", dtype=torch.bfloat16)
+        return {
+            "q": q,
+            "k": torch.randn_like(q),
+            "v": torch.randn(1, seq_len, 4, 64, device="cuda", dtype=torch.bfloat16),
+            "a": torch.randn(1, seq_len, 4, device="cuda", dtype=torch.bfloat16),
+            "b": torch.randn(1, seq_len, 4, device="cuda", dtype=torch.bfloat16),
+            "a_log": torch.randn(4, device="cuda", dtype=torch.float32) * 0.5,
+            "dt_bias": torch.randn(4, device="cuda", dtype=torch.bfloat16),
+        }
+
+    def forward(**inputs: torch.Tensor) -> torch.Tensor:
+        return layer(**inputs)
+
+    graph = CudaGraph()
+    graph.capture(forward, make_inputs(61))
+    replay_inputs = make_inputs(67)
+    actual = graph.replay(replay_inputs).clone()
+    expected = forward(**replay_inputs)
+
+    torch.testing.assert_close(actual, expected, atol=5e-2, rtol=2e-2)

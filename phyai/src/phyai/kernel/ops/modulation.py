@@ -71,7 +71,7 @@ def register(catalog: Catalog) -> None:
                 when=all_of(
                     lib.has("phyai_kernel"),
                     lib.has("triton"),
-                    device.vendor == "nvidia",
+                    device.vendor.in_({"nvidia", "iluvatar"}),
                     dtype.input.in_({"fp16", "bf16", "fp32"}),
                     dtype.shift == dtype.input,
                     dtype.scale == dtype.input,
@@ -93,7 +93,7 @@ def register(catalog: Catalog) -> None:
                 when=all_of(
                     lib.has("phyai_kernel"),
                     lib.has("triton"),
-                    device.vendor == "nvidia",
+                    device.vendor.in_({"nvidia", "iluvatar"}),
                     dtype.input.in_({"fp16", "bf16", "fp32"}),
                     dtype.shift == dtype.input,
                     dtype.scale == dtype.input,

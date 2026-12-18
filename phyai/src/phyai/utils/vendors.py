@@ -125,9 +125,19 @@ ASCEND = Vendor(
 
 METAX = Vendor(name="metax", series="xcore", example_arch="xcore1000")
 
+#: CoreX exposes Iluvatar GPUs as ``cuda`` devices. ``gcnArchName`` is
+#: ``Iluvatar <product>`` (for example ``Iluvatar GPU``), which the probe
+#: stores as ``iluvatar-<product>``. The compute capability reported alongside
+#: it is not an NVIDIA SM version.
+ILUVATAR = Vendor(
+    name="iluvatar",
+    series="iluvatar",
+    example_arch="iluvatar-gpu",
+)
+
 #: Canonical vendors by name.
 VENDORS: dict[str, Vendor] = {
-    vendor.name: vendor for vendor in (NVIDIA, AMD, ASCEND, METAX)
+    vendor.name: vendor for vendor in (NVIDIA, AMD, ILUVATAR, ASCEND, METAX)
 }
 
 #: Rejected vendor spellings and the canonical name to suggest. Used only to
@@ -138,12 +148,14 @@ VENDOR_SUGGESTIONS = {
     "rocm": "amd",
     "hip": "amd",
     "npu": "ascend",
+    "corex": "iluvatar",
 }
 
 
 __all__ = [
     "AMD",
     "ASCEND",
+    "ILUVATAR",
     "METAX",
     "NVIDIA",
     "VENDORS",

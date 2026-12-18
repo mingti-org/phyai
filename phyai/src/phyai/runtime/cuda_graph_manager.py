@@ -52,6 +52,12 @@ _capture_stream_override: ContextVar["torch.Stream | None"] = ContextVar(
 )
 
 
+def _workspace_follows_the_warmup_stream(device: torch.device) -> bool:
+    from phyai.kernel.device import probe_device
+
+    return probe_device(device).vendor == "iluvatar"
+
+
 @contextlib.contextmanager
 def capture_on_stream(stream: "torch.Stream | None") -> Generator[None]:
     """Pin all :meth:`DeviceGraph.capture` calls in this scope onto ``stream``.
@@ -236,9 +242,14 @@ class DeviceGraph:
 
             capture_stream = override
             if capture_stream is None:
+                # ixblas and ixinfer keep their workspace on the stream that
+                # first allocated it. Warmup runs on `warmup`; capturing on a
+                # second stream makes the first GEMM or FMHA allocate again
+                # and invalidates the capture.
                 capture_stream = (
                     warmup
                     if self.use_warmup_stream
+                    or _workspace_follows_the_warmup_stream(device)
                     else _default_capture_stream(device, module)
                 )
             if capture_stream is not warmup:

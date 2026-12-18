@@ -1,0 +1,116 @@
+---
+title: "Iluvatar CoreX (experimental)"
+description: "Install PhyAI from source on Iluvatar GPUs and run the native CoreX kernels without replacing the image Torch."
+---
+
+PhyAI treats an Iluvatar GPU as a `cuda` device. The kernel selector identifies it when `gcnArchName` starts with `Iluvatar` and records the vendor as `iluvatar`. Verified on Iluvatar GPU with CoreX 5.1.0 (`torch==2.13.0+corex.5.1.0`, Python 3.12). That build reports compute capability `(7, 1)`, which is not an NVIDIA SM version.
+
+| Operation | Iluvatar implementation |
+| --- | --- |
+| Cacheless attention | `iluvatar.attention` via ixinfer FMHA for ragged varlen and padded BF16 or FP16 inputs at head dimensions 16, 32, 40, 48, 64, 72, 80, 96, 112, 128, 160, 192, and 256. Additive bias and `segments` masks fall back to SDPA; explicit-mask SDPA uses `SDPBackend.MATH` for CUDA Graph compatibility. |
+| Paged attention | `iluvatar.attention_paged` via ixinfer FMHA for BF16 or FP16 at head dimensions 64, 128, and 256, with CUDA Graph capture and variable-length replay. |
+| Gated DeltaNet | `iluvatar.attention_gdn` using self-contained Triton chunked WY prefill and native CUDA recurrent decode kernels for BF16, FP16, and FP32, with no dependency on `flash-linear-attention`. |
+| Fused MoE | `iluvatar.moe.ixmm_fused_moe` via `ixmm` grouped GEMM for SwiGLU MoE in BF16 or FP16 when `ixmm` is installed. |
+| Normalization | Native CUDA kernels (`iluvatar.rmsnorm`, `iluvatar.rmsnorm_add`, `iluvatar.rmsnorm_cast_affine`, `iluvatar.rmsnorm_silu_mul`, `iluvatar.layernorm`, `iluvatar.adarmsnorm`, `iluvatar.adarmsnorm_gated_residual`) for BF16, FP16, and FP32. |
+| RoPE and activations | Native CUDA `iluvatar.rope` (full and partial rotary in BF16, FP16, and FP32, including strided Q/K views), gated activations (`silu_and_mul`, `gelu_and_mul`, `gelu_tanh_and_mul`), and `t5_gelu` in BF16 or FP16. |
+| Dense GEMM | `torch.gemm.bf16` via CoreX `ixblas`, plus `iluvatar.gemm.kpad` for `K >= 256` with `K % 32 != 0` (pads `K` to a multiple of 32 and caches padded weights to avoid slow split-K kernels). |
+
+## Install from source
+
+Use an image that already contains the CoreX driver, compiler, `libcuinfer`, and the CoreX builds of Torch, TorchVision, and Triton. Do not install Torch or FlashInfer from PyPI.
+
+`phyai/pyproject_iluvatar.toml`, `phyai-kernel/pyproject_iluvatar.toml`, and `phyai-utils-tools/pyproject_iluvatar.toml` omit `torch`, `torchvision`, and `flash-linear-attention`. Copy them over the defaults, pin the preinstalled CoreX packages as constraints so transitive dependencies cannot replace them, then install the workspace packages:
+
+```bash
+git clone https://github.com/mingti-org/phyai.git
+cd phyai
+cp phyai/pyproject_iluvatar.toml phyai/pyproject.toml
+cp phyai-kernel/pyproject_iluvatar.toml phyai-kernel/pyproject.toml
+cp phyai-utils-tools/pyproject_iluvatar.toml phyai-utils-tools/pyproject.toml
+pip install uv
+
+constraints=$(mktemp)
+python -m pip list --format=freeze | grep -Ei '^(torch|torchvision|triton)==' > "$constraints"
+uv pip install -c "$constraints" -e ./phyai -e ./phyai-kernel -e ./phyai-ext \
+  -e ./phyai-gateway -e ./phyai-utils-tools -e ./phyai-model-optimizer
+python -m pip check
+```
+
+For an offline node, prepare a wheelhouse on an online machine with the matching CoreX environment after applying the three manifests:
+
+```bash
+python -m pip wheel --wheel-dir wheelhouse -c "$constraints" \
+  ./phyai ./phyai-kernel ./phyai-ext ./phyai-gateway \
+  ./phyai-utils-tools ./phyai-model-optimizer
+```
+
+Copy the wheelhouse to the offline node and install without index access:
+
+```bash
+python -m pip install --no-index --find-links /path/to/wheelhouse phyai
+```
+
+| Left out on Iluvatar | Why |
+| --- | --- |
+| `torch`, `torchvision` | The image already ships the CoreX builds. A pin would replace them with PyPI builds. |
+| `flash-linear-attention` | `iluvatar.attention_gdn` uses self-contained Triton prefill and native CUDA decode kernels and does not need FLA. Omitting it also avoids pulling PyPI Torch or Triton. |
+| `flashinfer-python`, `humming-kernels`, `flash-qla` | NVIDIA-only. They are imported lazily, and the kernel selector skips their rows when absent. |
+| `nvidia-ml-py` | NVML is NVIDIA-only. |
+| `torch-c-dlpack-ext` | It ships only CPU and NVIDIA CUDA addons. Without it, `apache-tvm-ffi` builds its addon on first use. |
+
+`phyai-ext` builds from source with the same CMake setup as on CUDA. Do not run `uv sync` or plain `uv run`: they resolve the default `uv.lock` and install the NVIDIA Torch and FlashInfer pins.
+
+## Check the install
+
+```bash
+python -c "import torch, phyai; from phyai.kernel.device import probe_device; print(torch.__version__, probe_device('cuda:0'))"
+phyai-kernel show-env
+```
+
+On Iluvatar GPU, `probe_device('cuda:0')` reports `vendor='iluvatar'` and an `arch` derived from `gcnArchName` (prefixed with `iluvatar-`).
+
+Run the Iluvatar kernel and attention checks with `pytest`:
+
+```bash
+pytest -q \
+  phyai/tests/layers/attention/test_iluvatar_nocache.py \
+  phyai/tests/layers/attention/test_iluvatar_paged.py \
+  phyai/tests/kernel/test_iluvatar_operators.py \
+  phyai/tests/layers/attention/test_gated_delta_net.py \
+  phyai/tests/kernel/test_moe_op.py
+```
+
+## Run PI0.5
+
+Run the PI0.5 example with a local checkpoint (`--raw` supplies synthetic inputs and uses CUDA Graph replay by default):
+
+```bash
+python examples/pi05/run_pi05.py --checkpoint /path/to/pi05_base --num-images 2 --raw
+```
+
+CoreX exposes the GPU as a `cuda` device, so `DeviceConfig(target="cuda")` selects it in Python:
+
+```python
+from phyai import Engine, EngineArgs
+from phyai.engine_config import DeviceConfig, EngineConfig
+from phyai.models.pi05.main_pi05 import PI05Args
+
+engine = Engine(
+    EngineArgs(
+        plugin="pi05",
+        plugin_args=PI05Args(
+            checkpoint_dir="/path/to/pi05_base/",
+            max_batch_size=1,
+            inputs_image_shape=[[224, 224, 3]] * 2,
+        ),
+        config=EngineConfig(device=DeviceConfig(target="cuda")),
+    )
+)
+```
+
+## Limitations
+
+- FlashInfer, Humming quantization kernels, and SM110 CUDA kernels are NVIDIA-only and are skipped on Iluvatar.
+- Dense GEMM uses `F.linear` through CoreX `ixblas`, with `iluvatar.gemm.kpad` zero-padding non-32-aligned `K >= 256` layers (caching a padded weight copy per layer; call `phyai_kernel.iluvatar.gemm.clear_kpad_cache()` to release cached copies). There is no separate Iluvatar dense GEMM tuning table yet.
+- vGPU green contexts require compute capability >= 8.0. Iluvatar GPU builds report `(7, 1)`, so PhyAI rejects that path.
+- `phyai.utils.env_setup` skips `CUDA_DEVICE_MAX_CONNECTIONS=8` on CoreX because that value breaks `torch.cuda.Stream()` with `ixErrorInvalidValue`. `DeviceGraph` captures on the warmup stream so `ixblas` and `ixinfer` workspaces stay bound to the same stream.

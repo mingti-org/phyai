@@ -41,14 +41,30 @@ _CUDA_SDPA_PRIORITY = [
 ]
 
 
+def _is_iluvatar_cuda(device: torch.device) -> bool:
+    if device.type != "cuda":
+        return False
+    from phyai.kernel.device import probe_device
+
+    return probe_device(device).vendor == "iluvatar"
+
+
 def _sdpa_priority_ctx(
-    device: torch.device, enabled: bool, *, mixed_bias_dtype: bool = False
+    device: torch.device,
+    enabled: bool,
+    *,
+    mixed_bias_dtype: bool = False,
+    has_explicit_mask: bool = False,
 ):
     """Kernel-priority context for CUDA SDPA; ``nullcontext`` elsewhere."""
-    if mixed_bias_dtype and device.type == "cuda":
+    if device.type == "cuda" and (
+        mixed_bias_dtype or (has_explicit_mask and _is_iluvatar_cuda(device))
+    ):
         # PyTorch 2.11 cuDNN SDPA can return invalid output for FP32 bias
         # with half Q/K/V; efficient SDPA rejects that dtype combination.
-        # Math SDPA keeps the bias precision and still executes on CUDA.
+        # On Iluvatar CoreX, efficient SDPA rejects explicit masks during
+        # CUDA-graph capture (ixErrorStreamCaptureUnsupported) and is slower
+        # than Math SDPA. Math SDPA avoids both issues while staying on CUDA.
         return sdpa_kernel(SDPBackend.MATH)
     if enabled and device.type == "cuda":
         return sdpa_kernel(_CUDA_SDPA_PRIORITY, set_priority=True)
@@ -240,11 +256,18 @@ class SdpaAttentionBackend(AttentionBackend):
         q_h = q.transpose(1, 2)
         k_h = k.transpose(1, 2)
         v_h = v.transpose(1, 2)
+        has_explicit_mask = (
+            attn_mask is not None
+            or ctx.attn_bias is not None
+            or layer.sliding_window is not None
+            or (layer.causal and q.shape[1] != k.shape[1])
+        )
         with _sdpa_priority_ctx(
             q.device,
             self.select_kernel,
             mixed_bias_dtype=ctx.attn_bias is not None
             and ctx.attn_bias.dtype != q.dtype,
+            has_explicit_mask=has_explicit_mask,
         ):
             out = self._sdpa_call(
                 q_h,

@@ -36,6 +36,16 @@ AITER_ROPE = all_of(
 )
 
 
+ILUVATAR_ROPE = all_of(
+    device.vendor == "iluvatar",
+    lib.has("phyai_kernel"),
+    dtype.input.in_({"bf16", "fp16", "fp32"}),
+    shape.rotary_dim > 0,
+    shape.rotary_dim <= shape.head_dim,
+    shape.rotary_dim % 2 == 0,
+)
+
+
 def _flatten_tokens(positions, q, k):
     """Normalize padded/ragged Q, K, positions to flat ``(nnz, H*D)`` / ``(nnz,)``."""
     head_dim = q.shape[-1]
@@ -88,6 +98,21 @@ def _flashinfer(facts, params):
             head_size=q.shape[-1],
             cos_sin_cache=cos_sin_cache,
             is_neox=is_neox,
+        )
+        return q_out.view(q.shape), k_out.view(k.shape)
+
+    return rope
+
+
+def _iluvatar(facts, params):
+    from phyai_kernel.iluvatar.rope import rope_cached
+
+    interleave = bool(facts.lookup("attrs.interleave"))
+
+    def rope(positions, q, k, cos_sin_cache):
+        flat_pos, flat_q, flat_k = _flatten_tokens(positions, q, k)
+        q_out, k_out = rope_cached(
+            flat_pos, flat_q, flat_k, cos_sin_cache, q.shape[-1], interleave
         )
         return q_out.view(q.shape), k_out.view(k.shape)
 
@@ -181,6 +206,14 @@ def register(catalog: Catalog) -> None:
                 ),
                 prepare=_triton_rounded,
                 metadata={"package": "phyai-kernel"},
+            ),
+            Impl(
+                kernel_id="iluvatar.rope",
+                op="rope",
+                priority=Priority.OPTIMIZED + 2,
+                when=ILUVATAR_ROPE,
+                prepare=_iluvatar,
+                metadata={"package": "iluvatar"},
             ),
             Impl(
                 kernel_id="eager.rope",

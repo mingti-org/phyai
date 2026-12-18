@@ -29,6 +29,7 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
 
 ## News
 
+- [2026/12] Experimental support for [Iluvatar GPU](https://phyai.mintlify.app/deployment/iluvatar) on CoreX, with native CUDA kernels for normalization, RoPE, activations, Gated DeltaNet, paged/cacheless ixinfer FMHA, `ixmm` MoE, and K-padded GEMM.
 - [2026/12] Experimental PI0.5 support for [MetaX C550](https://phyai.mintlify.app/deployment/metax-maca) on MACA. In the LIBERO-Object closed-loop evaluation, PI0.5 succeeded in 96 of 100 episodes, with a median `Engine.step` latency of 49.17 ms.
 - [2026/12] Experimental support for [Hygon BW1000](https://phyai.mintlify.app/deployment/hygon-dcu) on DTK 26.04. In the synthetic BF16 PI0.5 benchmark, CUDA Graph replay reached 85 ms p50, a 4.9× speedup over PyTorch eager on the same card. [Validation](https://github.com/mingti-org/phyai/pull/115#validation)
 - [2026/12] Day-0 support for Xiaomi Robotics U1 ScanAR. Generate robot camera views from a pose and scene description, or edit multiple views with one prompt. [Model card](https://phyai.mintlify.app/models/xiaomi-u1/inference) · [Examples and prompts](examples/xiaomi_u1/README.md)
@@ -130,6 +131,8 @@ uv pip install phyai phyai-ext \
 **Hygon BW1000 (experimental):** see the [Hygon BW1000 installation guide](https://phyai.mintlify.app/deployment/hygon-dcu).
 
 **MetaX MACA (experimental):** see the [MetaX MACA installation guide](https://phyai.mintlify.app/deployment/metax-maca).
+
+**Iluvatar CoreX (experimental):** see the [Iluvatar CoreX guide](https://phyai.mintlify.app/deployment/iluvatar).
 
 ## Quantization
 
