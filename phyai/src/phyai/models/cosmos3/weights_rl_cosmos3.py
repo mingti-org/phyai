@@ -64,6 +64,7 @@ class Cosmos3LoRAUpdate:
         pending = self._pending
         if pending is None:
             raise RuntimeError("No active LoRA update to finish")
+        self._pending = None
         targets = self._targets()
         expected = {
             f"{name}.lora_{leg}.weight" for name in targets for leg in ("A", "B")
@@ -83,29 +84,32 @@ class Cosmos3LoRAUpdate:
                 )
 
         # Mapped checkpoint pages supply the immutable base without keeping a second model.
-        remaining = {name + ".weight": name for name in targets}
+        required = {name + ".weight": name for name in targets}
+        bases = {}
         for shard in sorted(self.checkpoint.glob("*.safetensors")):
             with safe_open(shard, framework="pt", device="cpu") as reader:
-                for key in remaining.keys() & set(reader.keys()):
-                    name = remaining.pop(key)
-                    target = targets[name]
+                for key in required.keys() & set(reader.keys()):
+                    name = required[key]
+                    if name in bases:
+                        raise ValueError(f"Duplicate checkpoint projection {key}")
                     base = reader.get_tensor(key)
-                    if base.shape != target.shape:
+                    if base.shape != targets[name].shape:
                         raise ValueError(
-                            f"Checkpoint projection {key} does not match {tuple(target.shape)}"
+                            f"Checkpoint projection {key} does not match {tuple(targets[name].shape)}"
                         )
-                    a = pending[f"{name}.lora_A.weight"].float()
-                    b = pending[f"{name}.lora_B.weight"].float()
-                    for start in range(0, target.shape[0], 1024):
-                        rows = slice(start, start + 1024)
-                        block = base[rows].to(target.dtype).float()
-                        merged = block + self.scale * (b[rows] @ a)
-                        target[rows].copy_(merged)
-        if remaining:
+                    bases[name] = base
+        if missing := targets.keys() - bases.keys():
             raise ValueError(
-                f"Missing base projections in Cosmos3 safetensors: {sorted(remaining)}"
+                f"Missing base projections in Cosmos3 safetensors: {sorted(missing)}"
             )
-        self._pending = None
+
+        for name, target in targets.items():
+            a = pending[f"{name}.lora_A.weight"].float()
+            b = pending[f"{name}.lora_B.weight"].float()
+            for start in range(0, target.shape[0], 1024):
+                rows = slice(start, start + 1024)
+                block = bases[name][rows].to(target.dtype).float()
+                target[rows].copy_(block + self.scale * (b[rows] @ a))
         return {"tensors": len(pending), "projections": len(targets)}
 
     def abort(self) -> None:

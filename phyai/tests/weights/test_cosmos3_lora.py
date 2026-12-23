@@ -40,6 +40,9 @@ def test_repeated_cosmos3_lora_sync(tmp_path: Path):
         expected[leaf] = (base.float() + 2 * (b @ a)).to(base.dtype)
     save_file(bases, str(tmp_path / "model.safetensors"))
     receiver = Cosmos3LoRAUpdate(model, tmp_path, rank=2, alpha=4)
+    receiver.begin()
+    with pytest.raises(ValueError, match="Incomplete"):
+        receiver.finish()
     for _ in range(2):
         receiver.begin()
         for name in reversed(adapters):
@@ -53,3 +56,16 @@ def test_repeated_cosmos3_lora_sync(tmp_path: Path):
     with pytest.raises(ValueError, match="Incomplete"):
         receiver.finish()
     receiver.abort()
+
+    # A malformed later shard must leave all live projections at the previous version.
+    previous = {leaf: target.detach().clone() for leaf, target in targets.items()}
+    damaged = dict(bases)
+    key = next(reversed(damaged))
+    damaged[key] = damaged[key][:-1].contiguous()
+    save_file(damaged, str(tmp_path / "model.safetensors"))
+    receiver.begin()
+    receiver.apply({key: torch.zeros_like(value) for key, value in adapters.items()})
+    with pytest.raises(ValueError, match="Checkpoint projection"):
+        receiver.finish()
+    for leaf, target in targets.items():
+        torch.testing.assert_close(target, previous[leaf], rtol=0, atol=0)

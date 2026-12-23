@@ -26,6 +26,11 @@ class Cosmos3RLScheduler(Cosmos3PolicyScheduler):
     def validate_request(self, request: Cosmos3ActionRequest) -> None:
         if not self._ready:
             raise RuntimeError("Call setup() before running RL requests")
+        if (
+            not math.isfinite(self.transformer.timestep_scale)
+            or self.transformer.timestep_scale <= 0
+        ):
+            raise ValueError("Expected a finite positive Cosmos3 timestep scale")
         if request.mode != "policy":
             raise ValueError("Cosmos3 RL requests require mode='policy'")
         if self.cfg_size != 1:
@@ -94,7 +99,7 @@ class Cosmos3RLScheduler(Cosmos3PolicyScheduler):
         video_velocity, action_velocity = self.runner.forward(
             "cond",
             video.to(self.dtype),
-            (1000.0 * timesteps).to(self.dtype),
+            (timesteps * (1.0 / self.transformer.timestep_scale)).to(self.dtype),
             text_ids=request.text_ids.to(self.device),
             text_mask=request.text_mask.to(self.device),
             video_shape=request.video_shape,

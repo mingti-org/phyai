@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 
+from phyai.device import resolve_device
 from phyai.models.cosmos3.modeling_cosmos3 import Cosmos3Transformer
 from phyai.models.cosmos3.model_runner_cosmos3 import Cosmos3T2VRunner
 from phyai.models.cosmos3.model_runner_graph_cosmos3 import Cosmos3CudaGraphRunner
@@ -41,6 +42,7 @@ class Cosmos3ActionRunner(Cosmos3T2VRunner):
             Cosmos3VLMRunner,
         )
 
+        self.device = resolve_device(self.device)
         self._vlm_stage = Cosmos3VLMRunner(self.transformer, device=self.device)
         self._gen_stage = Cosmos3DiTRunner(self.transformer, device=self.device)
         self.staged_backbone = True
