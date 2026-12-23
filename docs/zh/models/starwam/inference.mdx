@@ -1,0 +1,119 @@
+---
+title: "StarWAM 推理"
+sidebarTitle: "单卡推理"
+description: "用 StarWAM 预测机器人动作，配置 MoT、Shared-DiT 或特征条件模式，并检查视频与动作的分块。"
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+StarWAM 根据一次观测预测一段机器人动作。你可以用命令行处理 RGB 图像，也可以把编码后的张量直接传给 `Engine.step`。该插件使用 PhyAI 原生层，推理时不需要安装上游训练仓库。
+
+<ModelCard
+  title="StarWAM"
+  rows={{
+    "引擎插件": <code>starwam</code>,
+    "视频主干": "Wan2.2-TI2V-5B 或 Cosmos-Predict2",
+    "运行方式": "每个副本使用一张 CUDA GPU，策略采用 BF16，默认使用 FlashInfer",
+    "默认输出": "32 步动作，LIBERO 每步 7 维，RoboTwin 每步 14 维",
+  }}
+/>
+
+## 用 RGB 图像运行 StarWAM
+
+按[安装指南](/zh/index#安装)准备源码环境。以下命令在仓库根目录运行。请准备 [StarWAM 策略权重和配套统计量](https://www.modelscope.cn/models/panshaohua/starwam)、Wan2.2 TI2V 的 VAE 权重，以及任务指令的文本缓存。缓存是用 PyTorch 保存的字典，包含形状为 `[tokens, 4096]` 的 `context`，还可包含形状为 `[tokens]` 的布尔掩码 `context_mask`。
+
+从同一次 LIBERO 观测中取出方向已校正的正面图和腕部图，按这个顺序传入。把示例中的八个数字替换成对应时刻的机器人状态。
+
+将以下 Shared-DiT 配置保存为 `shared.json`：
+
+```json
+{
+  "framework": "shared_dit",
+  "chunk_size": 32,
+  "num_frame_per_block": 2,
+  "num_action_per_block": 32,
+  "num_state_per_block": 1
+}
+```
+
+```bash
+uv run python examples/starwam/run_starwam.py \
+  --checkpoint checkpoints/starwam-libero/sharedit/starwam_wan225b_shareddit.pt \
+  --stats checkpoints/starwam-libero/action_stats.json \
+  --config shared.json --vae checkpoints/Wan2.2_VAE.pth \
+  --images inputs/front.png inputs/wrist.png \
+  --state 0.12 -0.05 0.21 0 0 0 0.03 0.03 \
+  --text-cache inputs/starwam.pt --video-frames 9 \
+  --steps 8 --action-steps 10 --seed 42 --output starwam-actions.pt
+```
+
+命令会保存一个形状为 `[32, 7]` 的 CPU `float32` 张量。传入 `--stats` 后，处理器会归一化状态，再把预测动作还原到数据集的单位。省略该参数时，你需要自己归一化输入状态，输出动作也保留在归一化空间中。
+
+如果要换一条指令，可以去掉 `--text-cache` 及其路径，改用 `--instruction`、`--tokenizer` 和 `--text-encoder`，分别传入任务文本、分词器目录和 UMT5 权重。处理器会自动套用任务提示模板。
+
+## 选择与权重匹配的架构
+
+如果省略配置文件，StarWAM 默认使用首帧 MoT。如果训练时采用其他架构，请通过 `--config` 传入 JSON 文件。加载器会按所选架构检查权重，修改配置不会转换权重。
+
+| 策略 | JSON 配置项 | 推理过程 |
+| --- | --- | --- |
+| StarWAM MoT | `"framework": "mot"` | 分别使用视频和动作专家。`action_video_conditioning` 可选 `"first_frame"` 或 `"full_video"`。 |
+| StarWAM Shared-DiT | `"framework": "shared_dit"` | 用同一个 Transformer 处理视频、动作和状态。只有这种模式允许视频和动作使用不同的去噪步数。 |
+| StarWAM 特征条件模式 | `"framework": "feature_conditioned"` | 将 `feature_condition_input` 设为 `"observation"` 或 `"generated_video"`。仅支持 Wan2.2。 |
+
+如果 StarWAM 使用 Cosmos-Predict2，请将 `backbone` 设为 `"cosmos_predict2"`，并传入配套的 `vae` 目录。直接输入指令时，还需要 `text_encoder` 和 `tokenizer` 目录。Cosmos 使用 T5 和 16 通道 VAE，不能复用 Wan2.2 的 UMT5 缓存或 48 通道潜变量。
+
+## 用编码后的张量运行 StarWAM
+
+下面的例子使用 [StarWAM Shared-DiT 权重](https://www.modelscope.cn/models/panshaohua/starwam)。将带批次维的张量保存为字典 `inputs/encoded.pt`。已有首帧潜变量和文本嵌入时，推理引擎不需要加载这两个编码器。
+
+| 字段 | Wan2.2 在 LIBERO 上的形状 | 内容 |
+| --- | --- | --- |
+| `first_frame_latents` | `[1, 48, 1, 14, 28]` | 由 224 × 448 的拼接图编码得到，保留长度为 1 的时间维 |
+| `context` | `[1, tokens, 4096]` | 任务指令的文本嵌入 |
+| `context_mask` | `[1, tokens]` | 可选布尔掩码，`True` 表示可见的词元 |
+| `proprio` | `[1, 8]` | 已归一化的机器人状态 |
+
+```python
+import torch
+from phyai.engine import Engine, EngineArgs
+from phyai.engine_config import EngineConfig
+from phyai.models.starwam import StarWAMArgs, StarWAMConfig, StarWAMRequest
+
+inputs = torch.load("inputs/encoded.pt", map_location="cpu", weights_only=True)
+policy = StarWAMArgs(
+    checkpoint="checkpoints/starwam-libero/sharedit/starwam_wan225b_shareddit.pt",
+    config=StarWAMConfig(framework="shared_dit"),
+)
+request = StarWAMRequest(
+    **inputs,
+    num_video_frames=9,
+    num_inference_steps=8,
+    action_num_inference_steps=10,
+    seed=42,
+)
+args = EngineArgs(plugin="starwam", plugin_args=policy, config=EngineConfig())
+with Engine(args) as engine:
+    result = engine.step(request)
+    assert result.action.shape == (1, 32, 7)
+    assert result.video_latents.shape == (1, 48, 3, 14, 28)
+```
+
+`result.action` 保留批次维，数值仍在归一化空间中。`result.video_latents` 是视频潜变量，不是 RGB 帧。跳过视频生成时，该字段为 `None`。命令行示例只保存经过后处理的动作。
+
+Shared-DiT 要求动作和视频按完整的块对齐。上例共预测 32 步动作，每块 32 步，恰好一块。每块对应两个未来潜帧，加上首帧共三个潜帧，对应九帧视频。使用其他配置时，视频帧数应为 `1 + 4 × num_frame_per_block × (chunk_size / num_action_per_block)`。
+
+## 切换到 RoboTwin
+
+指定 `--benchmark robotwin`，换用配套的策略权重和统计量。按头部、左腕、右腕的顺序传入三张 RGB 图像，并提供 14 维状态。如果传入 `--config`，请在文件中将 `action_dim` 和 `proprio_dim` 都设为 `14`。只有省略配置文件时，示例才会根据数据集推断这两个维度。
+
+## 精度对齐
+
+我们给 PhyAI 和原版模型加载了同一组 BF16 随机权重，固定首帧潜变量、文本嵌入、机器人状态和随机种子。测试使用完整的 30 层 Wan 主干，去噪 8 步，Shared-DiT 的动作分支单独运行 10 步。首步指标比较第一次更新前预测的动作速度，后两项比较最终的归一化动作。
+
+| 策略 | 首步余弦相似度 | 最终动作余弦相似度 | 平均绝对误差 |
+| --- | ---: | ---: | ---: |
+| StarWAM MoT 首帧模式 | 0.999977 | 0.999994 | 0.001930 |
+| StarWAM Shared-DiT | 0.999960 | 0.999996 | 0.001273 |
+
+这些结果用于检查两套实现的数值一致性，不能据此判断训练权重的任务成功率或推理速度。
