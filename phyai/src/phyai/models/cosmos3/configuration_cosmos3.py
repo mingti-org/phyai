@@ -8,7 +8,9 @@ of the public ``Cosmos3-Nano`` checkpoint.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from phyai.models.configuration import PretrainedConfig
 
@@ -102,6 +104,50 @@ class Cosmos3Config(PretrainedConfig):
     @property
     def num_key_value_groups(self) -> int:
         return self.num_attention_heads // self.num_key_value_heads
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint: str | Path) -> Cosmos3Config:
+        """Read a flat HF transformer config or a native Cosmos3 root config."""
+        root = Path(checkpoint)
+        flat = root / "transformer" / "config.json"
+        if flat.is_file():
+            return cls.from_json(flat)
+        native = root / "config.json"
+        if not native.is_file():
+            raise FileNotFoundError(f"No Cosmos3 config in {flat} or {native}")
+        data = json.loads(native.read_text())
+        model = data.get("model", {}).get("config")
+        text = data.get("text_config")
+        if not isinstance(model, dict) or not isinstance(text, dict):
+            raise ValueError(
+                "Native Cosmos3 config requires model.config and text_config"
+            )
+        diffusion = model["diffusion_expert_config"]
+        tokenizer = model["tokenizer"]
+        patch = int(diffusion["patch_spatial"])
+        channels = int(model["state_ch"])
+        return cls.from_dict(
+            {
+                **text,
+                "latent_channel": channels,
+                "latent_patch_size": patch,
+                "patch_latent_dim": channels * patch * patch,
+                "timestep_scale": 1.0
+                / model["rectified_flow_inference_config"]["num_train_timesteps"],
+                "base_fps": diffusion["base_fps"],
+                "enable_fps_modulation": diffusion["enable_fps_modulation"],
+                "temporal_compression_factor": tokenizer["temporal_compression_factor"],
+                "temporal_modality_margin": diffusion[
+                    "unified_3d_mrope_temporal_modality_margin"
+                ],
+                "action_gen": model["action_gen"],
+                "action_dim": model["max_action_dim"],
+                "num_embodiment_domains": model["num_embodiment_domains"],
+                "sound_gen": model.get("sound_gen", False),
+                "sound_dim": model.get("sound_dim", 64),
+                "sound_latent_fps": model.get("sound_latent_fps", 25.0),
+            }
+        )
 
 
 @dataclass(frozen=True)
