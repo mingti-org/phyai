@@ -1,0 +1,94 @@
+---
+title: "FastWAM 推理"
+sidebarTitle: "单卡推理"
+description: "用 FastWAM 根据首帧或生成的视频预测机器人动作，配置 Joint、IDM 和 Optional-IDM 模式。"
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+FastWAM 根据一次观测预测一段机器人动作。你可以用命令行处理 RGB 图像，也可以把编码后的张量直接传给 `Engine.step`。该插件使用 PhyAI 原生层，推理时不需要安装上游训练仓库。
+
+<ModelCard
+  title="FastWAM"
+  rows={{
+    "引擎插件": <code>fastwam</code>,
+    "视频主干": "Wan2.2-TI2V-5B",
+    "运行方式": "每个副本使用一张 CUDA GPU，策略采用 BF16，默认使用 FlashInfer",
+    "默认输出": "32 步动作，LIBERO 每步 7 维，RoboTwin 每步 14 维",
+  }}
+/>
+
+## 用 RGB 图像运行 FastWAM
+
+按[安装指南](/zh/index#安装)准备源码环境。以下命令在仓库根目录运行。请准备 [FastWAM 策略权重和配套统计量](https://huggingface.co/yuanty/fastwam)、Wan2.2 TI2V 的 VAE 权重，以及任务指令的文本缓存。缓存是用 PyTorch 保存的字典，包含形状为 `[tokens, 4096]` 的 `context`，还可包含形状为 `[tokens]` 的布尔掩码 `context_mask`。
+
+从同一次 LIBERO 观测中取出方向已校正的正面图和腕部图，按这个顺序传入。把示例中的八个数字替换成对应时刻的机器人状态。
+
+```bash
+uv run python examples/fastwam/run_fastwam.py \
+  --checkpoint checkpoints/fastwam/libero_uncond_2cam224.pt \
+  --stats checkpoints/fastwam/libero_uncond_2cam224_dataset_stats.json \
+  --vae checkpoints/Wan2.2_VAE.pth \
+  --images inputs/front.png inputs/wrist.png \
+  --state 0.12 -0.05 0.21 0 0 0 0.03 0.03 \
+  --text-cache inputs/fastwam.pt --steps 8 --seed 42 \
+  --output fastwam-actions.pt
+```
+
+命令会保存一个形状为 `[32, 7]` 的 CPU `float32` 张量。传入 `--stats` 后，处理器会归一化状态，再把预测动作还原到数据集的单位。省略该参数时，你需要自己归一化输入状态，输出动作也保留在归一化空间中。
+
+如果要换一条指令，可以去掉 `--text-cache` 及其路径，改用 `--instruction`、`--tokenizer` 和 `--text-encoder`，分别传入任务文本、分词器目录和 UMT5 权重。处理器会自动套用任务提示模板。
+
+## 选择与权重匹配的架构
+
+FastWAM 默认只根据首帧预测动作。如果训练时采用其他架构，请通过 `--config` 传入 JSON 文件。加载器会按所选架构检查权重，修改配置不会转换权重。
+
+| 策略 | JSON 配置项 | 推理过程 |
+| --- | --- | --- |
+| FastWAM | `"mode": "first_frame"` | 只编码一次观测，在每一步动作去噪时复用视频注意力的键和值。 |
+| FastWAM Joint | `"mode": "joint"` | 同时对视频和动作去噪。 |
+| FastWAM IDM | `"mode": "idm"` | 先生成视频潜变量，再根据生成的视频预测动作。 |
+| FastWAM Optional-IDM | `"mode": "optional_idm"` | 默认走 IDM。要跳过视频生成，可传入 `--action-infer-mode first_frame`。 |
+
+## 用编码后的张量运行 FastWAM
+
+将下列带批次维的张量保存为字典 `inputs/encoded.pt`。已有首帧潜变量和文本嵌入时，引擎不需要加载 VAE 和文本编码器。
+
+| 字段 | Wan2.2 在 LIBERO 上的形状 | 内容 |
+| --- | --- | --- |
+| `first_frame_latents` | `[1, 48, 1, 14, 28]` | 由 224 × 448 的拼接图编码得到，保留长度为 1 的时间维 |
+| `context` | `[1, tokens, 4096]` | 任务指令的文本嵌入 |
+| `context_mask` | `[1, tokens]` | 可选布尔掩码，`True` 表示可见的词元 |
+| `proprio` | `[1, 8]` | 已归一化的机器人状态 |
+
+```python
+import torch
+from phyai.engine import Engine, EngineArgs
+from phyai.engine_config import EngineConfig
+from phyai.models.fastwam import FastWAMArgs, FastWAMRequest
+
+inputs = torch.load("inputs/encoded.pt", map_location="cpu", weights_only=True)
+policy = FastWAMArgs(checkpoint="checkpoints/fastwam/libero_uncond_2cam224.pt")
+request = FastWAMRequest(**inputs, num_inference_steps=8, seed=42)
+args = EngineArgs(plugin="fastwam", plugin_args=policy, config=EngineConfig())
+with Engine(args) as engine:
+    result = engine.step(request)
+    assert result.action.shape == (1, 32, 7)
+    assert result.video_latents is None
+```
+
+`result.action` 保留批次维，动作仍在归一化空间中。首帧模式不生成视频，所以 `result.video_latents` 为 `None`。
+
+## 切换到 RoboTwin
+
+指定 `--benchmark robotwin`，换用配套的策略权重和统计量。按头部、左腕、右腕的顺序传入三张 RGB 图像，并提供 14 维状态。如果传入 `--config`，请在文件中将 `action_dim` 和 `proprio_dim` 都设为 `14`。只有省略配置文件时，示例才会根据数据集推断这两个维度。
+
+## 精度对齐
+
+我们给 PhyAI 和原版模型加载了同一组 BF16 随机权重，固定首帧潜变量、文本嵌入、机器人状态和随机种子。测试使用完整的 30 层 Wan 主干，去噪 8 步。首步指标比较第一次更新前预测的动作速度，后两项比较最终的归一化动作。
+
+| 策略 | 首步余弦相似度 | 最终动作余弦相似度 | 平均绝对误差 |
+| --- | ---: | ---: | ---: |
+| FastWAM 首帧模式 | 0.999978 | 0.999995 | 0.001544 |
+
+这些结果用于检查两套实现的数值一致性，不能据此判断训练权重的任务成功率或推理速度。

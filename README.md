@@ -29,6 +29,8 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
 
 ## News
 
+- [2026/12] FastWAM predicts robot actions from the first frame or a generated video using native PhyAI layers. [Example](examples/fastwam/README.md) · [Inference guide](docs/models/fastwam/inference.mdx) · [中文文档](docs/zh/models/fastwam/inference.mdx)
+- [2026/12] StarWAM supports MoT, Shared-DiT and feature-conditioned inference on a single GPU. [Example](examples/starwam/README.md) · [Inference guide](docs/models/starwam/inference.mdx) · [中文文档](docs/zh/models/starwam/inference.mdx)
 - [2026/12] Experimental support for [Iluvatar GPU](https://phyai.mintlify.app/deployment/iluvatar) on CoreX, with native CUDA kernels for normalization, RoPE, activations, Gated DeltaNet, paged/cacheless ixinfer FMHA, `ixmm` MoE, and K-padded GEMM.
 - [2026/12] Experimental PI0.5 support for [MetaX C550](https://phyai.mintlify.app/deployment/metax-maca) on MACA. In the LIBERO-Object closed-loop evaluation, PI0.5 succeeded in 96 of 100 episodes, with a median `Engine.step` latency of 49.17 ms.
 - [2026/12] Experimental support for [Hygon BW1000](https://phyai.mintlify.app/deployment/hygon-dcu) on DTK 26.04. In the synthetic BF16 PI0.5 benchmark, CUDA Graph replay reached 85 ms p50, a 4.9× speedup over PyTorch eager on the same card. [Validation](https://github.com/mingti-org/phyai/pull/115#validation)
@@ -77,6 +79,8 @@ https://github.com/user-attachments/assets/bcfe5c0f-1984-4410-a6a9-be20c7895e6f
       <td align="center">
         <a href="https://phyai.mintlify.app/models/cosmos/policy"><strong>Cosmos3-Nano-Policy-DROID</strong></a>(w/ TP, CFG Parallel),
         <a href="https://phyai.mintlify.app/models/dreamzero/ws1"><strong>DreamZero</strong></a>,
+        <a href="examples/fastwam/README.md"><strong>FastWAM</strong></a>,
+        <a href="examples/starwam/README.md"><strong>StarWAM</strong></a>,
         <a href="docs/models/humanwam-goal/inference.mdx"><strong>HumanWAM-Goal</strong></a>,
         <a href="https://phyai.mintlify.app/models/vpp2/inference"><strong>VPP2</strong></a>
       </td>

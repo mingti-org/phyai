@@ -1,0 +1,94 @@
+---
+title: "FastWAM inference"
+sidebarTitle: "Single-GPU inference"
+description: "Predict robot actions with FastWAM from an observation or a generated video. Configure first-frame, Joint, IDM and Optional-IDM inference."
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+FastWAM predicts a sequence of robot actions from one observation. Use the CLI for RGB images or call `Engine.step` with encoded inputs. The plugin runs on native PhyAI layers without importing the upstream training code.
+
+<ModelCard
+  title="FastWAM"
+  rows={{
+    "Engine plugin": <code>fastwam</code>,
+    "Video backbone": "Wan2.2-TI2V-5B",
+    "Execution": "One CUDA GPU per replica, BF16 policy, FlashInfer by default",
+    "Default output": "32 actions, each with 7 values for LIBERO or 14 for RoboTwin",
+  }}
+/>
+
+## Run FastWAM from RGB images
+
+Follow the [source setup instructions](/index#setup). From the repository root, point the example at a [FastWAM policy and its statistics](https://huggingface.co/yuanty/fastwam), the Wan2.2 TI2V VAE weights, and a prompt cache. The cache is a PyTorch dictionary with `context` of shape `[tokens, 4096]` and an optional boolean `context_mask` of shape `[tokens]`.
+
+Use upright front and wrist images from the same LIBERO observation. Replace the eight sample state values with your robot state.
+
+```bash
+uv run python examples/fastwam/run_fastwam.py \
+  --checkpoint checkpoints/fastwam/libero_uncond_2cam224.pt \
+  --stats checkpoints/fastwam/libero_uncond_2cam224_dataset_stats.json \
+  --vae checkpoints/Wan2.2_VAE.pth \
+  --images inputs/front.png inputs/wrist.png \
+  --state 0.12 -0.05 0.21 0 0 0 0.03 0.03 \
+  --text-cache inputs/fastwam.pt --steps 8 --seed 42 \
+  --output fastwam-actions.pt
+```
+
+The CLI saves a CPU `float32` tensor of shape `[32, 7]`. With `--stats`, the processor normalizes the state and converts actions back to dataset units. Without it, supply normalized state and expect normalized actions.
+
+To change the task without preparing a cache, replace `--text-cache` and its path with `--instruction`, `--tokenizer` and `--text-encoder`. Pass the task text, the tokenizer directory and the UMT5 weights, respectively. The processor adds the task prompt template.
+
+## Choose the checkpoint architecture
+
+FastWAM defaults to first-frame inference. Pass a JSON file to `--config` for a different training recipe. The loader checks the checkpoint against the selected architecture. Changing the config doesn't convert a checkpoint.
+
+| Policy | JSON settings | What runs before or alongside action prediction |
+| --- | --- | --- |
+| FastWAM | `"mode": "first_frame"` | Encode the observation once and reuse its attention keys and values at each action step. |
+| FastWAM Joint | `"mode": "joint"` | Denoise video and actions together. |
+| FastWAM IDM | `"mode": "idm"` | Generate video latents first, then condition actions on the completed video. |
+| FastWAM Optional-IDM | `"mode": "optional_idm"` | Default to IDM. Use `--action-infer-mode first_frame` to skip video generation. |
+
+## Run FastWAM with encoded inputs
+
+Save the following batched tensors in a dictionary at `inputs/encoded.pt`. With the first-frame latent and prompt embeddings, the engine can skip loading the VAE and text encoder.
+
+| Key | LIBERO shape for Wan2.2 | Contents |
+| --- | --- | --- |
+| `first_frame_latents` | `[1, 48, 1, 14, 28]` | Encoded 224 × 448 image with a singleton time axis |
+| `context` | `[1, tokens, 4096]` | Prompt embeddings |
+| `context_mask` | `[1, tokens]` | Optional boolean mask, `True` for visible tokens |
+| `proprio` | `[1, 8]` | Normalized robot state |
+
+```python
+import torch
+from phyai.engine import Engine, EngineArgs
+from phyai.engine_config import EngineConfig
+from phyai.models.fastwam import FastWAMArgs, FastWAMRequest
+
+inputs = torch.load("inputs/encoded.pt", map_location="cpu", weights_only=True)
+policy = FastWAMArgs(checkpoint="checkpoints/fastwam/libero_uncond_2cam224.pt")
+request = FastWAMRequest(**inputs, num_inference_steps=8, seed=42)
+args = EngineArgs(plugin="fastwam", plugin_args=policy, config=EngineConfig())
+with Engine(args) as engine:
+    result = engine.step(request)
+    assert result.action.shape == (1, 32, 7)
+    assert result.video_latents is None
+```
+
+`result.action` keeps the batch dimension and stays normalized. First-frame inference skips video generation, so `result.video_latents` is `None`.
+
+## Switch to RoboTwin
+
+Use `--benchmark robotwin`, a matching policy and statistics, and three RGB views in head, left wrist, right wrist order. Pass 14 state values. If you supply `--config`, set both `action_dim` and `proprio_dim` to `14` in that file. The example only infers those widths when you omit the config.
+
+## Numerical validation
+
+We compared the native and reference policies with identical random BF16 weights, first-frame latents, prompt embeddings, state and seed. These runs used 30 Wan transformer layers and eight inference steps. The first column compares the predicted action velocity before the first update. The other two compare the final normalized actions.
+
+| Policy | First-step cosine | Final cosine | Mean absolute error |
+| --- | ---: | ---: | ---: |
+| FastWAM first-frame | 0.999978 | 0.999995 | 0.001544 |
+
+These comparisons check implementation agreement. They don't measure task success with trained weights or inference speed.

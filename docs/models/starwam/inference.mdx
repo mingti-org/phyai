@@ -1,0 +1,119 @@
+---
+title: "StarWAM inference"
+sidebarTitle: "Single-GPU inference"
+description: "Run StarWAM with MoT, Shared-DiT or feature conditioning. Prepare camera views and state, then align video frames with action blocks."
+---
+
+import { ModelCard } from "/snippets/model-card.jsx"
+
+StarWAM predicts a sequence of robot actions from one observation. Use the CLI for RGB images or call `Engine.step` with encoded inputs. The plugin runs on native PhyAI layers without importing the upstream training code.
+
+<ModelCard
+  title="StarWAM"
+  rows={{
+    "Engine plugin": <code>starwam</code>,
+    "Video backbone": "Wan2.2-TI2V-5B or Cosmos-Predict2",
+    "Execution": "One CUDA GPU per replica, BF16 policy, FlashInfer by default",
+    "Default output": "32 actions, each with 7 values for LIBERO or 14 for RoboTwin",
+  }}
+/>
+
+## Run StarWAM from RGB images
+
+Follow the [source setup instructions](/index#setup). From the repository root, point the example at a [StarWAM policy and its statistics](https://www.modelscope.cn/models/panshaohua/starwam), the Wan2.2 TI2V VAE weights, and a prompt cache. The cache is a PyTorch dictionary with `context` of shape `[tokens, 4096]` and an optional boolean `context_mask` of shape `[tokens]`.
+
+Use upright front and wrist images from the same LIBERO observation. Replace the eight sample state values with your robot state.
+
+Save the Shared-DiT configuration as `shared.json`:
+
+```json
+{
+  "framework": "shared_dit",
+  "chunk_size": 32,
+  "num_frame_per_block": 2,
+  "num_action_per_block": 32,
+  "num_state_per_block": 1
+}
+```
+
+```bash
+uv run python examples/starwam/run_starwam.py \
+  --checkpoint checkpoints/starwam-libero/sharedit/starwam_wan225b_shareddit.pt \
+  --stats checkpoints/starwam-libero/action_stats.json \
+  --config shared.json --vae checkpoints/Wan2.2_VAE.pth \
+  --images inputs/front.png inputs/wrist.png \
+  --state 0.12 -0.05 0.21 0 0 0 0.03 0.03 \
+  --text-cache inputs/starwam.pt --video-frames 9 \
+  --steps 8 --action-steps 10 --seed 42 --output starwam-actions.pt
+```
+
+The CLI saves a CPU `float32` tensor of shape `[32, 7]`. With `--stats`, the processor normalizes the state and converts actions back to dataset units. Without it, supply normalized state and expect normalized actions.
+
+To change the task without preparing a cache, replace `--text-cache` and its path with `--instruction`, `--tokenizer` and `--text-encoder`. Pass the task text, the tokenizer directory and the UMT5 weights, respectively. The processor adds the task prompt template.
+
+## Choose the checkpoint architecture
+
+Without a config file, StarWAM defaults to first-frame MoT. Pass a JSON file to `--config` for a different training recipe. The loader checks the checkpoint against the selected architecture. Changing the config doesn't convert a checkpoint.
+
+| Policy | JSON settings | What runs before or alongside action prediction |
+| --- | --- | --- |
+| StarWAM MoT | `"framework": "mot"` | Use separate experts. Set `action_video_conditioning` to `"first_frame"` or `"full_video"`. |
+| StarWAM Shared-DiT | `"framework": "shared_dit"` | Run video, action and state tokens through one transformer. Only this mode accepts different video and action step counts. |
+| StarWAM feature conditioning | `"framework": "feature_conditioned"` | Set `feature_condition_input` to `"observation"` or `"generated_video"`. This mode requires Wan2.2. |
+
+For StarWAM with Cosmos-Predict2, set `backbone` to `"cosmos_predict2"`. Pass the matching `vae` directory and, for instructions, the `text_encoder` and `tokenizer` directories. Cosmos uses T5 and a 16-channel VAE. Don't reuse Wan2.2 UMT5 caches or 48-channel latents.
+
+## Run StarWAM with encoded inputs
+
+Use the [StarWAM Shared-DiT checkpoint](https://www.modelscope.cn/models/panshaohua/starwam) for this example. Prepare `inputs/encoded.pt` as a dictionary of batched tensors. You can skip loading both encoders when you have the first-frame latent and prompt embeddings.
+
+| Key | LIBERO shape for Wan2.2 | Contents |
+| --- | --- | --- |
+| `first_frame_latents` | `[1, 48, 1, 14, 28]` | Encoded 224 × 448 image with a singleton time axis |
+| `context` | `[1, tokens, 4096]` | Prompt embeddings |
+| `context_mask` | `[1, tokens]` | Optional boolean mask, `True` for visible tokens |
+| `proprio` | `[1, 8]` | Normalized robot state |
+
+```python
+import torch
+from phyai.engine import Engine, EngineArgs
+from phyai.engine_config import EngineConfig
+from phyai.models.starwam import StarWAMArgs, StarWAMConfig, StarWAMRequest
+
+inputs = torch.load("inputs/encoded.pt", map_location="cpu", weights_only=True)
+policy = StarWAMArgs(
+    checkpoint="checkpoints/starwam-libero/sharedit/starwam_wan225b_shareddit.pt",
+    config=StarWAMConfig(framework="shared_dit"),
+)
+request = StarWAMRequest(
+    **inputs,
+    num_video_frames=9,
+    num_inference_steps=8,
+    action_num_inference_steps=10,
+    seed=42,
+)
+args = EngineArgs(plugin="starwam", plugin_args=policy, config=EngineConfig())
+with Engine(args) as engine:
+    result = engine.step(request)
+    assert result.action.shape == (1, 32, 7)
+    assert result.video_latents.shape == (1, 48, 3, 14, 28)
+```
+
+`result.action` keeps the batch axis and stays normalized. `result.video_latents` contains latent features, not RGB frames. It is `None` when the policy skips video generation. The CLI saves only the postprocessed actions.
+
+Shared-DiT needs complete blocks. With 32 actions per chunk and 32 actions per block, one block contributes two future latent frames. Including the observation gives three latents, or nine video frames. For other recipes, use `1 + 4 × num_frame_per_block × (chunk_size / num_action_per_block)` video frames.
+
+## Switch to RoboTwin
+
+Use `--benchmark robotwin`, a matching policy and statistics, and three RGB views in head, left wrist, right wrist order. Pass 14 state values. If you supply `--config`, set both `action_dim` and `proprio_dim` to `14` in that file. The example only infers those widths when you omit the config.
+
+## Numerical validation
+
+We compared the native and reference policies with identical random BF16 weights, first-frame latents, prompt embeddings, state and seed. These runs used 30 Wan transformer layers and eight inference steps, with ten action steps for Shared-DiT. The first column compares the predicted action velocity before the first update. The other two compare the final normalized actions.
+
+| Policy | First-step cosine | Final cosine | Mean absolute error |
+| --- | ---: | ---: | ---: |
+| StarWAM MoT first-frame | 0.999977 | 0.999994 | 0.001930 |
+| StarWAM Shared-DiT | 0.999960 | 0.999996 | 0.001273 |
+
+These comparisons check implementation agreement. They don't measure task success with trained weights or inference speed.

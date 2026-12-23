@@ -66,6 +66,18 @@
                 ]
               },
               {
+                "group": "FastWAM",
+                "pages": [
+                  "models/fastwam/inference"
+                ]
+              },
+              {
+                "group": "StarWAM",
+                "pages": [
+                  "models/starwam/inference"
+                ]
+              },
+              {
                 "group": "MolmoAct2",
                 "pages": [
                   "models/molmoact2/inference"
@@ -199,6 +211,18 @@
                 "group": "HumanWAM-Goal",
                 "pages": [
                   "zh/models/humanwam-goal/inference"
+                ]
+              },
+              {
+                "group": "FastWAM",
+                "pages": [
+                  "zh/models/fastwam/inference"
+                ]
+              },
+              {
+                "group": "StarWAM",
+                "pages": [
+                  "zh/models/starwam/inference"
                 ]
               },
               {
