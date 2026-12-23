@@ -1,0 +1,14 @@
+{
+  "choices": {
+    "quant_M10_K1024": 1,
+    "quant_M10_K2048": 1,
+    "quant_M10_K4096": 1,
+    "geglu_quant_M10_K4096": 2,
+    "quant_M522_K2048": 0,
+    "quant_M522_K16384": 2,
+    "geglu_quant_M522_K16384": 2,
+    "quant_M528_K2048": 0,
+    "quant_M528_K16384": 2,
+    "geglu_quant_M528_K16384": 2
+  }
+}

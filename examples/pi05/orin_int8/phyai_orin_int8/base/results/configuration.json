@@ -1,0 +1,16 @@
+{
+  "plain": {
+    "prefix": "base",
+    "expert": "base"
+  },
+  "fusion": {
+    "prefix": "f0q2",
+    "expert": "base"
+  },
+  "bf16": {
+    "M512_N3456_K1152": 2,
+    "M512_N4304_K1152": 2
+  },
+  "copy_enabled": true,
+  "vision_enabled": true
+}

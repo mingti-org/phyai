@@ -1,0 +1,72 @@
+{
+  "evidence_scope": "Historical frozen deployment and original portable package; not this draft on current main",
+  "current_draft_gpu_requalification": "NOT_RUN",
+  "current_main_model_integration": "BLOCKED_UNQUALIFIED_SOURCE",
+  "state": "PASS",
+  "validated_at": "2026-12-02T12:32:47+08:00",
+  "device": "AGX Orin SM87",
+  "toolchain": {
+    "python": "3.12",
+    "torch": "2.6",
+    "cuda": "12.6",
+    "triton": "3.0.0",
+    "cutlass": "4.4.2"
+  },
+  "new_compilation": {
+    "native_libraries": 11,
+    "from_source": true,
+    "prebuilt_experiment_libraries_required": false
+  },
+  "fixed_observations": {
+    "graph": 150,
+    "eager": 150,
+    "raw_actions_bit_equal_to_retained": true,
+    "postprocessed_actions_bit_equal_to_retained": true,
+    "independent_local_array_bytes_rechecked": true
+  },
+  "fallback": {
+    "prefix_m": [
+      624,
+      712
+    ],
+    "graph_and_eager_match_retained": true
+  },
+  "cross_bucket_ABA": true,
+  "text_expert_weight_code_and_scale_hashes_match": true,
+  "visual_weight_code_and_scale_hashes_match": true,
+  "public_cli": {
+    "opt_in_int8": "PASS",
+    "full_bf16_control": "PASS",
+    "input_kind": "synthetic fixed-shape smoke only",
+    "performance_claim_from_smoke": false
+  },
+  "gpu_operator_checks": {
+    "state": "PASS",
+    "tests": 3,
+    "reference": [
+      "CPU float32 rowwise quantization and scale bits",
+      "CPU INT64 dot-product reference for M10 expert GEMM",
+      "CUDA Graph replay updates after input A/B/A changes"
+    ]
+  },
+  "qualified_native_source_files_preserved": 52,
+  "new_task_episodes": 0,
+  "accuracy_policy_changed": false,
+  "default_service_changed": false,
+  "retained_manifest_sha256": "8fc12c13911310d3e1aec52fb7470584c0d6a7a5776429ff1bca534b8ec89162",
+  "limitations": [
+    "Migration replays saved observations; it does not add a closed-loop success score.",
+    "Historical formal timings remain attributed to the retained experimental implementation; target checkout needs its own formal timing.",
+    "Target upstream Git commit has not been determined from the deployed source copy."
+  ],
+  "evidence_sha256": {
+    "migration_receipt.json": "b8b8662c4f26d3152f8390e0818b047b372b805fab9cc380c281aa1518b83902",
+    "results/migration/actions.npz": "ca773983dc40077c33a5b7c090956f7a9be93205b7b150ec9880af34b0cefcf3",
+    "results/migration/quantized_weight_hashes.json": "7c16df2461714e60f7e419fbfa23af9ae9fc14fe427fe89f7f27806f0cfd37aa",
+    "results/migration/result.json": "07ae7c784fa9aa294705fcc383dc641a18b0e6249dfd8f24f16f432779ed4361",
+    "CLI_STATUS.json": "84b44c15e263595b3d612313460603f5073404f43589044354239c1a9537ad8b",
+    "cli_receipts.json": "e5aa51074ce2ecd3f39392727618c8239e144e0a8c7340e4a26c37e1bca4b5ce",
+    "GPU_OPERATOR_VALIDATION.json": "5ae21fdb14e2bc1b5cda871faa7d655b65f5d49ae3116ac7765490b9ec263821",
+    "results/gpu_operator_tests.log": "9ca6d1ef867418be785e035aee00f0ef2b54c355b71ef2f54e9a3f1311c1739b"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "choices": {
+    "N3456_K1152": {
+      "library": "native",
+      "variant": 1
+    },
+    "N1152_K1152": {
+      "library": "native",
+      "variant": 0
+    },
+    "N4304_K1152": {
+      "library": "native",
+      "variant": 1
+    },
+    "N1152_K4304": {
+      "library": "native_longk",
+      "variant": 0
+    }
+  }
+}
