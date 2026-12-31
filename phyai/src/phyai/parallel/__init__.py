@@ -48,7 +48,7 @@ from phyai.parallel.state import (
     registered_meshes,
     use_mesh,
 )
-from phyai.parallel.backends import GlooBackend, NcclBackend, PyNCCLBackend
+from phyai.parallel.backends import GlooBackend, HcclBackend, NcclBackend, PyNCCLBackend
 from phyai.utils import get_logger
 
 logger = get_logger(__name__)
@@ -112,6 +112,9 @@ def _make_registry(
         registry.register(NcclBackend())
     elif backend == "gloo":
         registry.register(GlooBackend())
+    elif backend == "hccl" and backend not in _collective_factories:
+        resolve_collective_device(device, backend=backend)
+        registry.register(HcclBackend())
     else:
         factory = _collective_factories.get(backend)
         if factory is None:

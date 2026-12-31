@@ -1,6 +1,7 @@
 """Backend implementations.
 
 Currently registered:
+  * :class:`HcclBackend`     — torch.distributed on HCCL PGs
   * :class:`NcclBackend`     — torch.distributed on NCCL PGs (eager + graph)
   * :class:`GlooBackend`     — torch.distributed on gloo PGs (eager only)
   * :class:`PyNCCLBackend`   — direct ctypes call to libnccl (graph-mode pref)
@@ -15,6 +16,6 @@ from __future__ import annotations
 
 from phyai.parallel.backends.gloo import GlooBackend
 from phyai.parallel.backends.pynccl import PyNCCLBackend
-from phyai.parallel.backends.torch_dist import NcclBackend
+from phyai.parallel.backends.torch_dist import HcclBackend, NcclBackend
 
-__all__ = ["NcclBackend", "GlooBackend", "PyNCCLBackend"]
+__all__ = ["HcclBackend", "NcclBackend", "GlooBackend", "PyNCCLBackend"]

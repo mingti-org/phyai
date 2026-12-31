@@ -1,20 +1,4 @@
-"""NcclBackend — ``torch.distributed.*`` for NCCL process groups.
-
-Handles all 8 primitives in eager and graph-capture modes.
-
-Scope:
-  - Only registers ``can_handle`` = True when the process group's backend
-    is NCCL (i.e., ``dist.get_backend(pg) == "nccl"``).
-  - Uses NCCL-optimal "tensor" variants (``all_gather_into_tensor``,
-    ``reduce_scatter_tensor``) — they avoid the per-rank Python-list
-    overhead of the list-based equivalents.
-
-CPU / gloo paths live in ``GlooBackend`` (sibling file).
-
-Backend convention:
-  - ``execute()`` writes results into a caller-allocated ``output``
-    tensor (when applicable) and returns it.
-"""
+"""Tensor collectives for NCCL and HCCL process groups."""
 
 from __future__ import annotations
 
@@ -27,10 +11,9 @@ from phyai.parallel.dist import group_backend_for_device
 from phyai.parallel.state import Mode
 
 
-class NcclBackend:
-    """Backend for NCCL process groups."""
-
-    name = "nccl"
+class _TensorBackend:
+    name: str
+    device_type: str
 
     _OPS = {
         Op.ALL_REDUCE,
@@ -73,12 +56,7 @@ class NcclBackend:
     ) -> bool:
         if op not in self._OPS:
             return False
-        # Without a PG handle we can't be 100% sure, but at probe time the
-        # registry pass `pg=None`. Be permissive there; the per-call
-        # execute path will still use NCCL APIs only on NCCL PGs.
-        if pg is not None and group_backend_for_device("cuda", pg) != dist.Backend.NCCL:
-            return False
-        return True
+        return pg is None or group_backend_for_device(self.device_type, pg) == self.name
 
     def supports_capture(self) -> bool:
         return True
@@ -99,11 +77,11 @@ class NcclBackend:
     ) -> torch.Tensor | None:
         handler = self._handlers.get(op)
         if handler is None:
-            raise NotImplementedError(f"NcclBackend.execute: op={op}")
+            raise NotImplementedError(f"{type(self).__name__}.execute: op={op}")
         return handler(pg, **kwargs)
 
     # ------------------------------------------------------------------
-    # primitives — NCCL-optimal tensor variants
+    # tensor primitives
     # ------------------------------------------------------------------
 
     def _all_reduce(self, pg, *, input, output, reduce_op, **_):
@@ -164,3 +142,22 @@ class NcclBackend:
     def _barrier(self, pg, **_):
         dist.barrier(group=pg)
         return None
+
+
+class NcclBackend(_TensorBackend):
+    name = "nccl"
+    device_type = "cuda"
+
+
+class HcclBackend(_TensorBackend):
+    name = "hccl"
+    device_type = "npu"
+
+    def execute(
+        self, *, op: Op, pg: dist.ProcessGroup, **kwargs
+    ) -> torch.Tensor | None:
+        for key in ("input", "output"):
+            tensor = kwargs.get(key)
+            if tensor is not None and tensor.device.type != self.device_type:
+                raise ValueError(f"HCCL requires NPU tensors, got {tensor.device}")
+        return super().execute(op=op, pg=pg, **kwargs)
