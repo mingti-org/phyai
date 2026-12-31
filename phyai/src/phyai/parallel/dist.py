@@ -47,8 +47,13 @@ def resolve_collective_device(
     if backend == "gloo":
         return torch.device("cpu")
     if device is None:
-        device = "cuda" if backend == "nccl" else current_device()
+        if backend in ("nccl", "hccl"):
+            device = "cuda" if backend == "nccl" else "npu"
+        else:
+            device = current_device()
     target = parse_device(device)
+    if backend == "hccl" and target.type != "npu":
+        raise ValueError(f"HCCL collectives require an NPU device, got {device!r}.")
     if backend == "nccl" and target.type != "cuda":
         raise ValueError(f"NCCL collectives require a CUDA device, got {device!r}.")
     if target.type != "cpu" and target.index is None:
