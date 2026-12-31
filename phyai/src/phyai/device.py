@@ -79,6 +79,20 @@ def register_device_backend(backend: DeviceBackend) -> None:
 def _installed_device_backend(device_type: str) -> DeviceBackend:
     matches = entry_points(group="phyai.device_backends", name=device_type)
     if not matches:
+        if device_type == "npu":
+            try:
+                import torch_npu
+            except ImportError as exc:
+                raise RuntimeError(
+                    "An NPU target requires torch_npu matching PyTorch and CANN"
+                ) from exc
+            npu = torch_npu.npu
+            graph = None
+            if hasattr(npu, "NPUGraph") and hasattr(npu, "graph"):
+                graph = GraphBackend(npu.NPUGraph, npu.graph)
+            backend = DeviceBackend("npu", graph=graph, distributed_backend="hccl")
+            register_device_backend(backend)
+            return backend
         return DeviceBackend(device_type)
     if len(matches) > 1:
         raise ValueError(f"Multiple installed device backends for {device_type!r}")
