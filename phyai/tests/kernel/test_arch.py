@@ -10,9 +10,17 @@ anything.
 
 from __future__ import annotations
 
+import sys
+from types import SimpleNamespace
+
 import pytest
 
-from phyai.kernel.device import _synthetic_profile
+from phyai.kernel.device import (
+    _ascend_arch_from_name,
+    _probe_ascend_arch,
+    _probe_device_cached,
+    _synthetic_profile,
+)
 from phyai.kernel.types import (
     ARCH_SERIES_GRAMMAR,
     ORDERED_ARCH_SERIES,
@@ -256,3 +264,68 @@ def test_the_product_table_maps_to_real_architectures():
             assert arch.startswith(
                 vendor.series
             ), f"{product} -> {arch} is not a {vendor.name} architecture"
+
+
+@pytest.mark.parametrize(
+    "name, arch",
+    [
+        ("Ascend910B1", "ascend910b"),
+        ("Ascend910B4_1", "ascend910b"),
+        ("Ascend910_93", "ascend910c"),
+        ("Ascend910_95", "ascend950"),
+        ("Ascend950DT", "ascend950dt"),
+        ("Ascend950DT_9595", "ascend950dt"),
+        ("Ascend950PR_9579", "ascend950pr"),
+        ("Ascend950", "ascend950"),
+        ("Ascend910A", "ascend910"),
+        ("Ascend310P", "ascend310p"),
+        ("Ascend310", "ascend310"),
+        ("  ascend 910b-1 ", "ascend910b"),
+        (None, None),
+        ("Unknown accelerator", None),
+    ],
+)
+def test_npu_product_names_map_to_catalog_architectures(name, arch):
+    assert _ascend_arch_from_name(name) == arch
+
+
+def test_npu_arch_probe_reads_the_product_name(monkeypatch):
+    fake = SimpleNamespace(
+        npu=SimpleNamespace(get_device_name=lambda index: "Ascend910B4")
+    )
+    monkeypatch.setitem(sys.modules, "torch_npu", fake)
+    assert _probe_ascend_arch(0) == "ascend910b"
+
+
+def test_npu_arch_probe_tolerates_a_missing_runtime(monkeypatch):
+    def fail(index):
+        raise RuntimeError("no device")
+
+    monkeypatch.setitem(
+        sys.modules,
+        "torch_npu",
+        SimpleNamespace(npu=SimpleNamespace(get_device_name=fail)),
+    )
+    assert _probe_ascend_arch(None) is None
+    monkeypatch.setitem(sys.modules, "torch_npu", None)
+    assert _probe_ascend_arch(0) is None
+
+
+def test_npu_probe_populates_the_architecture(monkeypatch):
+    class FakeDevice:
+        type = "npu"
+        index = 0
+
+    fake = SimpleNamespace(
+        npu=SimpleNamespace(get_device_name=lambda index: "Ascend910B4")
+    )
+    monkeypatch.setitem(sys.modules, "torch_npu", fake)
+    monkeypatch.setattr("phyai.kernel.device.torch.device", lambda key: FakeDevice())
+    _probe_device_cached.cache_clear()
+    try:
+        profile = _probe_device_cached("npu:0")
+        assert profile.vendor == "ascend"
+        assert profile.arch == "ascend910b"
+        assert profile.index == 0
+    finally:
+        _probe_device_cached.cache_clear()

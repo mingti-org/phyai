@@ -30,6 +30,50 @@ def profile_torch_device(profile: DeviceProfile) -> torch.device:
     return parse_device(f"{kind}:{index}")
 
 
+_ASCEND_ARCH_PREFIXES = (
+    ("ascend950dt", "ascend950dt"),
+    ("ascend950pr", "ascend950pr"),
+    ("ascend950", "ascend950"),
+    ("ascend910_95", "ascend950"),
+    ("ascend910_93", "ascend910c"),
+    ("ascend910b", "ascend910b"),
+    ("ascend910", "ascend910"),
+    ("ascend310p", "ascend310p"),
+    ("ascend310", "ascend310"),
+)
+
+
+def _ascend_arch_from_name(name: str | None) -> str | None:
+    """Map an NPU product name to its canonical catalog architecture."""
+
+    if not name:
+        return None
+    compact = str(name).strip().lower().replace(" ", "").replace("-", "")
+    for prefix, arch in _ASCEND_ARCH_PREFIXES:
+        if compact.startswith(prefix):
+            return arch
+    return None
+
+
+def _probe_ascend_arch(index: int | None) -> str | None:
+    """Read the NPU product name when torch_npu is available."""
+
+    try:
+        import torch_npu
+
+        name = torch_npu.npu.get_device_name(index)
+    except (
+        ImportError,
+        AttributeError,
+        RuntimeError,
+        AssertionError,
+        TypeError,
+        ValueError,
+    ):
+        return None
+    return _ascend_arch_from_name(name)
+
+
 def _synthetic_profile(value: object) -> DeviceProfile:
     """Parse a canonical ``vendor:arch`` device string without touching CUDA."""
 
@@ -83,6 +127,8 @@ def _probe_device_cached(device_key: str) -> DeviceProfile:
         # gcnArchName to "Iluvatar <product>" and a compute capability that
         # is not an NVIDIA SM version, so the name decides the vendor.
         vendor, arch = _classify_cuda_device(index)
+    elif target.type == "npu":
+        arch = _probe_ascend_arch(index)
     return DeviceProfile(vendor=vendor, arch=arch, index=index)
 
 

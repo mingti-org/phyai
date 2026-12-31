@@ -111,6 +111,48 @@ def test_registration_applies_after_eager_only_lookup(monkeypatch):
         runtime.register_device_backend(runtime.DeviceBackend("xpu"))
 
 
+def test_missing_npu_runtime_reports_required_dependency(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch_npu", None)
+    monkeypatch.setattr(runtime, "entry_points", lambda **kwargs: ())
+    monkeypatch.delitem(runtime._backends, "npu", raising=False)
+    with pytest.raises(RuntimeError, match="requires torch_npu"):
+        runtime.get_device_backend("npu")
+    assert runtime.get_device_backend("cpu").graph is None
+
+
+def test_builtin_ascend_backend_is_lazy(tmp_path):
+    (tmp_path / "torch_npu.py").write_text(
+        "import torch, types\n"
+        "torch.utils.rename_privateuse1_backend('npu')\n"
+        "npu = types.ModuleType('torch.npu')\n"
+        "npu.NPUGraph = object\n"
+        "npu.graph = object\n"
+        "torch._register_device_module('npu', npu)\n"
+    )
+    script = """
+import sys
+from phyai.device import get_device_backend, parse_device
+from phyai.parallel.dist import default_backend_for_device
+assert get_device_backend("cpu").graph is None
+assert "torch_npu" not in sys.modules
+assert str(parse_device("npu:2")) == "npu:2"
+backend = get_device_backend("npu")
+assert backend is get_device_backend("npu:1")
+assert backend.graph.create is backend.module.NPUGraph
+assert backend.graph.capture is backend.module.graph
+assert default_backend_for_device("npu:2") == "hccl"
+"""
+    subprocess.run(
+        [sys.executable, "-c", script],
+        env={
+            **os.environ,
+            "TORCH_DEVICE_BACKEND_AUTOLOAD": "0",
+            "PYTHONPATH": os.pathsep.join((str(tmp_path), *sys.path)),
+        },
+        check=True,
+    )
+
+
 def test_installed_backend_can_define_its_privateuse1_name(tmp_path):
     info = tmp_path / "phyai_test_backend-1.dist-info"
     info.mkdir()
